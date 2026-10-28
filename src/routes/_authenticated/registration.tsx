@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 import {
   Patient,
+  generateRegistrationId,
   generateReceiptNo,
   generateBillNo,
   setActivePatientId,
@@ -62,37 +63,6 @@ import { FollowUpModal } from "@/components/FollowUpModal";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { UniversalWhatsAppHub, directLaunchClinicWhatsApp } from "@/components/UniversalWhatsAppHub";
 import { usePatients, useInvalidatePatients } from "@/hooks/useClinicData";
-
-// --- SAFE SEQUENTIAL REGISTRATION ID ENGINE (UNLIMITED CLINICAL SCALE) ---
-const generateRegistrationId = (existingPatients: any[] = []) => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const prefix = `${year}-${month}-`;
-  let max = 0;
-
-  // स्थानिक आणि स्टोअरमधील सर्व पेशंट्स एकत्र तपासून कमाल क्रमांक शोधणे
-  const pool = [...existingPatients];
-  if (typeof window !== "undefined") {
-    try {
-      const raw = localStorage.getItem("clinic_patients_data");
-      if (raw) pool.push(...JSON.parse(raw));
-    } catch {}
-  }
-
-  pool.forEach((p) => {
-    const regId = String(p?.registrationId || p?.reg_number || p?.patient_id || "");
-    if (regId.startsWith(prefix)) {
-      const numStr = regId.replace(prefix, "").trim();
-      const num = parseInt(numStr, 10);
-      if (!isNaN(num) && num > max) {
-        max = num;
-      }
-    }
-  });
-
-  return `${prefix}${String(max + 1).padStart(4, "0")}`;
-};
 
 export const Route = createFileRoute("/_authenticated/registration")({
   component: RegistrationPage,
@@ -736,6 +706,7 @@ export function RegistrationPage() {
       registrationId: nextRegId,
       reg_number: nextRegId,
       patient_id: nextRegId,
+      billNo: (editingPatient as any)?.billNo || (editingPatient as any)?.bill_no || `BILL-${nextRegId}`,
       name: `${firstName.trim()} ${lastName.trim()}`,
       mobile,
       dob: finalDob,
@@ -777,11 +748,94 @@ export function RegistrationPage() {
       console.error("Failed to sync patient weight:", err);
     }
 
+    // 🌟 आधीच अधिकृत Bill No जनरेट करणे जेणेकरून पावती कधीही बिलाशिवाय पोरकी (Orphan) राहणार नाही
+    const billNo = generateBillNo();
+    let initialReceiptObj: any = null;
     if (!editingPatient && !waiveConsultation && collectConsultationNow && consultFee > 0) {
-      createPaymentReceipt(patientRecord, consultFee, "Cash");
+      const receiptNo = generateReceiptNo();
+      initialReceiptObj = {
+        id: `rec_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        receiptNo,
+        billNo,
+        patientId: patId,
+        patientName: patientRecord.name,
+        registrationId: nextRegId,
+        date: new Date().toISOString().split("T")[0],
+        isoDate: new Date().toISOString(),
+        amount: consultFee,
+        modeOfPayment: "Cash",
+      };
+      const curReceipts = Array.isArray(receipts) ? receipts : [];
+      const updatedReceipts = [initialReceiptObj, ...curReceipts];
+      setReceipts(updatedReceipts);
+      localStorage.setItem("clinic_receipts_data", JSON.stringify(updatedReceipts));
+      supabase.from("receipts").upsert({
+        id: initialReceiptObj.id,
+        receipt_no: initialReceiptObj.receiptNo,
+        bill_no: billNo,
+        patient_id: patId,
+        patient_name: initialReceiptObj.patientName,
+        registration_id: initialReceiptObj.registrationId,
+        date: initialReceiptObj.date,
+        amount: initialReceiptObj.amount,
+        mode_of_payment: initialReceiptObj.modeOfPayment,
+      }).then();
     }
-
     await upsertPatientToCloud(patientRecord);
+
+    // 🌟 मास्टर बिल आणि कलेक्ट पेमेंटसोबत रिअल-टाइम अखंड सिंक
+    try {
+      const savedBills = localStorage.getItem("clinic_bills_data");
+      let billsList: any[] = savedBills ? JSON.parse(savedBills) : [];
+      const initialPaidAmt = (!waiveConsultation && collectConsultationNow) ? consultFee : 0;
+      const initialDueAmt = Math.max(0, totalCharges - initialPaidAmt);
+
+      const initialMasterBill = {
+        id: `bill_${patId}`,
+        billNo,
+        patientId: patId,
+        patientName: patientRecord.name,
+        registrationId: nextRegId,
+        date: new Date().toISOString().split("T")[0],
+        consultationFee: consultFee,
+        iopaFee: iopaTotal,
+        treatmentsTotal: treatCharges,
+        discount: 0,
+        totalAmount: totalCharges,
+        paidAmount: initialPaidAmt,
+        balanceDue: initialDueAmt,
+        status: initialDueAmt === 0 && totalCharges > 0 ? "Paid" : initialPaidAmt > 0 ? "Partial" : "Unpaid",
+        receipts: initialReceiptObj ? [initialReceiptObj] : [],
+      };
+
+      billsList = [initialMasterBill, ...billsList.filter((b: any) => String(b.patientId) !== String(patId))];
+      localStorage.setItem("clinic_bills_data", JSON.stringify(billsList));
+
+      // क्लाउडवर बॅकग्राउंड सिंक
+      supabase.from("bills").upsert({
+        id: initialMasterBill.id,
+        bill_no: initialMasterBill.billNo,
+        patient_id: patId,
+        patient_name: initialMasterBill.patientName,
+        registration_id: initialMasterBill.registrationId,
+        date: initialMasterBill.date,
+        consultation_fee: consultFee,
+        iopa_fee: iopaTotal,
+        treatments_total: treatCharges,
+        total_amount: totalCharges,
+        paid_amount: initialPaidAmt,
+        balance_due: initialDueAmt,
+        outstanding_balance: initialDueAmt,
+        status: initialMasterBill.status,
+      }).then();
+
+      // क्रॉस-मॉड्यूल इव्हेंट ट्रिगर
+      window.dispatchEvent(new Event("clinic_bills_updated"));
+      window.dispatchEvent(new Event("clinic_receipts_updated"));
+      window.dispatchEvent(new Event("storage"));
+    } catch (billSyncErr) {
+      console.error("Initial bill auto-sync failed:", billSyncErr);
+    }
     
     // १. पेशंट डेटा स्थानिक पातळीवर तात्काळ फोर्स-सिंक करणे (Zero Delay Sync)
     try {
@@ -1262,18 +1316,7 @@ export function RegistrationPage() {
                                 Settled
                               </span>
                             )}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setCollectPaymentPatient(p);
-                                setCollectIopaQty(0);
-                                setCollectCustomAmount(outstandingNum > 0 ? outstandingNum : 0);
-                              }}
-                              className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[9.5px] shadow-2xs transition cursor-pointer"
-                              title="Collect Payment, IOPA, Treatment Charges"
-                            >
-                              ₹ Collect
-                            </button>
+                            
                           </div>
                         </div>
                       </td>
@@ -1825,18 +1868,15 @@ export function RegistrationPage() {
                   </select>
                 </div>
 
-                {/* 2. Age with Integrated DOB Calendar Button (3 Cols) */}
+                {/* 2. Age with Integrated DOB Calendar Button */}
                 <div className="sm:col-span-3">
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block font-bold text-[11px] text-slate-700">Age *</label>
-                    <span className="text-[9px] text-slate-400 font-mono font-bold">{dob ? dob : "Max 120"}</span>
-                  </div>
+                  <label className="block font-bold text-[11px] text-slate-700 mb-1">Age *</label>
                   <div className="relative flex items-center">
                     <input
                       type="number"
                       min={0}
                       max={120}
-                      placeholder="Age"
+                      placeholder="वय"
                       value={age}
                       onChange={(e) => {
                         const raw = e.target.value;
@@ -1851,7 +1891,6 @@ export function RegistrationPage() {
                       }}
                       className="w-full rounded-xl border border-border bg-background pl-3 pr-8 py-2 text-xs font-mono font-bold outline-none focus:border-primary shadow-2xs"
                     />
-                    {/* एकात्मिक DOB कॅलेंडर आयकॉन (क्लिक केल्यावर DOB निवडता येईल) */}
                     <div className="absolute right-2 flex items-center" title="Click to pick Date of Birth (DOB)">
                       <Calendar className="size-3.5 text-blue-600 pointer-events-none" />
                       <input
@@ -1863,22 +1902,18 @@ export function RegistrationPage() {
                     </div>
                   </div>
                 </div>
-
-                {/* 3. Weight kg (2.5 Cols) */}
+                {/* 3. Weight kg */}
                 <div className="sm:col-span-3">
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block font-bold text-[11px] text-slate-800">
-                      Weight <span className="text-rose-600">*</span>
-                    </label>
-                    <span className="text-[9px] text-slate-400 font-mono font-bold">1-250 kg</span>
-                  </div>
+                  <label className="block font-bold text-[11px] text-slate-800 mb-1">
+                    Weight <span className="text-rose-600">*</span>
+                  </label>
                   <input
                     type="number"
                     min={1}
                     max={250}
                     step="0.5"
                     required
-                    placeholder="kg"
+                    placeholder="वजन (kg)"
                     value={weight}
                     onChange={(e) => {
                       const raw = e.target.value;
@@ -1891,11 +1926,10 @@ export function RegistrationPage() {
                       else if (val < 0) setWeight(1);
                       else setWeight(val);
                     }}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono font-bold outline-none focus:border-primary shadow-2xs ring-1 ring-inset ring-rose-500/20"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono font-bold outline-none focus:border-primary shadow-2xs"
                   />
                 </div>
-
-                {/* 4. Mobile Number (4.5 Cols - Smart Clean Formatting) */}
+                {/* 4. Mobile Number (Dynamic Red to Green Border Indicator) */}
                 <div className="sm:col-span-4">
                   <div className="flex items-center justify-between mb-1">
                     <label className="block font-bold text-[11px] text-slate-700">Mobile *</label>
@@ -1906,43 +1940,33 @@ export function RegistrationPage() {
                   <input
                     type="tel"
                     maxLength={10}
-                    placeholder="10-digit number"
+                    placeholder="10-अंकी मोबाईल नंबर"
                     value={mobile}
                     onChange={(e) => {
                       let raw = e.target.value.replace(/\D/g, "");
-                      // जर +91 किंवा 0 सुरुवातीला पेस्ट झाले असेल तर ते वगळून अचूक 10 आकडे ठेवणे
-                      if (raw.length > 10) {
-                        raw = raw.slice(-10);
-                      }
+                      if (raw.length > 10) raw = raw.slice(-10);
                       setMobile(raw);
                     }}
                     onPaste={(e) => {
                       e.preventDefault();
                       const pastedData = e.clipboardData.getData("text");
                       let cleaned = pastedData.replace(/\D/g, "");
-                      if (cleaned.length > 10) {
-                        cleaned = cleaned.slice(-10);
-                      }
+                      if (cleaned.length > 10) cleaned = cleaned.slice(-10);
                       setMobile(cleaned);
                     }}
-                    className={`w-full rounded-xl border px-3 py-2 outline-none font-mono font-bold text-xs shadow-2xs transition-all ${
+                    className={`w-full rounded-xl px-3 py-2 outline-none font-mono font-bold text-xs shadow-2xs transition-all duration-200 ${
                       mobile.length === 10
-                        ? "border-emerald-400 bg-emerald-50/20 text-slate-900 focus:border-emerald-600"
-                        : mobile.length > 0
-                        ? "border-rose-300 bg-rose-50/20 text-rose-900 focus:border-rose-500"
-                        : "border-border bg-background focus:border-primary"
+                        ? "border-2 border-emerald-500 bg-emerald-50/20 text-slate-900 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-400"
+                        : "border-2 border-rose-400 bg-rose-50/20 text-rose-900 focus:border-rose-500 focus:ring-1 focus:ring-rose-300"
                     }`}
                   />
                 </div>
               </div>
-
               {/* REFERRAL SECTION */}
-              <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <label className="font-extrabold text-indigo-950 uppercase text-[10px] tracking-wider">
-                    Referral Information
-                  </label>
-                </div>
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-3 space-y-2">
+                <label className="font-extrabold text-indigo-950 uppercase text-[10px] tracking-wider block">
+                  Referral Information
+                </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
@@ -1957,7 +1981,7 @@ export function RegistrationPage() {
                           setDoctorName("");
                         }
                       }}
-                      className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-primary shadow-2xs cursor-pointer"
+                      className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 outline-none focus:border-primary shadow-2xs cursor-pointer"
                     >
                       <option value="Self">Self (Direct Walk-in)</option>
                       <option value="Doctor">Doctor Referral</option>
@@ -1971,112 +1995,98 @@ export function RegistrationPage() {
                       {referredBy === "Doctor"
                         ? "Doctor's Name *"
                         : referredBy === "Self" || referredBy === "Google"
-                          ? "Name (Disabled)"
+                          ? "Name"
                           : "Referrer Name *"}
                     </label>
                     <input
                       type="text"
                       disabled={referredBy === "Self" || referredBy === "Google"}
-                      placeholder={
-                        referredBy === "Doctor"
-                          ? "e.g. Thorat / Deshmukh"
-                          : referredBy === "Self" || referredBy === "Google"
-                            ? "Not required for Self/Online"
-                            : "e.g. Mayur Ghule"
-                      }
+                      placeholder=""
                       value={doctorName}
                       onChange={(e) => setDoctorName(e.target.value)}
-                      className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-primary shadow-2xs disabled:bg-slate-100 disabled:text-slate-400"
+                      className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-900 outline-none focus:border-primary shadow-2xs disabled:bg-slate-100 disabled:text-slate-400"
                     />
                   </div>
                 </div>
               </div>
+              {/* COMPACT ADDRESS ROW */}
               <div>
-                <label className="block font-bold mb-1">Address</label>
+                <label className="block font-bold text-[11px] mb-1 text-slate-700">Address</label>
                 <input
                   type="text"
-                  placeholder="Short area / locality"
+                  placeholder="पत्ता / परिसर"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs outline-none focus:border-primary font-medium"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs outline-none focus:border-primary font-medium"
                 />
               </div>
-
-              {/* RECEPTION ADMISSION CHARGES (EXACTLY UNIFORM WITH RETURNING CASE) */}
-              <div className="rounded-2xl border border-sky-200 bg-sky-50/40 p-4 space-y-3 shadow-2xs">
+              {/* RECEPTION ADMISSION CHARGES (COMPACT & CLEAN) */}
+              <div className="rounded-2xl border border-sky-200 bg-sky-50/30 p-3 space-y-2 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold text-slate-900 uppercase text-[10px] tracking-wider block">
-                    Reception Admission & Clinic Charges
+                    Reception Admission Charges
                   </span>
-                  <span className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full font-bold">
-                    ⚠️ Verify 'Collect Now' before saving
+                  <span className="text-[9.5px] text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full font-bold">
+                    ⚠️ Verify 'Collect Now'
                   </span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {/* Consult Fee */}
-                  {(() => {
-                    const isRegConsultFeeUnresolved = !editingPatient && (Number(consultationFee) || 0) > 0 && !collectConsultationNow && !waiveConsultation;
-                    return (
-                      <div className={`rounded-xl border p-3 shadow-2xs transition-all relative flex flex-col justify-between ${
-                        isRegConsultFeeUnresolved
-                          ? 'bg-amber-50/50 border-amber-400 ring-2 ring-amber-300/80 shadow-md'
-                          : waiveConsultation 
-                            ? 'bg-slate-50 border-slate-200 opacity-70' 
-                            : 'bg-white border-blue-200'
-                      }`}>
-                        <div>
-                          <div className="flex items-center justify-between">
-                            <span className="font-bold text-[11px] text-slate-800">Consultation Fee</span>
-                            <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">Master Rate (₹200)</span>
-                          </div>
-                          <div className="mt-3 flex items-center justify-center">
-                            <label className={`w-full flex items-center justify-center gap-1.5 cursor-pointer text-[11px] font-black py-2 rounded-xl border transition-all ${
-                              collectConsultationNow 
-                                ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs" 
-                                : "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
-                            }`}>
-                              <input
-                                type="checkbox"
-                                checked={collectConsultationNow}
-                                onChange={(e) => {
-                                  setCollectConsultationNow(e.target.checked);
-                                  if (e.target.checked) setWaiveConsultation(false);
-                                }}
-                                disabled={waiveConsultation}
-                                className="size-4 rounded border-slate-300 text-emerald-600 accent-emerald-600 cursor-pointer"
-                              />
-                              <span>{collectConsultationNow ? "✓ Fee Collected" : "Collect Now"}</span>
-                            </label>
-                          </div>
-                        </div>
-                        <div className="flex items-center justify-between mt-3 border-t border-slate-100 pt-1.5">
-                          {isRegConsultFeeUnresolved ? (
-                            <span className="text-[9.5px] font-black text-rose-600 animate-pulse">
-                              ⚠️ एक पर्याय निवडा
-                            </span>
-                          ) : (
-                            <span />
-                          )}
-                          <label className="flex items-center gap-1 cursor-pointer text-[10px] font-bold text-rose-600">
-                            <input
-                              type="checkbox"
-                              checked={waiveConsultation}
-                              onChange={(e) => {
-                                setWaiveConsultation(e.target.checked);
-                                if (e.target.checked) setCollectConsultationNow(false);
-                              }}
-                              className="rounded border-rose-300 text-rose-600 accent-rose-600 cursor-pointer"
-                            />
-                            Waive Fee
-                          </label>
-                        </div>
+                {/* Consult Fee Card - Single Clean Block */}
+                {(() => {
+                  const isRegConsultFeeUnresolved = !editingPatient && (Number(consultationFee) || 0) > 0 && !collectConsultationNow && !waiveConsultation;
+                  return (
+                    <div className={`rounded-xl border p-2.5 shadow-2xs transition-all flex items-center justify-between gap-3 ${
+                      isRegConsultFeeUnresolved
+                        ? 'bg-amber-50/50 border-amber-400 ring-2 ring-amber-300/80 shadow-md'
+                        : waiveConsultation 
+                          ? 'bg-slate-50 border-slate-200 opacity-70' 
+                          : 'bg-white border-blue-200'
+                    }`}>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-xs text-slate-800">Consultation Fee</span>
+                        <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">
+                          ₹200
+                        </span>
                       </div>
-                    );
-                  })()}
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-col justify-center text-slate-500 text-[11px] leading-relaxed">
-                    ℹ️ <strong>टीप:</strong> IOPA X-Rays आणि Treatment Charges चे पेमेंट आता डॅशबोर्डवरील <strong>'Collect Payment'</strong> पर्यायातून सोयीनुसार जमा करता येईल.
-                  </div>
-                </div>
+                      
+                      <div className="flex items-center gap-3">
+                        {isRegConsultFeeUnresolved && (
+                          <span className="text-[9.5px] font-black text-rose-600 animate-pulse">
+                            ⚠️ एक पर्याय निवडा
+                          </span>
+                        )}
+                        <label className={`flex items-center gap-1.5 cursor-pointer text-xs font-black px-3 py-1.5 rounded-xl border transition-all ${
+                          collectConsultationNow 
+                            ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs" 
+                            : "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
+                        }`}>
+                          <input
+                            type="checkbox"
+                            checked={collectConsultationNow}
+                            onChange={(e) => {
+                              setCollectConsultationNow(e.target.checked);
+                              if (e.target.checked) setWaiveConsultation(false);
+                            }}
+                            disabled={waiveConsultation}
+                            className="size-3.5 rounded border-slate-300 text-emerald-600 accent-emerald-600 cursor-pointer"
+                          />
+                          <span>{collectConsultationNow ? "✓ Fee Collected" : "Collect Now"}</span>
+                        </label>
+                        <label className="flex items-center gap-1 cursor-pointer text-[10.5px] font-bold text-rose-600">
+                          <input
+                            type="checkbox"
+                            checked={waiveConsultation}
+                            onChange={(e) => {
+                              setWaiveConsultation(e.target.checked);
+                              if (e.target.checked) setCollectConsultationNow(false);
+                            }}
+                            className="rounded border-rose-300 text-rose-600 accent-rose-600 cursor-pointer"
+                          />
+                          <span>Waive</span>
+                        </label>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 
@@ -2246,147 +2256,6 @@ export function RegistrationPage() {
         }}
         patient={universalWaPatient}
       />
-
-      {/* 🌟 11. डॅशबोर्डवरील स्वतंत्र कलेक्ट पेमेंट मोडल (IOPA + TREATMENT CHARGES + DUES) */}
-      {collectPaymentPatient && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 font-sans">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4 text-xs">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <div className="flex items-center gap-2">
-                <div className="size-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-                  ₹
-                </div>
-                <div>
-                  <h3 className="font-extrabold text-sm text-slate-900">Collect Payment & Charges</h3>
-                  <p className="text-[10px] text-slate-500">{collectPaymentPatient.name} ({collectPaymentPatient.registrationId})</p>
-                </div>
-              </div>
-              <button onClick={() => setCollectPaymentPatient(null)} className="text-slate-400 hover:text-slate-700">
-                <X className="size-4" />
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              {/* १. IOPA X-Ray Box */}
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5">
-                <div className="flex justify-between items-center">
-                  <span className="font-bold text-slate-800">1. IOPA X-Ray Charges (₹{getMasterIopaFee()}/unit)</span>
-                  <span className="font-mono font-bold text-blue-700">₹{collectIopaQty * getMasterIopaFee()}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min={0}
-                    placeholder="Qty"
-                    value={collectIopaQty || ""}
-                    onChange={(e) => setCollectIopaQty(Number(e.target.value) || 0)}
-                    className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1 text-center font-mono font-bold"
-                  />
-                  <span className="text-[11px] text-slate-500">IOPA एक्स-रे संख्या टाका</span>
-                </div>
-              </div>
-
-              {/* २. Treatment Plan Sync Box */}
-              <div className="bg-indigo-50/40 p-3 rounded-xl border border-indigo-100 space-y-1">
-                <div className="flex justify-between items-center">
-                  <span className="font-bold text-indigo-950">2. Treatment Charges (Synced)</span>
-                  <span className="font-mono font-bold text-indigo-700">
-                    ₹{fetchPatientTreatmentPlanCost(collectPaymentPatient.id).toLocaleString("en-IN")}
-                  </span>
-                </div>
-                <p className="text-[10px] text-indigo-600 italic">
-                  ✓ Doctor's Treatment Plan मधून आपोआप सिंक झालेले चार्जेस
-                </p>
-              </div>
-
-              {/* ३. थकबाकी आणि जमा रक्कम */}
-              <div className="bg-amber-50/50 p-3 rounded-xl border border-amber-200 space-y-2">
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-slate-600 font-semibold">Current Balance Due:</span>
-                  <span className="font-mono font-extrabold text-rose-700">
-                    ₹{Number(collectPaymentPatient.outstandingBalance || 0).toLocaleString("en-IN")}
-                  </span>
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold uppercase text-slate-700 mb-1">
-                    जमा करावयाची एकूण रक्कम (Amount to Collect) *
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={collectCustomAmount || ""}
-                    onChange={(e) => setCollectCustomAmount(Number(e.target.value) || 0)}
-                    placeholder="₹ रक्कम टाका"
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-mono font-extrabold text-emerald-700 outline-none focus:border-emerald-500"
-                  />
-                </div>
-                <div className="flex items-center gap-2 pt-1">
-                  {(["Cash", "UPI", "Card"] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      onClick={() => setCollectPaymentMode(mode)}
-                      className={`flex-1 py-1 rounded-lg text-xs font-bold border transition ${
-                        collectPaymentMode === mode
-                          ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs"
-                          : "bg-white text-slate-700 border-slate-200"
-                      }`}
-                    >
-                      {mode}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setCollectPaymentPatient(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold"
-              >
-                रद्द करा
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  const amt = Number(collectCustomAmount) || 0;
-                  const iopaAmt = collectIopaQty * getMasterIopaFee();
-                  const totalAddition = iopaAmt;
-                  const prevTotalCharges = Number((collectPaymentPatient as any).totalCharges) || 0;
-                  const prevTotalPaid = Number((collectPaymentPatient as any).totalPaid) || 0;
-                  
-                  let newReceipt: any = null;
-                  if (amt > 0) {
-                    newReceipt = createPaymentReceipt(collectPaymentPatient, amt, collectPaymentMode);
-                  }
-
-                  const updatedPatientObj: any = {
-                    ...collectPaymentPatient,
-                    iopaCount: (Number((collectPaymentPatient as any).iopaCount) || 0) + collectIopaQty,
-                    iopaCharges: (Number((collectPaymentPatient as any).iopaCharges) || 0) + iopaAmt,
-                    totalCharges: prevTotalCharges + totalAddition,
-                    totalPaid: prevTotalPaid + amt,
-                    outstandingBalance: Math.max(0, (prevTotalCharges + totalAddition) - (prevTotalPaid + amt)),
-                  };
-
-                  await upsertPatientToCloud(updatedPatientObj);
-                  invalidatePatients();
-                  setCollectPaymentPatient(null);
-                  if (newReceipt) {
-                    setActiveReceiptForPrint(newReceipt);
-                  } else {
-                    alert("✅ पेमेंट व चार्जेस यशस्वीरीत्या सेव्ह झाले!");
-                  }
-                }}
-                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-sm cursor-pointer"
-              >
-                जमा करा (Save Payment) ✓
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* 🌟 12. डिजिटल पासबुक प्रिव्ह्यू मोडल (थेट WhatsApp न उघडता आधी प्रिव्ह्यू) */}
       {passbookPatientPreview && (

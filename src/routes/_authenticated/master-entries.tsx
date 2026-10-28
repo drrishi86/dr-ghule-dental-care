@@ -1279,13 +1279,13 @@ export function MasterEntriesPage() {
         </button>
         <button
           onClick={() => setActiveTab("security")}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition-all cursor-pointer text-xs ${
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-extrabold transition-all cursor-pointer text-xs ${
             activeTab === "security"
-              ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-xs"
-              : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+              ? "bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 text-white shadow-md ring-2 ring-rose-400"
+              : "bg-rose-50 border-2 border-rose-300 text-rose-700 hover:bg-rose-100 shadow-2xs"
           }`}
         >
-          <ShieldCheck className="size-3.5" />
+          <ShieldCheck className="size-3.5 text-rose-600" />
           <span>Security & Access</span>
         </button>
       </div>
@@ -3314,7 +3314,7 @@ export function MasterEntriesPage() {
                       Danger Zone: Clinic Factory Data Reset
                     </h3>
                     <p className="text-[11px] text-rose-700 font-medium">
-                      Purge all test patients, treatments, radiographs, prescriptions, and reset invoice numbering to 1.
+                      क्लिनिकमधील सर्व चाचणी डेटा, आर्थिक नोंदी पुसून सॉफ्टवेअर नव्याने शून्यावरून सुरू करा.
                     </p>
                   </div>
                 </div>
@@ -3332,41 +3332,96 @@ export function MasterEntriesPage() {
                   <span>Factory Reset App →</span>
                 </button>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[11px] text-rose-900 font-medium">
-                <div className="bg-white/80 p-3 rounded-xl border border-rose-200">
-                  • <strong>सर्व चाचणी डेटा शून्य:</strong> सर्व पेशंट्स, तपासण्या, एक्स-रे, प्रिस्क्रिप्शन, वर्कडन आणि बिल्स पूर्णपणे पुसले जातील.
+
+              {/* सविस्तर माहिती देणारे ३ बॉक्सेस */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-[11px] text-rose-950 leading-relaxed font-sans">
+                {/* कार्ड १: काय काय शून्य (Zero) केले जाईल */}
+                <div className="bg-white p-4 rounded-2xl border border-rose-200 shadow-2xs space-y-1.5">
+                  <span className="font-black text-rose-700 text-xs block border-b border-rose-100 pb-1">
+                    १. काय काय शून्य (Zero) केले जाईल:
+                  </span>
+                  <ul className="space-y-1 text-slate-700 font-medium">
+                    <li>• सर्व रुग्णांची खाती (Patient Profiles & Admissions)</li>
+                    <li>• क्लिनिकल तपासण्या, एक्स-रे (IOPA) व रिपोर्ट्स</li>
+                    <li>• औषधांच्या सर्व नोंदी (Prescriptions Manager)</li>
+                    <li>• उपचारांच्या नोंदी (Workdone & Treatment Plans)</li>
+                    <li>• आउटसोर्स लॅब डॉकेट्स (Lab Orders Tracker)</li>
+                    <li>• सर्व खर्च, बिले व पावत्या (Expenses & Payroll)</li>
+                    <li>• सर्व आर्थिक आकडेवारी व ॲनालिसिस (Financial Analysis)</li>
+                  </ul>
                 </div>
-                <div className="bg-white/80 p-3 rounded-xl border border-rose-200">
-                  • <strong>नंबर्स पूर्ववत १ वर:</strong> Reg ID (उदा. 0001), Bill No (INV-001) आणि Receipt No (REC-001) पुन्हा १ पासून सुरू होतील.
+
+                {/* कार्ड २: कोणते नंबर १ वर रिसेट होतील */}
+                <div className="bg-white p-4 rounded-2xl border border-rose-200 shadow-2xs space-y-1.5">
+                  <span className="font-black text-rose-700 text-xs block border-b border-rose-100 pb-1">
+                    २. कोणते नंबर १ वर रिसेट होतील:
+                  </span>
+                  <ul className="space-y-1 text-slate-700 font-medium">
+                    <li>• <strong>Registration ID:</strong> पुन्हा <strong>2026-10-0001</strong> पासून अचूक सुरू होईल.</li>
+                    <li>• <strong>Master Bill No:</strong> पुन्हा <strong>BILL-2026-10-0001</strong> वरून मोजले जाईल.</li>
+                    <li>• <strong>Receipt No:</strong> पुन्हा <strong>REC-2026-10-0001</strong> पासून सिक्वेन्सने चालू होईल.</li>
+                    <li>• डॅशबोर्डवरील Most Frequent व Highest Grossing Treatment चे आकडे पूर्ण शून्य होतील.</li>
+                  </ul>
                 </div>
-                <div className="bg-white/80 p-3 rounded-xl border border-rose-200">
-                  • <strong>मास्टर्स सुरक्षित:</strong> क्लिनिकचे प्रोसिजर्स, त्यांचे चार्जेस किंवा लेटरहेड सेटिंग्स पुसले जाणार नाहीत.
+
+                {/* कार्ड ३: काय काय सुरक्षित राहील */}
+                <div className="bg-white p-4 rounded-2xl border border-emerald-300 shadow-2xs space-y-1.5">
+                  <span className="font-black text-emerald-800 text-xs block border-b border-emerald-100 pb-1">
+                    ३. काय काय सुरक्षित राहील (पुसले जाणार नाही):
+                  </span>
+                  <ul className="space-y-1 text-slate-700 font-medium">
+                    <li>• <strong>Procedures & Charges:</strong> क्लिनिकच्या उपचारांची यादी व त्यांचे ठरवलेले दर सुरक्षित राहतील.</li>
+                    <li>• <strong>Drug Formulary:</strong> औषधांचा मास्टर कॅटलॉग जसाच्या तसा सुरक्षित राहील.</li>
+                    <li>• <strong>Letterhead Settings:</strong> डॉक्टरांची नावे, पदव्या व क्लिनिकचा पत्ता कायम राहील.</li>
+                    <li>• <strong>Admin & Staff PIN:</strong> तुमचे पासवर्ड्स आणि सिक्युरिटी सेटिंग्स बदलणार नाहीत.</li>
+                  </ul>
                 </div>
               </div>
             </div>
           )}
 
-          {/* DOUBLE CONFIRMATION FACTORY RESET MODAL */}
+          {/* DOUBLE CONFIRMATION FACTORY RESET MODAL (100% ENGLISH WITH EXTRA WARNING) */}
           {isResetModalOpen && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
-              <div className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-rose-200 space-y-4 text-xs font-sans">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4 font-sans">
+              <div className="w-full max-w-lg bg-white rounded-3xl p-6 shadow-2xl border border-rose-300 space-y-4 text-xs">
+                
+                {/* Header */}
                 <div className="flex items-center gap-3 border-b border-rose-100 pb-3">
-                  <div className="size-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
-                    <AlertTriangle className="size-6" />
+                  <div className="size-11 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center border border-rose-200">
+                    <AlertTriangle className="size-6 text-rose-600" />
                   </div>
                   <div>
-                    <h2 className="font-black text-rose-900 text-sm">कडक इशारा: फॅक्टरी डेटा रिसेट</h2>
-                    <p className="text-[10px] text-slate-500">हा बदल कायमस्वरूपी असून पूर्ववत करता येणार नाही.</p>
+                    <h2 className="font-black text-rose-950 text-sm tracking-wide">
+                      CRITICAL WARNING: FACTORY DATA RESET
+                    </h2>
+                    <p className="text-[10px] text-slate-500 font-medium">
+                      This action is permanent and completely irreversible.
+                    </p>
                   </div>
                 </div>
-                <div className="bg-rose-50 border border-rose-200 p-3 rounded-xl text-rose-900 space-y-1">
-                  <p className="font-bold">• सर्व चाचणी पेशंट्स, फायली व पावत्या कायमच्या डिलीट होतील.</p>
-                  <p className="font-bold">• रजिस्ट्रेशन, बिल आणि पावती क्रमांक पुन्हा १ वरून सुरू होतील.</p>
+
+                {/* Extra Critical Warning Box */}
+                <div className="bg-rose-50 border-2 border-rose-300 p-3.5 rounded-2xl text-rose-950 space-y-1.5 leading-relaxed">
+                  <div className="flex items-center gap-1.5 text-rose-700 font-black text-xs uppercase tracking-wider">
+                    <AlertCircle className="size-4 text-rose-600 shrink-0" />
+                    <span>IRREVERSIBLE DATA DESTRUCTION WARNING:</span>
+                  </div>
+                  <p className="font-semibold text-[11px] text-rose-900">
+                    • All patients, case records, radiographs, prescriptions, billing ledgers, and expense vouchers will be <strong>permanently purged</strong> from both local storage and cloud servers.
+                  </p>
+                  <p className="font-semibold text-[11px] text-rose-900">
+                    • Registration, Bill, and Receipt sequence counters will be <strong>strictly reset to 0001</strong>.
+                  </p>
+                  <p className="font-bold text-[10px] text-rose-800 italic pt-0.5">
+                    * Make sure you have exported your CSV backups before proceeding if you need historical records.
+                  </p>
                 </div>
+
+                {/* English Inputs */}
                 <div className="space-y-3 pt-1">
                   <div>
-                    <label className="block text-[10px] font-bold uppercase text-slate-600 mb-1">
-                      १. क्लिनिक मालक / ॲडमिन पासवर्ड टाका:
+                    <label className="block text-[10.5px] font-extrabold uppercase text-slate-700 mb-1">
+                      1. Enter Clinic Owner / Master Password:
                     </label>
                     <input
                       type="password"
@@ -3375,14 +3430,14 @@ export function MasterEntriesPage() {
                         setResetPasswordInput(e.target.value);
                         setResetErrorMsg("");
                       }}
-                      placeholder="Enter Master Password..."
-                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono font-bold outline-none focus:border-rose-500 bg-white"
+                      placeholder="Enter Master Password (e.g. ADMIN123)..."
+                      className="w-full px-3.5 py-2.5 border-2 border-slate-300 rounded-xl text-xs font-mono font-bold outline-none focus:border-rose-600 bg-white shadow-2xs transition"
                       autoFocus
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold uppercase text-slate-600 mb-1">
-                      २. पुष्टी करण्यासाठी इंग्रजीत <span className="text-rose-600 font-extrabold">RESET</span> टाईप करा:
+                    <label className="block text-[10.5px] font-extrabold uppercase text-slate-700 mb-1">
+                      2. Type <span className="text-rose-600 font-black tracking-wider">RESET</span> to confirm authorization:
                     </label>
                     <input
                       type="text"
@@ -3391,17 +3446,19 @@ export function MasterEntriesPage() {
                         setResetConfirmWord(e.target.value);
                         setResetErrorMsg("");
                       }}
-                      placeholder="Type RESET here..."
-                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono font-bold uppercase outline-none focus:border-rose-500 bg-white"
+                      placeholder="Type RESET here in capital letters..."
+                      className="w-full px-3.5 py-2.5 border-2 border-slate-300 rounded-xl text-xs font-mono font-black uppercase outline-none focus:border-rose-600 bg-white shadow-2xs transition"
                     />
                   </div>
                   {resetErrorMsg && (
-                    <p className="text-rose-600 font-bold text-[11px] bg-rose-50 p-2 rounded-lg border border-rose-200">
+                    <p className="text-rose-700 font-extrabold text-[11px] bg-rose-100 p-2.5 rounded-xl border border-rose-300">
                       ⚠️ {resetErrorMsg}
                     </p>
                   )}
                 </div>
-                <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+
+                {/* English Action Buttons */}
+                <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
                   <button
                     type="button"
                     disabled={isResettingData}
@@ -3411,17 +3468,17 @@ export function MasterEntriesPage() {
                       setResetConfirmWord("");
                       setResetErrorMsg("");
                     }}
-                    className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer"
+                    className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold hover:bg-slate-100 cursor-pointer transition shadow-2xs"
                   >
-                    रद्द करा (Cancel)
+                    Cancel
                   </button>
                   <button
                     type="button"
                     disabled={isResettingData}
                     onClick={handleExecuteFactoryReset}
-                    className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold shadow-md cursor-pointer disabled:opacity-50"
+                    className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black shadow-md shadow-rose-600/30 cursor-pointer disabled:opacity-50 transition"
                   >
-                    {isResettingData ? "डेटा रिसेट होत आहे..." : "होय, सर्व डेटा कायमचा पुसा"}
+                    {isResettingData ? "Purging All Data..." : "Yes, Permanently Reset Clinic Data"}
                   </button>
                 </div>
               </div>

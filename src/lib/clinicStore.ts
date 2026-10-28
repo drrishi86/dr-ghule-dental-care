@@ -22,6 +22,7 @@ export interface Patient {
   registrationId: string;
   reg_number?: string;
   patient_id?: string;
+  billNo?: string;
   name: string;
   age: string;
   weight?: string | number;
@@ -1073,20 +1074,28 @@ export function renderWhatsAppTemplate(key: string, values: Record<string, strin
   return rendered;
 }
 
+// 🌟 अचूक भारतीय तारीख फॉरमॅट (DD-MM-YYYY)
+export function getIndianFormattedDate(d: Date = new Date()): string {
+  const day = String(d.getDate()).padStart(2, "0");
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const year = d.getFullYear();
+  return `${day}-${month}-${year}`;
+}
+
+// 🌟 १ ते ९९९९ अचूक सिक्वेन्शियल रजिस्ट्रेशन नंबर (XXXX-XX-XXXX)
 export function generateRegistrationId(): string {
   const d = new Date();
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, "0");
   const prefix = `${year}-${month}-`;
   let maxSeq = 0;
-
   if (typeof window !== "undefined") {
     try {
       const raw = localStorage.getItem("clinic_patients_data");
       const list = raw ? JSON.parse(raw) : [];
       if (Array.isArray(list)) {
         list.forEach((p: any) => {
-          const reg = String(p?.registrationId || "");
+          const reg = String(p?.registrationId || p?.reg_number || p?.patient_id || "");
           if (reg.startsWith(prefix)) {
             const numPart = parseInt(reg.replace(prefix, ""), 10);
             if (!isNaN(numPart) && numPart > maxSeq) {
@@ -1102,6 +1111,7 @@ export function generateRegistrationId(): string {
   return `${prefix}${String(maxSeq + 1).padStart(4, "0")}`;
 }
 
+// 🌟 १ ते ९९९९ अचूक सिक्वेन्शियल पावती नंबर (REC-XXXX-XX-XXXX)
 export function generateReceiptNo(): string {
   const now = new Date();
   const year = now.getFullYear();
@@ -1129,6 +1139,7 @@ export function generateReceiptNo(): string {
   return `${prefix}${String(max + 1).padStart(4, "0")}`;
 }
 
+// 🌟 १ ते ९९९९ अचूक सिक्वेन्शियल बिल नंबर (BILL-XXXX-XX-XXXX)
 export function generateBillNo(): string {
   const now = new Date();
   const year = now.getFullYear();
@@ -2882,21 +2893,28 @@ export function getPostExtractionRecalls(targetFinancialYear?: string): PostExtr
 // ============================================================================
 export async function executeMasterFactoryReset(): Promise<{ success: boolean; message: string }> {
   try {
-    // १. स्थानिक ब्राऊझरमधील (LocalStorage) सर्व क्लिनिकल आणि फायनान्शियल डेटा साफ करणे
+    // १. स्थानिक ब्राऊझरमधील (LocalStorage) सर्व क्लिनिकल, फायनान्शियल आणि ॲनालिटिक्स डेटा साफ करणे
     const keysToWipe = [
       "clinic_patients_data",
+      "clinic_patients",
       "clinic_episodes_data",
       "clinic_clinical_records_data",
       "clinic_reports_data",
       "clinic_prescriptions_data",
+      "clinic_prescriptions",
       "clinic_treatment_plans_data",
       "clinic_workdone_data",
       "clinic_bills_data",
       "clinic_receipts_data",
       "clinic_consents_data",
       "clinic_expenses_data",
+      "clinic_expenses",
+      "clinic_lab_orders_data", 
       "clinic_consultant_payouts_data",
       "clinic_consultant_schedules_data",
+      "clinic_appointments_data",
+      "clinic_appointments",
+      "clinic_patient_weights_data",
       "clinic_active_patient_id",
       "clinic_active_episode_id",
       "clinic_active_charted_teeth",
@@ -2905,8 +2923,11 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
       "clinic_last_bill_seq",
       "clinic_last_receipt_seq",
       "clinic_last_voucher_seq",
+      // ॲनालिसिस आणि डॅशबोर्ड डेटा क्लिअर करणे
+      "clinic_preset_usage_counts",
+      "clinic_wa_dispatch_records"
     ];
-
+    
     keysToWipe.forEach((key) => {
       localStorage.removeItem(key);
     });
@@ -2925,13 +2946,15 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
         supabase.from("receipts").delete().neq("id", "0"),
         supabase.from("consents").delete().neq("id", "0"),
         supabase.from("expenses").delete().neq("id", "0"),
+        supabase.from("appointments").delete().neq("id", "0"),
         supabase.from("consultant_payouts").delete().neq("id", "0"),
+        // लॅब ऑर्डर्स सेटिंग्ज टेबलमध्ये असल्याने तेही पुसणे
+        supabase.from("clinic_settings").delete().eq("key", "lab_orders"),
         // काउंटर्स टेबल असल्यास रिसेट करणे
         supabase.from("clinic_sequences").delete().neq("id", "0"),
       ]);
     }
-
-    return { success: true, message: "क्लिनिक सॉफ्टवेअर पूर्णपणे फॅक्टरी रिसेट झाले असून सर्व नंबर्स शून्य झाले आहेत." };
+    return { success: true, message: "क्लिनिक सॉफ्टवेअर पूर्णपणे फॅक्टरी रिसेट झाले असून सर्व मॉड्यूल्स शून्य झाले आहेत." };
   } catch (error: any) {
     console.error("Factory reset failed:", error);
     return { success: false, message: error?.message || "फॅक्टरी रिसेट करताना त्रुटी आली." };
