@@ -14,7 +14,7 @@ export function SelfRegistrationPage() {
   const [dob, setDob] = useState("");
   const [age, setAge] = useState<number | "">("");
   const [weight, setWeight] = useState<number | "">("");
-  const [gender, setGender] = useState<string>("");
+  const [gender, setGender] = useState<string>("Male");
   const [address, setAddress] = useState("");
   const [chiefComplaint, setChiefComplaint] = useState("");
   const [referredBy, setReferredBy] = useState("Self");
@@ -53,17 +53,24 @@ export function SelfRegistrationPage() {
       alert("कृपया अचूक १० अंकी मोबाईल नंबर प्रविष्ट करा.");
       return;
     }
-    if (!age || Number(age) <= 0) {
-      alert("कृपया अचूक वय प्रविष्ट करा.");
+    if (age === "" || Number(age) < 0 || Number(age) > 120) {
+      alert("कृपया अचूक वय (० ते १२० वर्षे) प्रविष्ट करा.");
       return;
     }
-    if (!weight || Number(weight) <= 0) {
-      alert("कृपया अचूक वजन (Weight) प्रविष्ट करा.");
+    if (weight === "" || Number(weight) < 1 || Number(weight) > 250) {
+      alert("कृपया अचूक वजन (१ ते २५० किलो दरम्यान) प्रविष्ट करा.");
       return;
     }
     if (!chiefComplaint.trim()) {
       alert("कृपया दातांच्या त्रासाचे मुख्य कारण (Chief Complaint) प्रविष्ट करा.");
       return;
+    }
+
+    // Jar DOB nsel tar age varun estimated DOB tayar karne
+    let finalDob = dob;
+    if (!finalDob && age !== "") {
+      const birthYear = new Date().getFullYear() - Number(age);
+      finalDob = `${birthYear}-01-01`;
     }
 
     setLoading(true);
@@ -73,14 +80,14 @@ export function SelfRegistrationPage() {
           first_name: firstName.trim(),
           last_name: lastName.trim(),
           mobile: cleanMobile,
-          dob: dob || null,
+          dob: finalDob || null,
           age: Number(age),
           gender,
           weight: Number(weight),
           address: address.trim(),
           chief_complaint: chiefComplaint.trim(),
           referred_by: referredBy,
-          doctor_name: (referredBy === "Doctor" || referredBy === "Friend") ? doctorName.trim() : null,
+          doctor_name: (referredBy === "Doctor" || referredBy === "Friend" || referredBy === "Patient") ? doctorName.trim() : null,
           status: "pending",
         },
       ]);
@@ -107,7 +114,7 @@ export function SelfRegistrationPage() {
           </p>
           <div className="pt-4 border-t border-slate-100">
             <p className="text-xs font-bold text-blue-700">डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर</p>
-            <p className="text-[11px] text-slate-400 mt-0.5">Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai · 📞 9067801333</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">तथागत चौक, अंबाजोगाई · 📞 9067801333</p>
           </div>
         </div>
       </div>
@@ -171,18 +178,14 @@ export function SelfRegistrationPage() {
                 value={mobile}
                 onChange={(e) => {
                   let raw = e.target.value.replace(/\D/g, "");
-                  if (raw.length > 10) {
-                    raw = raw.slice(-10);
-                  }
+                  if (raw.length > 10) raw = raw.slice(-10);
                   setMobile(raw);
                 }}
                 onPaste={(e) => {
                   e.preventDefault();
                   const pastedData = e.clipboardData.getData("text");
                   let cleaned = pastedData.replace(/\D/g, "");
-                  if (cleaned.length > 10) {
-                    cleaned = cleaned.slice(-10);
-                  }
+                  if (cleaned.length > 10) cleaned = cleaned.slice(-10);
                   setMobile(cleaned);
                 }}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs font-mono font-bold outline-none focus:border-blue-600 focus:bg-white transition"
@@ -196,7 +199,6 @@ export function SelfRegistrationPage() {
                 onChange={(e) => setGender(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs font-semibold outline-none focus:border-blue-600 focus:bg-white transition"
               >
-                <option value="">-- निवडा --</option>
                 <option value="Male">पुरुष (Male)</option>
                 <option value="Female">स्त्री (Female)</option>
                 <option value="Other">इतर (Other)</option>
@@ -218,26 +220,40 @@ export function SelfRegistrationPage() {
               <label className="block text-[11px] font-bold text-slate-700 mb-1">वय (Age) *</label>
               <input
                 type="number"
-                min={1}
+                min={0}
                 max={120}
                 required
-                placeholder=""
+                placeholder="वय"
                 value={age}
-                onChange={(e) => setAge(Number(e.target.value) || "")}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  if (raw === "") { setAge(""); return; }
+                  const val = Number(raw);
+                  if (val > 120) setAge(120);
+                  else if (val < 0) setAge(0);
+                  else setAge(val);
+                }}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs font-mono font-bold outline-none focus:border-blue-600 focus:bg-white transition text-center"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">वजन (Weight) *</label>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">वजन (Weight kg) *</label>
               <input
                 type="number"
-                min={2}
+                min={1}
                 max={250}
                 step="0.5"
                 required
-                placeholder=""
+                placeholder="किलो"
                 value={weight}
-                onChange={(e) => setWeight(Number(e.target.value) || "")}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  if (raw === "") { setWeight(""); return; }
+                  const val = Number(raw);
+                  if (val > 250) setWeight(250);
+                  else if (val < 0) setWeight(1);
+                  else setWeight(val);
+                }}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs font-mono font-bold outline-none focus:border-blue-600 focus:bg-white transition text-center"
               />
             </div>
@@ -247,7 +263,7 @@ export function SelfRegistrationPage() {
             <label className="block text-[11px] font-bold text-slate-700 mb-1">गाव / पत्ता (Address / Locality)</label>
             <input
               type="text"
-              placeholder=""
+              placeholder="उदा. अंबाजोगाई"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs outline-none focus:border-blue-600 focus:bg-white font-medium transition"
@@ -283,17 +299,18 @@ export function SelfRegistrationPage() {
                   className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-indigo-600 cursor-pointer"
                 >
                   <option value="Self">स्वतः आले (Self / Direct Walk-in)</option>
-                  <option value="Google">गुगल / इंटरनेट शोध (Google Search)</option>
                   <option value="Doctor">डॉक्टरांनी पाठवले (Doctor Referral)</option>
+                  <option value="Patient">रुग्णाने सुचवले (Existing Patient)</option>
                   <option value="Friend">मित्र / नातेवाईक (Friend / Relative)</option>
+                  <option value="Google">गुगल / इंटरनेट शोध (Google Search)</option>
                 </select>
               </div>
-              {(referredBy === "Doctor" || referredBy === "Friend") && (
+              {(referredBy === "Doctor" || referredBy === "Friend" || referredBy === "Patient") && (
                 <div>
                   <input
                     type="text"
                     required
-                    placeholder=""
+                    placeholder={referredBy === "Doctor" ? "डॉक्टरांचे नाव" : "नाव प्रविष्ट करा"}
                     value={doctorName}
                     onChange={(e) => setDoctorName(e.target.value)}
                     className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-indigo-600 shadow-2xs"

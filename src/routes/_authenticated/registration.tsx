@@ -217,19 +217,27 @@ export function RegistrationPage() {
     setLastName(sc.last_name || "");
     setMobile(sc.mobile || "");
     setDob(sc.dob || "");
-    setAge(sc.age || "");
+    setAge(sc.age === 0 ? "0" : (sc.age || ""));
     setWeight(sc.weight || "");
     setGender(sc.gender || "Male");
     setAddress(sc.address || "");
     setReferredBy(sc.referred_by || "Self");
     setDoctorName(sc.doctor_name || "");
     setConsultationFee(200);
-    setCollectConsultationNow(true);
+    setCollectConsultationNow(false);
     setIopaCount(0);
     setTreatmentCharges(0);
     setWaiveConsultation(false);
     setWaiveIopa(false);
     setWaiveTreatment(false);
+
+    // Kiosk varun aaleli Chief Complaint localStorage madhe dhyave jyane Clinical Exam madhe auto-populate hoil
+    if (sc.chief_complaint) {
+      try {
+        localStorage.setItem("clinic_pending_kiosk_chief_complaint", sc.chief_complaint);
+      } catch {}
+    }
+
     setIsRegisterModalOpen(true);
     supabase
       .from("patient_self_checkins")
