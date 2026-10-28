@@ -43,6 +43,7 @@ import {
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import * as XLSX from "xlsx";
 
 export const Route = createFileRoute("/_authenticated/analysis")({
   component: AnalysisPage,
@@ -569,28 +570,35 @@ export function AnalysisPage() {
     let cardTotal = 0;
     let chequeTotal = 0;
     let totalCollectedToday = 0;
+
     matchedReceipts.forEach((r) => {
       const amt = Number(r.amount) || 0;
       totalCollectedToday += amt;
-      const mode = (r.modeOfPayment || r.mode_of_payment || r.paymentMode || "Cash").toLowerCase();
+      const mode = String(r.modeOfPayment || r.mode_of_payment || r.paymentMode || r.payment_mode || "Cash").trim().toLowerCase();
+
       if (mode.includes("upi")) upiTotal += amt;
-      else if (mode.includes("bank") || mode.includes("transfer")) bankTotal += amt;
-      else if (mode.includes("card")) cardTotal += amt;
+      else if (mode.includes("bank") || mode.includes("transfer") || mode.includes("neft") || mode.includes("rtgs")) bankTotal += amt;
+      else if (mode.includes("card") || mode.includes("pos")) cardTotal += amt;
       else if (mode.includes("cheque")) chequeTotal += amt;
       else cashTotal += amt;
     });
+
     let totalExpensesToday = 0;
     let cashExpensesToday = 0;
+
     matchedExpenses.forEach((e) => {
       const amt = Number(e.amount) || 0;
       totalExpensesToday += amt;
-      const mode = (e.payment_mode || e.paymentMode || "Cash").toLowerCase();
-      // फक्त रोखीने (Cash) दिलेला खर्चच प्रत्यक्ष गल्ल्यातून (Cash Drawer) वजा करणे
-      if (!mode.includes("upi") && !mode.includes("bank") && !mode.includes("card") && !mode.includes("cheque") && !mode.includes("transfer")) {
+      const mode = String(e.payment_mode || e.paymentMode || "Cash").trim().toLowerCase();
+      const isPaid = (e.status || "Paid").toLowerCase() === "paid";
+
+      // फक्त खरोखर 'Paid' झालेला आणि 'Cash' मोडमधील खर्चच प्रत्यक्ष गल्ल्यातून वजा करणे
+      if (isPaid && !mode.includes("upi") && !mode.includes("bank") && !mode.includes("card") && !mode.includes("cheque") && !mode.includes("transfer")) {
         cashExpensesToday += amt;
       }
     });
-    const netCashDrawer = cashTotal - cashExpensesToday;
+
+    const netCashDrawer = Math.max(0, cashTotal - cashExpensesToday);
     return {
       matchedReceipts,
       matchedExpenses,
@@ -774,21 +782,357 @@ export function AnalysisPage() {
               <option value="All">All Time</option>
             </select>
           </div>
+          {/* COMPREHENSIVE FINANCIAL AUDIT & CA TAX LEDGER EXPORT (.XLSX) */}
           <button
             type="button"
-            onClick={handleExportPatientsCSV}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-2xs transition cursor-pointer"
+            onClick={() => {
+              try {
+                // 1. Data retrieval from local & cloud caches
+                const rawBills = localStorage.getItem("clinic_bills_data") || localStorage.getItem("clinic_bills") || "[]";
+                const rawReceipts = localStorage.getItem("clinic_receipts_data") || localStorage.getItem("clinic_receipts") || "[]";
+                const rawExpenses = localStorage.getItem("clinic_expenses_data") || localStorage.getItem("clinic_expenses") || "[]";
+                const rawConsultantPayouts = localStorage.getItem("clinic_consultant_payouts_data") || "[]";
+                const rawLabOrders = localStorage.getItem("clinic_lab_orders_data") || "[]";
+
+                const billsList: any[] = JSON.parse(rawBills);
+                const receiptsList: any[] = JSON.parse(rawReceipts);
+                const expensesList: any[] = JSON.parse(rawExpenses);
+                const payoutsList: any[] = JSON.parse(rawConsultantPayouts);
+                const labOrdersList: any[] = JSON.parse(rawLabOrders);
+
+                // Filter by Selected Financial Year
+                const isSelectedFY = (dateStr?: string) => {
+                  if (!dateStr || selectedFY === "All") return true;
+                  const d = parseClinicDate(dateStr);
+                  if (!d || isNaN(d.getTime())) return true;
+                  const [startY, endY] = selectedFY.split("-").map(Number);
+                  const start = new Date(startY, 3, 1);
+                  const end = new Date(endY, 2, 31, 23, 59, 59);
+                  return d >= start && d <= end;
+                };
+
+                const fyReceipts = receiptsList.filter((r) => isSelectedFY(r.date || r.isoDate || r.created_at));
+                const fyExpenses = expensesList.filter((e) => isSelectedFY(e.date || e.created_at));
+                const fyPayouts = payoutsList.filter((p) => isSelectedFY(p.settledDate || p.createdAt));
+                const fyLabOrders = labOrdersList.filter((l) => isSelectedFY(l.dispatchDate || l.expectedDate));
+
+                // SHEET 1: CA P&L TAX SUMMARY (Tax Auditor Snapshot)
+                const totalGrossIncome = fyReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+                const totalRegularExpenses = fyExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+                const totalConsultantFees = fyPayouts.reduce((sum, p) => sum + (Number(p.consultantFee) || 0), 0);
+                const totalLabCostLogged = fyLabOrders.reduce((sum, l) => sum + (Number(l.cost) || 0), 0);
+                const totalAllOutgoings = totalRegularExpenses + totalConsultantFees;
+                const netTaxableSurplus = totalGrossIncome - totalAllOutgoings;
+
+                // Category-wise expense grouping for CA classification
+                const expenseBreakdown: Record<string, number> = {};
+                fyExpenses.forEach((e) => {
+                  const cat = e.category || "General / Miscellaneous";
+                  expenseBreakdown[cat] = (expenseBreakdown[cat] || 0) + (Number(e.amount) || 0);
+                });
+
+                const sheet1Summary = [
+                  { "Particulars": "CLINICAL FINANCIAL & TAX SUMMARY REPORT", "Amount (₹)": `FY ${selectedFY}` },
+                  { "Particulars": "Gross Patient Receipts (Settled Revenue)", "Amount (₹)": totalGrossIncome },
+                  { "Particulars": "Less: Clinical & Operating Expenses", "Amount (₹)": totalRegularExpenses },
+                  { "Particulars": "Less: Visiting Consultant Doctor Payouts", "Amount (₹)": totalConsultantFees },
+                  { "Particulars": "Total Allowable Practice Deductions/Expenditure", "Amount (₹)": totalAllOutgoings },
+                  { "Particulars": "Net Practice Surplus / Taxable Profit", "Amount (₹)": netTaxableSurplus },
+                  { "Particulars": "----------------------------------------", "Amount (₹)": "-----------------" },
+                  { "Particulars": "MAJOR HEAD-WISE EXPENSE SPLIT:", "Amount (₹)": "" },
+                  ...Object.entries(expenseBreakdown).map(([cat, amt]) => ({
+                    "Particulars": `Head: ${cat}`,
+                    "Amount (₹)": amt,
+                  })),
+                  { "Particulars": "Total Lab Orders Value (Reference)", "Amount (₹)": totalLabCostLogged },
+                ];
+
+                // SHEET 2: COMPLETE INCOME LEDGER (All Patient Inflow)
+                const sheet2Income = fyReceipts.map((r, idx) => ({
+                  "Sr No": idx + 1,
+                  "Date": r.date || "",
+                  "Receipt / Voucher No": r.receiptNo || `REC-${idx + 1}`,
+                  "Registration ID": r.registrationId || "",
+                  "Patient Name": r.patientName || "",
+                  "Payment Mode": r.paymentMode || r.modeOfPayment || "Cash",
+                  "Gross Received (₹)": Number(r.amount) || 0,
+                  "Remarks / Notes": r.notes || "Treatment / Consultation Settlement",
+                }));
+
+                // SHEET 3: COMPLETE EXPENSE LEDGER (Salaries, Lab, Repairs, Electricity, Stationery)
+                const sheet3Expenses = fyExpenses.map((e, idx) => ({
+                  "Sr No": idx + 1,
+                  "Date": e.date || "",
+                  "Expense Category / Head": e.category || "Miscellaneous",
+                  "Description / Particulars": e.description || "",
+                  "Paid To (Vendor/Staff/Payee)": e.recipient || "—",
+                  "Payment Mode": e.paymentMode || e.payment_mode || "Cash",
+                  "Voucher Status": e.status || "Paid",
+                  "Amount (₹)": Number(e.amount) || 0,
+                }));
+
+                // SHEET 4: CONSULTANT DOCTOR PAYOUTS LEDGER
+                const sheet4Consultants = fyPayouts.map((p, idx) => ({
+                  "Sr No": idx + 1,
+                  "Date Settled": p.settledDate || p.createdAt || "—",
+                  "Consultant Doctor Name": p.consultantName || "",
+                  "Patient Name": p.patientName || "",
+                  "Total Treatment Fee (₹)": Number(p.totalTreatmentFee) || 0,
+                  "Payout Type": p.payoutType === "percentage" ? `${p.payoutRate}% Share` : "Fixed Fee",
+                  "Consultant Professional Fee Paid (₹)": Number(p.consultantFee) || 0,
+                  "Lab Deduction (₹)": Number(p.labCost) || 0,
+                  "Clinic Retained Margin (₹)": Number(p.clinicRetainedAmount) || 0,
+                  "Settlement Status": p.paymentStatus || "settled",
+                  "Notes": p.notes || "",
+                }));
+
+                // SHEET 5: DENTAL LAB BILLS & ORDERS LEDGER
+                const sheet5Lab = fyLabOrders.map((l, idx) => ({
+                  "Sr No": idx + 1,
+                  "Dispatch Date": l.dispatchDate || "",
+                  "Slip No": l.slipNo || "",
+                  "Lab Name": l.labName || "",
+                  "Patient Name": l.patientName || "",
+                  "Prosthesis / Job": l.prosthesisType || "",
+                  "Tooth No": l.toothNo || "",
+                  "Shade": l.shade || "",
+                  "Delivery Status": l.status || "",
+                  "Bill / Lab Cost (₹)": Number(l.cost) || 0,
+                }));
+
+                // 2. Create Multi-Sheet Workbook
+                const workbook = XLSX.utils.book_new();
+
+                const ws1 = XLSX.utils.json_to_sheet(sheet1Summary);
+                XLSX.utils.book_append_sheet(workbook, ws1, "CA Tax Summary P&L");
+
+                const ws2 = XLSX.utils.json_to_sheet(sheet2Income);
+                XLSX.utils.book_append_sheet(workbook, ws2, "Income Receipts Ledger");
+
+                const ws3 = XLSX.utils.json_to_sheet(sheet3Expenses);
+                XLSX.utils.book_append_sheet(workbook, ws3, "Expense Ledger");
+
+                const ws4 = XLSX.utils.json_to_sheet(sheet4Consultants);
+                XLSX.utils.book_append_sheet(workbook, ws4, "Consultant Payouts");
+
+                const ws5 = XLSX.utils.json_to_sheet(sheet5Lab);
+                XLSX.utils.book_append_sheet(workbook, ws5, "Dental Lab Ledger");
+
+                // 3. Download the CA Audit Workbook
+                XLSX.writeFile(workbook, `Clinic_Financial_Audit_CA_Ledger_${selectedFY}.xlsx`);
+              } catch (err) {
+                console.error("CA Ledger export error:", err);
+                alert("Financial CA Ledger export kartana samasya aali.");
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 shadow-2xs transition cursor-pointer"
           >
-            <Download className="size-3.5 text-blue-600" />
-            <span>Export Patients</span>
+            <FileSpreadsheet className="size-3.5 text-emerald-700" />
+            <span>Export CA Financial &amp; Tax Ledger (.xlsx)</span>
           </button>
+
+          {/* MASTER COMPREHENSIVE ALL-MODULES MULTI-SHEET EXCEL EXPORT (.XLSX) */}
           <button
             type="button"
-            onClick={handleExportExpensesCSV}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-2xs transition cursor-pointer"
+            onClick={() => {
+              try {
+                // १. clinicStore मधील सर्व डेटा सुरक्षितपणे वाचणे
+                const rawPatients = localStorage.getItem("clinic_patients_data") || localStorage.getItem("clinic_patients") || "[]";
+                const rawBills = localStorage.getItem("clinic_bills_data") || localStorage.getItem("clinic_bills") || "[]";
+                const rawReceipts = localStorage.getItem("clinic_receipts_data") || localStorage.getItem("clinic_receipts") || "[]";
+                const rawClinical = localStorage.getItem("clinic_clinical_records_data") || localStorage.getItem("clinic_clinical_records") || "[]";
+                const rawRx = localStorage.getItem("clinic_prescriptions_data") || localStorage.getItem("clinic_prescriptions") || "[]";
+                const rawPlans = localStorage.getItem("clinic_treatment_plans_data") || localStorage.getItem("clinic_treatment_plans") || "[]";
+                const rawWork = localStorage.getItem("clinic_workdone_data") || localStorage.getItem("clinic_workdone") || "[]";
+                const rawConsents = localStorage.getItem("clinic_consents_data") || "[]";
+                const rawAppts = localStorage.getItem("clinic_appointments_data") || localStorage.getItem("clinic_appointments") || "[]";
+                const rawReports = localStorage.getItem("clinic_reports_data") || localStorage.getItem("clinic_reports") || "[]";
+                const rawExpenses = localStorage.getItem("clinic_expenses_data") || localStorage.getItem("clinic_expenses") || "[]";
+                const rawLab = localStorage.getItem("clinic_lab_orders_data") || "[]";
+                const rawMasterMeds = localStorage.getItem("clinic_medicines_master") || "[]";
+
+                const patientsList: any[] = JSON.parse(rawPatients);
+                const billsList: any[] = JSON.parse(rawBills);
+                const receiptsList: any[] = JSON.parse(rawReceipts);
+                const clinicalList: any[] = JSON.parse(rawClinical);
+                const rxList: any[] = JSON.parse(rawRx);
+                const plansList: any[] = JSON.parse(rawPlans);
+                const workList: any[] = JSON.parse(rawWork);
+                const consentsList: any[] = JSON.parse(rawConsents);
+                const apptsList: any[] = JSON.parse(rawAppts);
+                const reportsList: any[] = JSON.parse(rawReports);
+                const expensesList: any[] = JSON.parse(rawExpenses);
+                const labList: any[] = JSON.parse(rawLab);
+                const medsList: any[] = JSON.parse(rawMasterMeds);
+
+                // २. SHEET 1: PATIENTS 360 & CLINICAL PROFILE (सर्वसमावेशक पेशंट डॉसियर)
+                const sheet1Data = patientsList.map((p) => {
+                  const patId = String(p.id);
+                  const pBills = billsList.filter((b) => String(b.patientId) === patId);
+                  const pReceipts = receiptsList.filter((r) => String(r.patientId || r.patient_id) === patId);
+                  const pClinical = clinicalList.filter((c) => String(c.patientId) === patId);
+                  const pRx = rxList.filter((r) => String(r.patientId) === patId);
+                  const pPlans = plansList.filter((tp) => String(tp.patientId) === patId);
+                  const pWork = workList.filter((w) => String(w.patientId) === patId);
+                  const pConsents = consentsList.filter((c) => String(c.patientId) === patId);
+                  const pReports = reportsList.filter((rep) => String(rep.patientId) === patId);
+
+                  // सर्व क्लिनिकल नोंदी एकत्र करणे
+                  const clinicalSummary = pClinical.map((c) => 
+                    `[${c.date || "—"}] CC: ${c.chiefComplaint || "—"} | Diag: ${(c.diagnosis || []).join(", ") || "—"} | Meds: ${c.medications || "—"}`
+                  ).join(" ;; ");
+
+                  // दिलेली सर्व प्रिस्क्रिप्शन्स एकत्र करणे
+                  const rxSummary = pRx.map((rx) => {
+                    const items = (rx.items || rx.medicines || []).map((m: any) => `${m.medicineName || m.name} (${m.dosage || m.timing})`).join(", ");
+                    return `[${rx.date || "—"}] ${items}`;
+                  }).join(" ;; ");
+
+                  // ट्रीटमेंट प्लॅन्स
+                  const planSummary = pPlans.map((tp) => {
+                    const procs = (tp.procedures || tp.items || []).map((item: any) => `${item.procedureName || item.procedure || "Proc"} (₹${item.cost || 0})`).join(", ");
+                    return `[${tp.date || "—"}] Total: ₹${tp.finalTreatmentCost || tp.totalAmount || 0} -> ${procs}`;
+                  }).join(" ;; ");
+
+                  // केलेले काम (Workdone)
+                  const workSummary = pWork.map((w) => 
+                    `[${w.date || "—"}] Tooth ${w.toothNo || "Gen"}: ${w.procedureDone} (${w.status || "Completed"})`
+                  ).join(" ;; ");
+
+                  // कन्सेंट्स
+                  const consentSummary = pConsents.map((c) => 
+                    `[${c.date || "—"}] ${c.procedureName} (Signed)`
+                  ).join(" ;; ");
+
+                  // रिपोर्ट्स
+                  const reportSummary = pReports.map((rep) => 
+                    `[${rep.date || "—"}] ${rep.reportType || "Report"}: ${rep.notes || "Recorded"}`
+                  ).join(" ;; ");
+
+                  // पेमेंट व्यवहार इतिहास (तारीख, रक्कम, मोड)
+                  const paymentHistory = pReceipts.map((r) => 
+                    `[${r.date || "—"}] ₹${r.amount} (${r.paymentMode || r.modeOfPayment || "Cash"})`
+                  ).join(" ;; ");
+
+                  const isFullySettled = (p.outstandingBalance || 0) <= 0;
+
+                  return {
+                    "Reg ID": p.registrationId || p.id,
+                    "Patient Name": p.name || "",
+                    "Age": p.age || "",
+                    "Weight": p.weight || "—",
+                    "Gender": p.gender || "",
+                    "Mobile": p.mobile || "",
+                    "Address": p.address || "",
+                    "Referred By": p.referredBy || "Self",
+                    "Reg Date": p.createdAt || "—",
+                    "Consultation Fee (₹)": p.consultationFee ?? 200,
+                    "Total Charges (₹)": p.totalCharges || 0,
+                    "Total Paid (₹)": p.totalPaid || 0,
+                    "Outstanding Due (₹)": p.outstandingBalance || 0,
+                    "Settlement Status": isFullySettled ? "Fully Settled" : "Partial Due",
+                    "Payment Mode History": paymentHistory || "None",
+                    "Clinical Examination & History": clinicalSummary || "None",
+                    "Prescriptions & Medicines": rxSummary || "None",
+                    "Suggested & Preferred Plans": planSummary || "None",
+                    "Work Done (Executed)": workSummary || "None",
+                    "Digital Consents": consentSummary || "None",
+                    "Reports & Diagnostics": reportSummary || "None",
+                  };
+                });
+
+                // ३. SHEET 2: EXPENSES (खर्च व ओव्हरहेड्स)
+                const sheet2Data = expensesList.map((e) => ({
+                  "Date": e.date || "",
+                  "Category": e.category || "General",
+                  "Description": e.description || "",
+                  "Recipient": e.recipient || "—",
+                  "Payment Mode": e.paymentMode || e.payment_mode || "Cash",
+                  "Amount (₹)": Number(e.amount || 0),
+                  "Status": e.status || "Paid"
+                }));
+
+                // ४. SHEET 3: APPOINTMENTS (अपॉइंटमेंट्स शेड्युल)
+                const sheet3Data = apptsList.map((a) => ({
+                  "Date": a.date || "",
+                  "Time Slot": a.timeSlot || "",
+                  "Reg ID": a.registrationId || "",
+                  "Patient Name": a.patientName || "",
+                  "Visit Type": a.visitType || "",
+                  "Status": a.status || "Scheduled",
+                  "Notes": a.notes || ""
+                }));
+
+                // ५. SHEET 4: WORK DONE LEDGER (केलेल्या कामांची स्वतंत्र नोंद)
+                const sheet4Data = workList.map((w) => ({
+                  "Date": w.date || "",
+                  "Reg ID": w.registrationId || "",
+                  "Patient Name": w.patientName || "",
+                  "Tooth No": w.toothNo || "General",
+                  "Procedure Done": w.procedureDone || "",
+                  "Status": w.status || "Completed",
+                  "Doctor": w.performedBy || "Dr. Hrishikesh Ghule",
+                  "Clinical Notes": w.clinicalNotes || ""
+                }));
+
+                // ६. SHEET 5: LAB ORDERS (लॅब ऑर्डर्स)
+                const sheet5Data = labList.map((l) => ({
+                  "Slip No": l.slipNo || "",
+                  "Reg ID": l.registrationId || "",
+                  "Patient Name": l.patientName || "",
+                  "Tooth No": l.toothNo || "",
+                  "Lab Name": l.labName || "",
+                  "Prosthesis Type": l.prosthesisType || "",
+                  "Shade": l.shade || "",
+                  "Dispatch Date": l.dispatchDate || "",
+                  "Expected Date": l.expectedDate || "",
+                  "Status": l.status || "Impression Sent",
+                  "Cost (₹)": l.cost || 0
+                }));
+
+                // ७. SHEET 6: PRACTICE KPI & METRICS SUMMARY (क्लिनिक ॲनालिसिस)
+                const sheet6Data = [
+                  { Metric: "Financial Year", Value: selectedFY },
+                  { Metric: "Total Revenue Collected (₹)", Value: totalRevenueCollected },
+                  { Metric: "Total Clinic Expenses (₹)", Value: totalClinicExpenses },
+                  { Metric: "Net Operating Margin (₹)", Value: netClinicMargin },
+                  { Metric: "Total Registered Patients", Value: patientsList.length },
+                  { Metric: "Outstanding Balance Due Patients", Value: balanceDuePatients.length },
+                  { Metric: "Total Dues Value (₹)", Value: balanceDuePatients.reduce((sum, p) => sum + (p.outstandingBalance || 0), 0) },
+                ];
+
+                // ८. वर्कबुक तयार करणे आणि शीट्स जोडणे
+                const workbook = XLSX.utils.book_new();
+
+                const ws1 = XLSX.utils.json_to_sheet(sheet1Data);
+                XLSX.utils.book_append_sheet(workbook, ws1, "Patients 360 Dossier");
+
+                const ws2 = XLSX.utils.json_to_sheet(sheet2Data);
+                XLSX.utils.book_append_sheet(workbook, ws2, "Expenses");
+
+                const ws3 = XLSX.utils.json_to_sheet(sheet3Data);
+                XLSX.utils.book_append_sheet(workbook, ws3, "Appointments");
+
+                const ws4 = XLSX.utils.json_to_sheet(sheet4Data);
+                XLSX.utils.book_append_sheet(workbook, ws4, "Work Done Ledger");
+
+                const ws5 = XLSX.utils.json_to_sheet(sheet5Data);
+                XLSX.utils.book_append_sheet(workbook, ws5, "Lab Orders");
+
+                const ws6 = XLSX.utils.json_to_sheet(sheet6Data);
+                XLSX.utils.book_append_sheet(workbook, ws6, "Practice Analysis");
+
+                // ९. .xlsx फाईल डाऊनलोड करणे
+                XLSX.writeFile(workbook, `Clinic_Sparkle_Master_Workbook_${selectedFY}.xlsx`);
+              } catch (err) {
+                console.error("Master Excel export error:", err);
+                alert("सर्वसमावेशक एक्सेल फाईल तयार करताना तांत्रिक अडचण आली.");
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-blue-600 hover:opacity-95 px-4 py-2 text-xs font-bold text-white shadow-md transition cursor-pointer"
           >
-            <FileSpreadsheet className="size-3.5 text-emerald-600" />
-            <span>Export Expenses</span>
+            <FileSpreadsheet className="size-4" />
+            <span>Export Complete Practice Excel (.xlsx)</span>
           </button>
           {/* MASTER A4 PRINT BUTTON */}
           <button

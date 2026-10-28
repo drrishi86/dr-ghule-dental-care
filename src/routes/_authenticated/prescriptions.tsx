@@ -926,11 +926,12 @@ export function PrescriptionsPage() {
     // C. प्रौढ रुग्णांसाठी गोळ्या व कॅप्सूल
     else if (assignedType === "Tablet" || assignedType === "Capsule") {
       if (!finalAutoDosage || finalAutoDosage === "Standard" || finalAutoDosage === "As directed") {
-        finalAutoDosage = "1 Tab";
+        finalAutoDosage = assignedType === "Capsule" ? "1 Cap" : "1 Tab";
       }
     }
 
-    setMedDosage(finalAutoDosage);
+    // फॉलबॅक: जर तरीही रिकामे राहिले तर फॉर्म्युलेरीनुसार डीफॉल्ट ठेवणे
+    setMedDosage(finalAutoDosage || med.dosage || "1 Tab");
   };
 
   const handleEditAddedItem = (idx: number) => {

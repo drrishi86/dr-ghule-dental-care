@@ -69,7 +69,7 @@ export function ClinicLetterhead({
         <div className="flex flex-wrap items-center justify-center gap-x-3 text-slate-700 font-semibold text-[9.5px]">
           <span>Phone: {activeConfig.phone || "+91 90678 01333"}</span>
           <span>Email: {activeConfig.email || "drghuledentalcare@gmail.com"}</span>
-          <span>Timings: {activeConfig.timings || "Morning: 10:00:00 PM - 07:00 PM (Sunday Closed)"}</span>
+          <span>Timings: {activeConfig.timings || "10:00 AM - 07:00 PM (Sunday Closed)"}</span>
         </div>
       </div>
 

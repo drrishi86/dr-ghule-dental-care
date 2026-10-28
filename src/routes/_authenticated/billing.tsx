@@ -859,6 +859,20 @@ function BillingClientOnly() {
       try {
         lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
       } catch { }
+
+      // Work Done आणि Treatment Plan कडून आलेला Discount व Charges बिलामध्ये थेट कॅरी-ओव्हर करणे
+      try {
+        const transferRaw = localStorage.getItem("clinic_last_workdone_transfer");
+        if (transferRaw) {
+          const parsedTransfer = JSON.parse(transferRaw);
+          if (parsedTransfer.discount && Number(parsedTransfer.discount) > 0) {
+            setBillDiscount(Number(parsedTransfer.discount));
+          }
+        }
+      } catch (e) {
+        console.error("Billing discount buffer read error:", e);
+      }
+
       if (lockedId) {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
@@ -869,6 +883,10 @@ function BillingClientOnly() {
       }
     };
     const handlePatientChange = () => {
+      const activeId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      if (activeId) {
+        setSelectedPatientId(activeId);
+      }
       if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
     };
     
@@ -1103,6 +1121,7 @@ function BillingClientOnly() {
         date: fastCollectDate || new Date().toLocaleDateString("en-IN"),
         amount: collectNum,
         modeOfPayment: fastCollectMode,
+        paymentMode: fastCollectMode,
       };
       const updatedReceipts = [newReceipt, ...safeReceipts];
       setReceipts(updatedReceipts);

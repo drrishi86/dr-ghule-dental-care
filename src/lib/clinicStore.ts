@@ -1082,32 +1082,43 @@ export function getIndianFormattedDate(d: Date = new Date()): string {
   return `${day}-${month}-${year}`;
 }
 
-// 🌟 १ ते ९९९९ अचूक सिक्वेन्शियल रजिस्ट्रेशन नंबर (XXXX-XX-XXXX)
-export function generateRegistrationId(): string {
+// 🌟 १ ते ९९९९ अचूक सिक्वेन्शियल रजिस्ट्रेशन नंबर (XXXX-XX-XXXX) - LocalStorage + Patients List Fallback
+export function generateRegistrationId(passedPatients?: Patient[]): string {
   const d = new Date();
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, "0");
   const prefix = `${year}-${month}-`;
   let maxSeq = 0;
+
+  const evaluateList = (list: any[]) => {
+    if (!Array.isArray(list)) return;
+    list.forEach((p: any) => {
+      const reg = String(p?.registrationId || p?.reg_number || p?.patient_id || "");
+      if (reg.startsWith(prefix)) {
+        const numPart = parseInt(reg.replace(prefix, ""), 10);
+        if (!isNaN(numPart) && numPart > maxSeq) {
+          maxSeq = numPart;
+        }
+      }
+    });
+  };
+
+  // १. आधी पाठवलेली यादी तपासा
+  if (Array.isArray(passedPatients) && passedPatients.length > 0) {
+    evaluateList(passedPatients);
+  }
+
+  // २. लोकल स्टोरेजमधील डेटा तपासा
   if (typeof window !== "undefined") {
     try {
-      const raw = localStorage.getItem("clinic_patients_data");
+      const raw = localStorage.getItem("clinic_patients_data") || localStorage.getItem("clinic_patients");
       const list = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(list)) {
-        list.forEach((p: any) => {
-          const reg = String(p?.registrationId || p?.reg_number || p?.patient_id || "");
-          if (reg.startsWith(prefix)) {
-            const numPart = parseInt(reg.replace(prefix, ""), 10);
-            if (!isNaN(numPart) && numPart > maxSeq) {
-              maxSeq = numPart;
-            }
-          }
-        });
-      }
+      evaluateList(list);
     } catch (e) {
-      console.error("Reg ID generator error:", e);
+      console.error("Reg ID generator storage read error:", e);
     }
   }
+
   return `${prefix}${String(maxSeq + 1).padStart(4, "0")}`;
 }
 
@@ -1653,7 +1664,7 @@ export async function upsertClinicalRecordToCloud(record: ClinicalRecord): Promi
     medications: record.medications || "",
     physician_name: record.physicianName || "",
     physician_contact: record.physicianContact || "",
-    pastDentalHistory: record.pastDentalHistory || "",
+    past_dental_history: record.pastDentalHistory || "",
     extraoral_examination: record.extraoralExamination || "",
     dentition_type: record.dentitionType || "Adult",
     odontogram_data: record.odontogramData || {},

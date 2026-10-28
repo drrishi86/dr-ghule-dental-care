@@ -336,9 +336,9 @@ export function RegistrationPage() {
     setDoctorName("");
     setAddress("");
     setConsultationFee(getMasterConsultationFee());
-    setCollectConsultationNow(false); // By default unchecked
+    setCollectConsultationNow(false);
     setIopaCount(0);
-    setCollectIopaNow(false); // By default unchecked
+    setCollectIopaNow(false);
     setTreatmentCharges(0);
     setWaiveConsultation(false);
     setWaiveIopa(false);
@@ -881,6 +881,7 @@ export function RegistrationPage() {
       localStorage.setItem("clinic_active_episode_id", assignedEpId);
     }
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
+    window.dispatchEvent(new Event("clinic_patients_data_updated"));
     setIsRegisterModalOpen(false);
 
     if (targetRoute === "exam") {
@@ -1626,7 +1627,6 @@ export function RegistrationPage() {
                 </div>
                 <div>
                   <h3 className="text-sm font-extrabold text-slate-900">Returning Case / New Episode</h3>
-                  <p className="text-[11px] text-slate-500 font-medium">Admit returning patient & configure admission charges</p>
                 </div>
               </div>
               <button
@@ -1672,10 +1672,10 @@ export function RegistrationPage() {
                 </div>
               )}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Chief Complaint / Case Name (Optional)</label>
+                <label className="block font-bold text-slate-700 mb-1">Chief Complaint</label>
                 <textarea
                   rows={2}
-                  placeholder="e.g. Pain in lower right molar, Bleeding gums, Broken restoration... (Defaults to 'Routine Visit / Follow-up')"
+                  placeholder=""
                   value={newEpisodeComplaint}
                   onChange={(e) => setNewEpisodeComplaint(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 transition-all resize-none text-xs font-medium text-slate-800 shadow-2xs"
@@ -1690,7 +1690,7 @@ export function RegistrationPage() {
                     ⚠️ Verify 'Collect Now' before saving
                   </span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 gap-2.5">
                   {/* Consult Fee */}
                   {(() => {
                     const isConsultFeeUnresolved = (Number(epConsultationFee) || 0) > 0 && !epCollectConsultationNow && !epWaiveConsultation;
@@ -1751,14 +1751,8 @@ export function RegistrationPage() {
                       </div>
                     );
                   })()}
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-col justify-center text-slate-500 text-[11px] leading-relaxed">
-                    ℹ️ <strong>टीप:</strong> IOPA X-Rays आणि Treatment Charges चे पेमेंट आता डॅशबोर्डवरील <strong>'Collect Payment'</strong> पर्यायातून सोयीनुसार जमा करता येईल.
-                  </div>
                 </div>
               </div>
-              <p className="text-[10px] text-slate-500 pt-0.5 leading-relaxed">
-                Starting this episode sets up a clean operational folio linked to this visit and preserves previous charts safely in history.
-              </p>
             </div>
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
               <button
@@ -1876,7 +1870,7 @@ export function RegistrationPage() {
                       type="number"
                       min={0}
                       max={120}
-                      placeholder="वय"
+                      placeholder=""
                       value={age}
                       onChange={(e) => {
                         const raw = e.target.value;
@@ -1913,7 +1907,7 @@ export function RegistrationPage() {
                     max={250}
                     step="0.5"
                     required
-                    placeholder="वजन (kg)"
+                    placeholder=""
                     value={weight}
                     onChange={(e) => {
                       const raw = e.target.value;
@@ -1929,18 +1923,15 @@ export function RegistrationPage() {
                     className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono font-bold outline-none focus:border-primary shadow-2xs"
                   />
                 </div>
-                {/* 4. Mobile Number (Dynamic Red to Green Border Indicator) */}
+                {/* 4. Mobile Number */}
                 <div className="sm:col-span-4">
                   <div className="flex items-center justify-between mb-1">
                     <label className="block font-bold text-[11px] text-slate-700">Mobile *</label>
-                    <span className={`text-[10px] font-mono font-bold ${mobile.length === 10 ? "text-emerald-600" : "text-rose-600"}`}>
-                      {mobile.length}/10
-                    </span>
                   </div>
                   <input
                     type="tel"
                     maxLength={10}
-                    placeholder="10-अंकी मोबाईल नंबर"
+                    placeholder=""
                     value={mobile}
                     onChange={(e) => {
                       let raw = e.target.value.replace(/\D/g, "");
@@ -1957,7 +1948,7 @@ export function RegistrationPage() {
                     className={`w-full rounded-xl px-3 py-2 outline-none font-mono font-bold text-xs shadow-2xs transition-all duration-200 ${
                       mobile.length === 10
                         ? "border-2 border-emerald-500 bg-emerald-50/20 text-slate-900 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-400"
-                        : "border-2 border-rose-400 bg-rose-50/20 text-rose-900 focus:border-rose-500 focus:ring-1 focus:ring-rose-300"
+                        : "border-2 border-slate-300 bg-white text-slate-900 focus:border-primary focus:ring-1 focus:ring-primary/30"
                     }`}
                   />
                 </div>
@@ -2014,7 +2005,7 @@ export function RegistrationPage() {
                 <label className="block font-bold text-[11px] mb-1 text-slate-700">Address</label>
                 <input
                   type="text"
-                  placeholder="पत्ता / परिसर"
+                  placeholder=""
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs outline-none focus:border-primary font-medium"

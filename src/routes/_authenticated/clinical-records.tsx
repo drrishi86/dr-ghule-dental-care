@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import React, { useState, useEffect, useRef, useMemo, Component, ErrorInfo, ReactNode } from "react";
+import React, { useState, useEffect, useMemo, Component, ErrorInfo, ReactNode } from "react";
 import {
   Stethoscope,
   Plus,
@@ -15,17 +15,12 @@ import {
   Eye,
   FileText,
   Layers,
-  Thermometer,
   ShieldAlert,
-  ChevronRight,
-  CheckSquare,
   Edit2,
   Trash2,
   Check,
   Wrench,
   User,
-  Scissors,
-  CheckCircle2,
   TestTube,
   ArrowRight,
   Clock,
@@ -40,6 +35,7 @@ import {
   Settings,
   Sparkle,
   Tag,
+  Flame,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -79,23 +75,16 @@ function ClinicalRecordsErrorFallback({ error, reset }: { error: any; reset: () 
       </div>
       <div>
         <h2 className="text-base font-extrabold text-slate-900">Clinical Records Recovery</h2>
-        <p className="text-xs text-slate-500 mt-1">
-          A temporary data conflict occurred.
-        </p>
+        <p className="text-xs text-slate-500 mt-1">डेटा रिफ्रेश करण्यासाठी खालील बटण दाबा.</p>
       </div>
-      <div className="flex items-center justify-center gap-2 pt-2">
-        <button
-          type="button"
-          onClick={() => {
-            reset();
-            window.location.reload();
-          }}
-          className="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer transition-all"
-        >
-          <RefreshCw className="size-3.5" />
-          <span>Reset Cache &amp; Reload</span>
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={() => { reset(); window.location.reload(); }}
+        className="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer"
+      >
+        <RefreshCw className="size-3.5" />
+        <span>Reload Module</span>
+      </button>
     </div>
   );
 }
@@ -105,25 +94,19 @@ class ClinicalRecordsErrorBoundary extends Component<{ children: ReactNode }, { 
     super(props);
     this.state = { hasError: false, error: null };
   }
-  static getDerivedStateFromError(error: Error) {
-    return { hasError: true, error };
-  }
+  static getDerivedStateFromError(error: Error) { return { hasError: true, error }; }
   override componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error("Clinical Records component error caught:", error, errorInfo);
+    console.error("Clinical Records caught:", error, errorInfo);
   }
   override render() {
-    if (this.state.hasError) {
-      return <ClinicalRecordsErrorFallback error={this.state.error} reset={() => this.setState({ hasError: false, error: null })} />;
-    }
+    if (this.state.hasError) return <ClinicalRecordsErrorFallback error={this.state.error} reset={() => this.setState({ hasError: false, error: null })} />;
     return this.props.children;
   }
 }
 
 function ClinicalRecordsWrapper() {
   const [isClient, setIsClient] = useState(false);
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
+  useEffect(() => { setIsClient(true); }, []);
   if (!isClient) {
     return (
       <div className="flex items-center justify-center min-h-[500px]">
@@ -144,9 +127,7 @@ function ClinicalRecordsWrapper() {
 function getSameDayClinicalRecordId(records: ClinicalRecord[], patientId: string): string | null {
   if (!patientId || !Array.isArray(records)) return null;
   const todayStr = new Date().toISOString().split("T")[0];
-  const existing = records.find(
-    (r) => String(r.patientId) === String(patientId) && r.date === todayStr
-  );
+  const existing = records.find((r) => String(r.patientId) === String(patientId) && r.date === todayStr);
   return existing ? existing.id : null;
 }
 
@@ -157,10 +138,24 @@ const IMPLANT_CHECKLIST_TEMPLATE_KEY = "clinic_implant_checklist_template";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const CHARTED_TEETH_KEY = "clinic_active_charted_teeth";
+
 const CC_PILLS_STORAGE_KEY = "clinic_cc_pills_master";
 const HOPI_PILLS_STORAGE_KEY = "clinic_hopi_pills_master";
+const PAST_DENTAL_PILLS_STORAGE_KEY = "clinic_past_dental_pills_master";
+const EXTRAORAL_PILLS_STORAGE_KEY = "clinic_extraoral_pills_master";
+const SOFT_TISSUE_PILLS_STORAGE_KEY = "clinic_soft_tissue_pills_master";
+const HABITS_PILLS_STORAGE_KEY = "clinic_habits_pills_master";
+const PERIO_PILLS_STORAGE_KEY = "clinic_perio_pills_master";
+const OCCLUSION_PILLS_STORAGE_KEY = "clinic_occlusion_pills_master";
+const PILL_USAGE_COUNTS_KEY = "clinic_clinical_pill_usage_counts";
 
-const DEFAULT_CC_PILLS = [
+export interface ClinicalPillItem {
+  id: string;
+  label: string;
+  text: string;
+}
+
+const DEFAULT_CC_PILLS: ClinicalPillItem[] = [
   { id: "cc1", label: "Night Pain", text: "Severe throbbing pain keeping awake at night" },
   { id: "cc2", label: "Cold Sensitivity", text: "Sharp sensitivity on cold drinks / ice" },
   { id: "cc3", label: "Pain on Chewing", text: "Sharp pain on biting and mastication" },
@@ -172,7 +167,7 @@ const DEFAULT_CC_PILLS = [
   { id: "cc9", label: "Teeth Cleaning", text: "Routine scaling and stain removal desired" },
 ];
 
-const DEFAULT_HOPI_PILLS = [
+const DEFAULT_HOPI_PILLS: ClinicalPillItem[] = [
   { id: "hp1", label: "2-3 Days Ago", text: "Pain started 2 to 3 days ago" },
   { id: "hp2", label: "1-2 Weeks", text: "Discomfort noticed since 1-2 weeks" },
   { id: "hp3", label: "Sudden Onset", text: "Sudden acute onset following eating hard food" },
@@ -181,6 +176,71 @@ const DEFAULT_HOPI_PILLS = [
   { id: "hp6", label: "Radiating to Ear", text: "Pain radiates to temporal area and ear" },
   { id: "hp7", label: "Analgesic Relief", text: "Temporarily relieved by painkiller tablets" },
   { id: "hp8", label: "Spontaneous", text: "Spontaneous unprovoked pain episodes" },
+];
+
+const DEFAULT_PAST_DENTAL_PILLS: ClinicalPillItem[] = [
+  { id: "pd1", label: "No Prior Treatment", text: "No prior dental treatment recorded" },
+  { id: "pd2", label: "Previous RCT", text: "History of previous root canal treatment" },
+  { id: "pd3", label: "Past Extractions", text: "History of surgical / routine extractions" },
+  { id: "pd4", label: "Fillings Done", text: "Previous composite / GIC restorations present" },
+  { id: "pd5", label: "Crown / Bridge", text: "Existing crown / fixed partial bridge cemented" },
+  { id: "pd6", label: "Scaling Done", text: "Regular ultrasonic scaling history" },
+  { id: "pd7", label: "Past Ortho Braces", text: "Past orthodontic braces treatment completed" },
+  { id: "pd8", label: "LA Allergy History", text: "Reported adverse reaction / allergy to local anesthesia" },
+  { id: "pd9", label: "Dental Phobia", text: "Severe dental anxiety / chairside phobia" },
+];
+
+const DEFAULT_EXTRAORAL_PILLS: ClinicalPillItem[] = [
+  { id: "eo1", label: "Facial Symmetry Normal", text: "Gross facial symmetry clinically normal" },
+  { id: "eo2", label: "Facial Asymmetry", text: "Noticeable facial asymmetry observed" },
+  { id: "eo3", label: "Lymphadenopathy", text: "Tender submandibular lymphadenopathy palpable" },
+  { id: "eo4", label: "TMJ Clicking", text: "Bilateral / unilateral TMJ clicking on opening" },
+  { id: "eo5", label: "TMJ Tenderness", text: "Tenderness on preauricular TMJ palpation" },
+  { id: "eo6", label: "Mouth Opening Restricted", text: "Restricted interincisal mouth opening (<35mm)" },
+  { id: "eo7", label: "Competent Lips", text: "Normal competent lip seal at rest" },
+  { id: "eo8", label: "Incompetent Lips", text: "Incompetent lips with active mentalis strain" },
+];
+
+const DEFAULT_SOFT_TISSUE_PILLS: ClinicalPillItem[] = [
+  { id: "st1", label: "Normal Mucosa", text: "Oral mucosa clinically pink, moist and healthy" },
+  { id: "st2", label: "OSMF (Submucous Fibrosis)", text: "Oral Submucous Fibrosis with palpable fibrous bands & blanching" },
+  { id: "st3", label: "Leukoplakia", text: "Leukoplakic patch on buccal mucosa" },
+  { id: "st4", label: "Aphthous Ulcer", text: "Painful aphthous ulcer with erythematous halo" },
+  { id: "st5", label: "Oral Lichen Planus", text: "Reticular Wickham's striae of Oral Lichen Planus" },
+  { id: "st6", label: "Smoker's Palate", text: "Smoker's palate with inflamed duct orifices" },
+  { id: "st7", label: "Tobacco Pouch Keratosis", text: "Wrinkled grayish tobacco pouch keratosis in vestibule" },
+  { id: "st8", label: "Traumatic Ulcer", text: "Traumatic ulcer due to sharp cuspal margin" },
+  { id: "st9", label: "Erythroplakia", text: "Velvety erythematous mucosal plaque (precancerous)" },
+  { id: "st10", label: "Oral Candidiasis (Thrush)", text: "Scrapable white curd-like pseudomembranous candidiasis" },
+  { id: "st11", label: "Mucocele", text: "Fluctuant cystic mucocele on labial mucosa" },
+  { id: "st12", label: "Pyogenic Granuloma", text: "Vascular pyogenic granuloma / gingival epulis" },
+  { id: "st13", label: "Frictional Keratosis", text: "Benign frictional keratosis along occlusal plane (linea alba)" },
+  { id: "st14", label: "Ankyloglossia (Tongue-tie)", text: "Ankyloglossia / high lingual frenum attachment" },
+  { id: "st15", label: "Herpes Labialis", text: "Recurrent vesicular herpes labialis on vermilion border" },
+];
+
+const DEFAULT_HABITS_PILLS: ClinicalPillItem[] = [
+  { id: "hb1", label: "Gutkha Chewing", text: "Habit of gutkha chewing" },
+  { id: "hb2", label: "Tobacco with Lime (Khaini)", text: "Habit of raw tobacco with slaked lime (khaini) placed in vestibule" },
+  { id: "hb3", label: "Betel Nut (Supari)", text: "Habit of raw/roasted betel nut (supari) chewing" },
+  { id: "hb4", label: "Pan Masala", text: "Habit of pan masala chewing" },
+  { id: "hb5", label: "Mawa / Kharra", text: "Habit of mawa / kharra (areca nut + tobacco blend)" },
+  { id: "hb6", label: "Beedi Smoking", text: "Chronic beedi smoking" },
+  { id: "hb7", label: "Cigarette Smoking", text: "Cigarette smoking" },
+  { id: "hb8", label: "Alcohol Consumption", text: "History of regular alcohol consumption" },
+  { id: "hb9", label: "No Deleterious Habits", text: "No deleterious habits reported (Non-chewer / Non-smoker)" },
+];
+
+const DEFAULT_PERIO_PILLS = [
+  "BOP (Bleeding on Probing)", "Pocket Depth 4-5 mm (Mild)", "Pocket Depth >6 mm (Severe)",
+  "Grade I Mobility", "Grade II Mobility", "Grade III Mobility", "Localized Gingival Recession",
+  "Generalized Periodontitis", "Suppuration / Pus Exudate", "Furcation Involvement"
+];
+
+const DEFAULT_OCCLUSION_PILLS = [
+  "Angle's Class I Molar Relation", "Angle's Class II Div 1", "Angle's Class II Div 2",
+  "Angle's Class III Molar Relation", "Normal Overjet & Overbite", "Deep Bite",
+  "Anterior Open Bite", "Posterior Crossbite", "Edge-to-Edge Bite", "Anterior Crowding"
 ];
 
 export interface ImplantChecklistItem {
@@ -219,37 +279,15 @@ const DEFAULT_TOOTH_CONDITIONS = [
   "Generalised Attrition", "Abrasion", "Erosion", "Mobility", "Grade I Mobility",
   "Grade II Mobility", "Grade III Mobility", "Generalised Periodontitis", "Recession",
   "Generalised Recession", "Fractured Cusp", "Periapical Abscess", "Impacted",
-  "Missing", "Restoration Present", "Crown / Bridge",
+  "Missing", "Restoration Present", "Crown / Bridge", "Implant Present", "RCT Done", "Crown Present", "Extracted"
 ];
 
 const DEFAULT_MEDICAL_CONDITIONS = [
-  "Allergy",
-  "Anaemia",
-  "Angiography",
-  "Angioplasty",
-  "Anti-platelet Therapy",
-  "Arthritis",
-  "Asthma",
-  "Bisphosphonates / BRONJ",
-  "CABG",
-  "Carcinoma",
-  "Dengue",
-  "Diabetes",
-  "Epilepsy",
-  "Hepatitis",
-  "HIV",
-  "Hypertension",
-  "Hypotension",
-  "Kidney Ailment",
-  "Leprosy",
-  "Liver Ailment",
-  "Lung Ailment",
-  "Migraine",
-  "Myocardial Infarction",
-  "Pregnancy",
-  "Steroid Therapy",
-  "TB",
-  "Thyroid"
+  "Allergy", "Anaemia", "Angiography", "Angioplasty", "Anti-platelet Therapy",
+  "Arthritis", "Asthma", "Bisphosphonates / BRONJ", "CABG", "Carcinoma",
+  "Dengue", "Diabetes", "Epilepsy", "Hepatitis", "HIV", "Hypertension",
+  "Hypotension", "Kidney Ailment", "Leprosy", "Liver Ailment", "Lung Ailment",
+  "Migraine", "Myocardial Infarction", "Pregnancy", "Steroid Therapy", "TB", "Thyroid"
 ];
 
 const ADULT_TEETH = {
@@ -271,15 +309,9 @@ const CARIOUS_SURFACES = [
 ];
 
 const ORTHO_FINDINGS_OPTIONS = [
-  "Crowding in Maxillary teeth",
-  "Crowding in Mandibular Teeth",
-  "Crowding in Maxillary & Mandibular Teeth",
-  "Spacing in Maxillary teeth",
-  "Spacing in Mandibular Teeth",
-  "Spacing in Maxillary & Mandibular Teeth",
-  "Proclined Maxillary teeth",
-  "Proclined Mandibular Teeth",
-  "Proclined Maxillary & Mandibular Teeth",
+  "Crowding in Maxillary teeth", "Crowding in Mandibular Teeth", "Crowding in Maxillary & Mandibular Teeth",
+  "Spacing in Maxillary teeth", "Spacing in Mandibular Teeth", "Spacing in Maxillary & Mandibular Teeth",
+  "Proclined Maxillary teeth", "Proclined Mandibular Teeth", "Proclined Maxillary & Mandibular Teeth",
 ];
 
 const BLOOD_TESTS_OPTIONS = [
@@ -308,22 +340,94 @@ function ClinicalRecordsClientOnly() {
   const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
   const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
 
-  const [ccPills, setCcPills] = useState(() => {
+  // ७ विभागांच्या पिल्सचे स्टेट्स
+  const [ccPills, setCcPills] = useState<ClinicalPillItem[]>(() => {
     try {
       const s = localStorage.getItem(CC_PILLS_STORAGE_KEY);
       return s ? JSON.parse(s) : DEFAULT_CC_PILLS;
     } catch { return DEFAULT_CC_PILLS; }
   });
-  const [hopiPills, setHopiPills] = useState(() => {
+  const [hopiPills, setHopiPills] = useState<ClinicalPillItem[]>(() => {
     try {
       const s = localStorage.getItem(HOPI_PILLS_STORAGE_KEY);
       return s ? JSON.parse(s) : DEFAULT_HOPI_PILLS;
     } catch { return DEFAULT_HOPI_PILLS; }
   });
+  const [pastDentalPills, setPastDentalPills] = useState<ClinicalPillItem[]>(() => {
+    try {
+      const s = localStorage.getItem(PAST_DENTAL_PILLS_STORAGE_KEY);
+      return s ? JSON.parse(s) : DEFAULT_PAST_DENTAL_PILLS;
+    } catch { return DEFAULT_PAST_DENTAL_PILLS; }
+  });
+  const [extraoralPills, setExtraoralPills] = useState<ClinicalPillItem[]>(() => {
+    try {
+      const s = localStorage.getItem(EXTRAORAL_PILLS_STORAGE_KEY);
+      return s ? JSON.parse(s) : DEFAULT_EXTRAORAL_PILLS;
+    } catch { return DEFAULT_EXTRAORAL_PILLS; }
+  });
+  const [softTissuePills, setSoftTissuePills] = useState<ClinicalPillItem[]>(() => {
+    try {
+      const s = localStorage.getItem(SOFT_TISSUE_PILLS_STORAGE_KEY);
+      return s ? JSON.parse(s) : DEFAULT_SOFT_TISSUE_PILLS;
+    } catch { return DEFAULT_SOFT_TISSUE_PILLS; }
+  });
+  const [habitsPills, setHabitsPills] = useState<ClinicalPillItem[]>(() => {
+    try {
+      const s = localStorage.getItem(HABITS_PILLS_STORAGE_KEY);
+      return s ? JSON.parse(s) : DEFAULT_HABITS_PILLS;
+    } catch { return DEFAULT_HABITS_PILLS; }
+  });
+  const [perioPills, setPerioPills] = useState<string[]>(() => {
+    try {
+      const s = localStorage.getItem(PERIO_PILLS_STORAGE_KEY);
+      return s ? JSON.parse(s) : DEFAULT_PERIO_PILLS;
+    } catch { return DEFAULT_PERIO_PILLS; }
+  });
+  const [occlusionPills, setOcclusionPills] = useState<string[]>(() => {
+    try {
+      const s = localStorage.getItem(OCCLUSION_PILLS_STORAGE_KEY);
+      return s ? JSON.parse(s) : DEFAULT_OCCLUSION_PILLS;
+    } catch { return DEFAULT_OCCLUSION_PILLS; }
+  });
+
+  // पिल्स क्लिक / वापर मोजणी स्टेट (Usage Count Sorting)
+  const [pillUsageCounts, setPillUsageCounts] = useState<Record<string, number>>(() => {
+    try {
+      const s = localStorage.getItem(PILL_USAGE_COUNTS_KEY);
+      return s ? JSON.parse(s) : {};
+    } catch { return {}; }
+  });
+
+  const recordPillClick = (pillLabelOrText: string) => {
+    const key = pillLabelOrText.trim().toLowerCase();
+    const newCount = (pillUsageCounts[key] || 0) + 1;
+    const updated = { ...pillUsageCounts, [key]: newCount };
+    setPillUsageCounts(updated);
+    try {
+      localStorage.setItem(PILL_USAGE_COUNTS_KEY, JSON.stringify(updated));
+    } catch {}
+  };
+
+  const sortPillsByUsage = <T extends { label?: string; text?: string } | string>(list: T[]): T[] => {
+    return [...list].sort((a, b) => {
+      const keyA = (typeof a === "string" ? a : (a.label || a.text || "")).trim().toLowerCase();
+      const keyB = (typeof b === "string" ? b : (b.label || b.text || "")).trim().toLowerCase();
+      const countA = pillUsageCounts[keyA] || 0;
+      const countB = pillUsageCounts[keyB] || 0;
+      if (countB !== countA) return countB - countA;
+      return keyA.localeCompare(keyB);
+    });
+  };
+
+  const [softTissueNotes, setSoftTissueNotes] = useState("");
+  const [habitsNotes, setHabitsNotes] = useState("");
+
   const [isManagingPills, setIsManagingPills] = useState(false);
   const [newPillLabel, setNewPillLabel] = useState("");
   const [newPillText, setNewPillText] = useState("");
-  const [newPillType, setNewPillType] = useState<"cc" | "hopi">("cc");
+  const [newPillType, setNewPillType] = useState<
+    "cc" | "hopi" | "pastDental" | "extraoral" | "softTissue" | "habits" | "perio" | "occlusion" | "diagnosis"
+  >("softTissue");
 
   const [medicalMaster, setMedicalMaster] = useState<string[]>(() => {
     try {
@@ -370,40 +474,9 @@ function ClinicalRecordsClientOnly() {
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
     return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
   });
-
-  // 🦷 रुग्णाच्या भूतकाळातील उपचारांचा रंगीत व्हिज्युअल इतिहास (सुरक्षित क्रमाने लोड)
-  const patientToothHistoryMap = useMemo(() => {
-    const map: Record<number, { type: "rct" | "extraction" | "crown" | "restoration"; label: string }> = {};
-    if (!selectedPatientId || typeof window === "undefined") return map;
-    try {
-      const rawWd = localStorage.getItem("clinic_workdone_data");
-      const list = rawWd ? JSON.parse(rawWd) : [];
-      if (Array.isArray(list)) {
-        list.forEach((w: any) => {
-          if (String(w.patientId) === String(selectedPatientId)) {
-            const toothNo = parseInt(String(w.toothNo || "").replace(/\D/g, ""), 10);
-            if (!isNaN(toothNo) && toothNo > 10) {
-              const text = String(w.procedureDone || "").toLowerCase();
-              if (text.includes("extract") || text.includes("removal") || text.includes("दात काढणे")) {
-                map[toothNo] = { type: "extraction", label: "Extracted" };
-              } else if (text.includes("rct") || text.includes("root canal") || text.includes("रूट कॅनाल")) {
-                map[toothNo] = { type: "rct", label: "RCT Done" };
-              } else if (text.includes("crown") || text.includes("cap") || text.includes("bridge") || text.includes("कॅप")) {
-                map[toothNo] = { type: "crown", label: "Crown / Cap" };
-              } else if (text.includes("restoration") || text.includes("filling") || text.includes("composite") || text.includes("gic")) {
-                map[toothNo] = { type: "restoration", label: "Restored" };
-              }
-            }
-          }
-        });
-      }
-    } catch (e) {
-      console.error("Tooth history parse error:", e);
-    }
-    return map;
-  }, [selectedPatientId]);
   const [currentEpisodeId, setCurrentEpisodeId] = useState<string | null>(() => getActiveEpisodeId());
 
+  // फॉर्म इनपुट्स स्टेट
   const [chiefComplaint, setChiefComplaint] = useState("");
   const [historyOfPresentIllness, setHistoryOfPresentIllness] = useState("");
   const [selectedMedicalHistory, setSelectedMedicalHistory] = useState<string[]>([]);
@@ -440,9 +513,113 @@ function ClinicalRecordsClientOnly() {
   const [otherOrthoFinding, setOtherOrthoFinding] = useState("");
   const [diagnosisList, setDiagnosisList] = useState<string[]>([]);
   const [diagnosisInput, setDiagnosisInput] = useState("");
-  const [prognosisData, setPrognosisData] = useState<{ Endodontic?: { status: string; notes: string }; Restorative?: { status: string; notes: string }; Periodontal?: { status: string; notes: string }; }>({});
+  const [prognosisData, setPrognosisData] = useState<Record<string, any>>({});
   const [clinicalNotes, setClinicalNotes] = useState("");
 
+  // लोकल स्टोरेज ऑटो-सिंक इफेक्ट्स
+  useEffect(() => { localStorage.setItem(CC_PILLS_STORAGE_KEY, JSON.stringify(ccPills)); }, [ccPills]);
+  useEffect(() => { localStorage.setItem(HOPI_PILLS_STORAGE_KEY, JSON.stringify(hopiPills)); }, [hopiPills]);
+  useEffect(() => { localStorage.setItem(PAST_DENTAL_PILLS_STORAGE_KEY, JSON.stringify(pastDentalPills)); }, [pastDentalPills]);
+  useEffect(() => { localStorage.setItem(EXTRAORAL_PILLS_STORAGE_KEY, JSON.stringify(extraoralPills)); }, [extraoralPills]);
+  useEffect(() => { localStorage.setItem(SOFT_TISSUE_PILLS_STORAGE_KEY, JSON.stringify(softTissuePills)); }, [softTissuePills]);
+  useEffect(() => { localStorage.setItem(HABITS_PILLS_STORAGE_KEY, JSON.stringify(habitsPills)); }, [habitsPills]);
+  useEffect(() => { localStorage.setItem(PERIO_PILLS_STORAGE_KEY, JSON.stringify(perioPills)); }, [perioPills]);
+  useEffect(() => { localStorage.setItem(OCCLUSION_PILLS_STORAGE_KEY, JSON.stringify(occlusionPills)); }, [occlusionPills]);
+  useEffect(() => { localStorage.setItem(MEDICAL_HISTORY_MASTER_KEY, JSON.stringify(medicalMaster)); }, [medicalMaster]);
+  useEffect(() => { localStorage.setItem(DIAGNOSIS_MASTER_KEY, JSON.stringify(diagnosisMaster)); }, [diagnosisMaster]);
+  useEffect(() => { localStorage.setItem(TOOTH_CONDITIONS_MASTER_KEY, JSON.stringify(toothConditionsMaster)); }, [toothConditionsMaster]);
+
+  // १-क्लिक सिलेक्ट / डी-सिलेक्ट (बटनांवर आधीचे फंक्शन जरी राहिले तरी डी-सिलेक्टचा काऊंट १००% रोखणारे इंजिन)
+  const toggleClinicalPill = (
+    currentText: string,
+    setter: (val: string) => void,
+    phraseToAdd: string,
+    pillLabelForCount?: string
+  ) => {
+    const cleanPhrase = phraseToAdd.trim();
+    const targetLabel = (pillLabelForCount || cleanPhrase).trim().toLowerCase();
+
+    if (!currentText || !currentText.trim()) {
+      // पहिलीच वेळ: पिल सिलेक्ट झाली (SELECT) -> फक्त इथेच +१ काऊंट वाढेल
+      recordPillClick(targetLabel);
+      setter(cleanPhrase);
+      return;
+    }
+
+    const items = currentText.split(/,\s*|\s*,\s*/).map((s) => s.trim()).filter(Boolean);
+    const isAlreadySelected = items.some((it) => it.toLowerCase().includes(cleanPhrase.toLowerCase()) || cleanPhrase.toLowerCase().includes(it.toLowerCase()));
+
+    if (isAlreadySelected) {
+      // ❌ DESELECT: पिल काढून टाकली जात आहे!
+      // जर बटनाने चुकून recordPillClick आधीच कॉल केला असेल, तर तो +1 इथे तात्काळ मागे घेतला जाईल (Rollback)
+      setPillUsageCounts((prev) => {
+        const cur = prev[targetLabel] || 0;
+        const rolledBack = Math.max(0, cur - 1);
+        const updated = { ...prev, [targetLabel]: rolledBack };
+        try {
+          localStorage.setItem(PILL_USAGE_COUNTS_KEY, JSON.stringify(updated));
+        } catch {}
+        return updated;
+      });
+
+      const filtered = items.filter((it) => !it.toLowerCase().includes(cleanPhrase.toLowerCase()) && !cleanPhrase.toLowerCase().includes(it.toLowerCase()));
+      setter(filtered.join(", "));
+    } else {
+      // ✅ SELECT: नवीन पिल सिलेक्ट झाली -> काऊंट वाढेल
+      recordPillClick(targetLabel);
+      setter([...items, cleanPhrase].join(", "));
+    }
+  };
+
+  // ७-इन-१ सेंट्रल पिल ॲड हँडलर
+  const handleAddCustomPill = () => {
+    if (!newPillLabel.trim()) {
+      alert("कृपया पिलचे नाव भरा.");
+      return;
+    }
+    const cleanLabel = newPillLabel.trim();
+    const cleanText = newPillText.trim() || cleanLabel;
+    const item: ClinicalPillItem = {
+      id: `pill_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      label: cleanLabel,
+      text: cleanText,
+    };
+
+    if (newPillType === "cc") setCcPills((prev) => [...prev, item]);
+    else if (newPillType === "hopi") setHopiPills((prev) => [...prev, item]);
+    else if (newPillType === "pastDental") setPastDentalPills((prev) => [...prev, item]);
+    else if (newPillType === "extraoral") setExtraoralPills((prev) => [...prev, item]);
+    else if (newPillType === "softTissue") setSoftTissuePills((prev) => [...prev, item]);
+    else if (newPillType === "habits") setHabitsPills((prev) => [...prev, item]);
+    else if (newPillType === "perio") {
+      if (!perioPills.includes(cleanText)) setPerioPills((prev) => [...prev, cleanText]);
+    } else if (newPillType === "occlusion") {
+      if (!occlusionPills.includes(cleanText)) setOcclusionPills((prev) => [...prev, cleanText]);
+    } else if (newPillType === "diagnosis") {
+      if (!diagnosisMaster.includes(cleanText)) setDiagnosisMaster((prev) => [...prev, cleanText]);
+    }
+
+    setNewPillLabel("");
+    setNewPillText("");
+  };
+
+  // ७-इन-१ सेंट्रल पिल डिलीट हँडलर
+  const handleDeletePill = (
+    type: "cc" | "hopi" | "pastDental" | "extraoral" | "softTissue" | "habits" | "perio" | "occlusion" | "diagnosis",
+    idOrText: string
+  ) => {
+    if (type === "cc") setCcPills((prev) => prev.filter((p) => p.id !== idOrText));
+    else if (type === "hopi") setHopiPills((prev) => prev.filter((p) => p.id !== idOrText));
+    else if (type === "pastDental") setPastDentalPills((prev) => prev.filter((p) => p.id !== idOrText));
+    else if (type === "extraoral") setExtraoralPills((prev) => prev.filter((p) => p.id !== idOrText));
+    else if (type === "softTissue") setSoftTissuePills((prev) => prev.filter((p) => p.id !== idOrText));
+    else if (type === "habits") setHabitsPills((prev) => prev.filter((p) => p.id !== idOrText));
+    else if (type === "perio") setPerioPills((prev) => prev.filter((p) => p !== idOrText));
+    else if (type === "occlusion") setOcclusionPills((prev) => prev.filter((p) => p !== idOrText));
+    else if (type === "diagnosis") setDiagnosisMaster((prev) => prev.filter((p) => p !== idOrText));
+  };
+
+  // ओडोन्टोग्राम दात ब्रॉडकास्टिंग
   const broadcastChartedTeeth = (data: Record<string, any>) => {
     const activeTeeth = Object.keys(data || {})
       .filter((k) => data[k]?.selected)
@@ -452,24 +629,7 @@ function ClinicalRecordsClientOnly() {
     window.dispatchEvent(new Event("clinic_charted_teeth_changed"));
   };
 
-  const handleShareRecordWhatsApp = (rec: ClinicalRecord) => {
-    if (!rec) return;
-    const safePts = Array.isArray(patients) ? patients.filter(Boolean) : [];
-    let targetPat = findPatientMatch(safePts, rec.patientId);
-    if (!targetPat) {
-      targetPat = {
-        id: rec.patientId || `pat_${Date.now()}`,
-        name: "Patient",
-        registrationId: "—",
-        mobile: "",
-      } as Patient;
-    }
-    setActivePatientId(targetPat.id);
-    localStorage.setItem("clinic_active_patient_id", targetPat.id);
-    setUniversalWaPatient(targetPat);
-    setIsUniversalWaOpen(true);
-  };
-
+  // ग्लोबल पेशंट आयडी सिंक हँडलर
   const syncGlobalPatientId = (patId: string) => {
     setSelectedPatientId(patId);
     setActivePatientId(patId);
@@ -479,260 +639,7 @@ function ClinicalRecordsClientOnly() {
     }
   };
 
-  const loadExistingRecordIntoForm = (rec: ClinicalRecord) => {
-    try {
-      setEditingRecordId(rec.id);
-      syncGlobalPatientId(rec.patientId);
-      setCurrentEpisodeId(rec.episodeId || null);
-      setActiveEpisodeId(rec.episodeId || null);
-      setExamActiveTab("history");
-      setChiefComplaint(rec.chiefComplaint || "");
-      setHistoryOfPresentIllness(rec.historyOfPresentIllness || "");
-      setSelectedMedicalHistory(Array.isArray(rec.pastMedicalHistory) ? rec.pastMedicalHistory : []);
-      setMedications(rec.medications || "");
-      setPhysicianName(rec.physicianName || "");
-      setPhysicianContact(rec.physicianContact || "");
-      setPastDentalHistory(rec.pastDentalHistory || "");
-      setExtraoralExam(rec.extraoralExamination || "");
-      const oData = rec.odontogramData || {};
-      setOdontogramData(oData);
-      broadcastChartedTeeth(oData);
-      const keys = Object.keys(oData);
-      setActiveTooth(keys.length > 0 ? Number(keys[0]) : null);
-      setBatchSelectedTeeth([]);
-      setIsBatchMode(false);
-      if (rec.dentitionType === "Edentulous") {
-        setMaxillaArchState("Edentulous");
-        setMandibleArchState("Edentulous");
-      } else {
-        setMaxillaArchState(rec.softTissueExamination?.includes("Maxilla: Edentulous") ? "Edentulous" : "Dentulous");
-        setMandibleArchState(rec.softTissueExamination?.includes("Mandible: Edentulous") ? "Edentulous" : "Dentulous");
-      }
-      setPeriodontalNotes(rec.periodontalStatus || "");
-      setOcclusionNotes(rec.occlusion || "");
-      setOrthodonticFindings(Array.isArray(rec.orthodonticFindings) ? rec.orthodonticFindings : []);
-      setDiagnosisList(Array.isArray(rec.diagnosis) ? rec.diagnosis : []);
-      setClinicalNotes(rec.clinicalNotes || "");
-      setVitals({
-        heartRate: rec.vitals?.heartRate || "",
-        pulse: rec.vitals?.pulse || "",
-        bloodPressure: rec.vitals?.bloodPressure || "",
-        respiratoryRate: rec.vitals?.respiratoryRate || "",
-      });
-      const rads = Array.isArray(rec.investigations?.radiographs) ? rec.investigations!.radiographs : [];
-      const plainRads = rads.filter((r) => r && typeof r === 'string' && !r.startsWith("IOPA:") && !r.startsWith("CBCT:"));
-      setSelectedRadiographs(plainRads);
-      const iopaEntry = rads.find((r) => r && typeof r === 'string' && r.startsWith("IOPA:"));
-      if (iopaEntry) {
-        const teethStr = iopaEntry.replace("IOPA: Teeth ", "").trim();
-        setIopaTeeth(teethStr ? teethStr.split(", ") : []);
-      } else {
-        setIopaTeeth([]);
-      }
-      const cbctEntry = rads.find((r) => r && typeof r === 'string' && r.startsWith("CBCT:"));
-      if (cbctEntry) {
-        setCbctSelection(cbctEntry.replace("CBCT: ", "").trim());
-      } else {
-        setCbctSelection("");
-      }
-      setSelectedBloodTests(Array.isArray(rec.investigations?.blood) ? rec.investigations!.blood : []);
-    } catch (e) {
-      console.error("Clinical Record Map Error:", e);
-    } finally {
-      setIsFormOpen(true);
-    }
-  };
-
-  const handleOpenNewExam = (patIdToUse?: string, currentRecs = records) => {
-    try {
-      let localPts = patients;
-      try {
-        const rawPts = localStorage.getItem("clinic_patients_data");
-        if (rawPts) {
-          const parsed = JSON.parse(rawPts);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            localPts = parsed;
-            setPatients(parsed);
-          }
-        }
-      } catch {}
-
-      const pId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
-      if (pId) {
-        setSelectedPatientId(pId);
-        syncGlobalPatientId(pId);
-        
-        let safeEps = Array.isArray(episodes) ? episodes : [];
-        try {
-          const rawEps = localStorage.getItem("clinic_episodes_data");
-          if (rawEps) safeEps = JSON.parse(rawEps);
-        } catch {}
-        
-        const patEps = safeEps.filter(e => String(e.patientId) === String(pId));
-        const activeEp = patEps.find(e => e.status === "Active") ||
-          (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b.startDate || 0).getTime() - new Date(a.startDate || 0).getTime())[0] : undefined);
-        if (activeEp) {
-          setCurrentEpisodeId(activeEp.id);
-          setActiveEpisodeId(activeEp.id);
-        }
-        const safeRecs = Array.isArray(currentRecs) ? currentRecs : [];
-        const existingTodayId = getSameDayClinicalRecordId(safeRecs, pId);
-        if (existingTodayId) {
-          const existingRecord = safeRecs.find((r) => r.id === existingTodayId);
-          if (existingRecord) {
-            loadExistingRecordIntoForm(existingRecord);
-            return;
-          }
-        }
-      }
-      setEditingRecordId(null);
-      setExamActiveTab("history");
-      setChiefComplaint("");
-      setHistoryOfPresentIllness("");
-      const safePts = Array.isArray(patients) ? patients : [];
-      const existingPat = safePts.find(p => String(p.id) === String(pId));
-      let prefilledMedical: string[] = [];
-      if (existingPat && (existingPat as any).medicalHistory) {
-        const mHist = (existingPat as any).medicalHistory;
-        if (Array.isArray(mHist)) prefilledMedical = mHist;
-        else if (typeof mHist === "string") {
-          prefilledMedical = mHist.replace(/[\[\]"']/g, "").split(/[,;]+/).map((s: string) => s.trim()).filter(Boolean);
-        }
-      }
-      setSelectedMedicalHistory(prefilledMedical);
-      setMedications("");
-      setPhysicianName("");
-      setPhysicianContact("");
-      setPastDentalHistory("");
-      setExtraoralExam("");
-      setDentitionType("Adult");
-      setMaxillaArchState("Dentulous");
-      setMandibleArchState("Dentulous");
-      setOdontogramData({});
-      broadcastChartedTeeth({});
-      setActiveTooth(null);
-      setBatchSelectedTeeth([]);
-      setIsBatchMode(false);
-      setManualToothInput("");
-      setIopaTeeth([]);
-      setSelectedRadiographs([]);
-      setCbctSelection("");
-      setCbctToothNo("");
-      setSelectedBloodTests([]);
-      setOtherBloodTest("");
-      setOtherRadiograph("");
-      setVitals({ heartRate: "", pulse: "", bloodPressure: "", respiratoryRate: "" });
-      setPeriodontalNotes("");
-      setOcclusionNotes("");
-      setOrthodonticFindings([]);
-      setOtherOrthoFinding("");
-      setDiagnosisList([]);
-      setPrognosisData({});
-      setClinicalNotes("");
-      setToothConditionSearch("");
-      setImplantChecklist(implantChecklist.map((item) => ({ ...item, checked: false, value: "" })));
-    } catch (err) {
-      console.error("Clinical Record Init Error:", err);
-    } finally {
-      setIsFormOpen(true);
-    }
-  };
-
-  useEffect(() => {
-    async function fetchData() {
-      try {
-        const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
-        const cloudRecs = await syncClinicalRecordsFromCloud().catch(() => []);
-        const cloudEps = await syncEpisodesFromCloud().catch(() => []);
-        setPatients(Array.isArray(cloudPts) ? cloudPts : []);
-        setRecords(Array.isArray(cloudRecs) ? cloudRecs : []);
-        setEpisodes(Array.isArray(cloudEps) ? cloudEps : []);
-      } catch (e) {
-        console.error("Failed to sync clinical data:", e);
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchData();
-  }, []);
-
-  useEffect(() => {
-    localStorage.setItem(CC_PILLS_STORAGE_KEY, JSON.stringify(ccPills));
-  }, [ccPills]);
-  useEffect(() => {
-    localStorage.setItem(HOPI_PILLS_STORAGE_KEY, JSON.stringify(hopiPills));
-  }, [hopiPills]);
-  useEffect(() => {
-    localStorage.setItem(MEDICAL_HISTORY_MASTER_KEY, JSON.stringify(medicalMaster));
-  }, [medicalMaster]);
-  useEffect(() => {
-    localStorage.setItem(DIAGNOSIS_MASTER_KEY, JSON.stringify(diagnosisMaster));
-  }, [diagnosisMaster]);
-  useEffect(() => {
-    localStorage.setItem(TOOTH_CONDITIONS_MASTER_KEY, JSON.stringify(toothConditionsMaster));
-  }, [toothConditionsMaster]);
-
-  useEffect(() => {
-    if (!loading) {
-      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
-      if (lockedId) {
-        syncGlobalPatientId(lockedId);
-        setCurrentEpisodeId(getActiveEpisodeId());
-      }
-      const autoOpen = localStorage.getItem("clinic_auto_open_exam");
-      const directEditId = localStorage.getItem("clinic_direct_edit_clinical_id");
-
-      if (directEditId) {
-        localStorage.removeItem("clinic_direct_edit_clinical_id");
-        const matchRec = records.find((r) => String(r.id) === String(directEditId));
-        if (matchRec) {
-          loadExistingRecordIntoForm(matchRec);
-        } else {
-          handleOpenNewExam(lockedId || "", records);
-        }
-      } else if (autoOpen === "true") {
-        localStorage.removeItem("clinic_auto_open_exam");
-        handleOpenNewExam(lockedId || "", records);
-      }
-    }
-  }, [loading]);
-
-  useEffect(() => {
-    const handleTrigger = () => {
-      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
-      if (lockedId) syncGlobalPatientId(lockedId);
-      setCurrentEpisodeId(getActiveEpisodeId());
-      handleOpenNewExam(lockedId || "", records);
-    };
-    const handlePatientChange = () => {
-      setCurrentEpisodeId(getActiveEpisodeId());
-    };
-    window.addEventListener("clinic_active_patient_changed", handlePatientChange);
-    window.addEventListener("clinic_trigger_exam_modal", handleTrigger);
-    return () => {
-      window.removeEventListener("clinic_trigger_exam_modal", handleTrigger);
-      window.removeEventListener("clinic_active_patient_changed", handlePatientChange);
-    };
-  }, [records]);
-
-  const handleAddCustomPill = () => {
-    if (!newPillLabel.trim() || !newPillText.trim()) return;
-    const item = {
-      id: `pill_${Date.now()}`,
-      label: newPillLabel.trim(),
-      text: newPillText.trim(),
-    };
-    if (newPillType === "cc") setCcPills([...ccPills, item]);
-    else setHopiPills([...hopiPills, item]);
-    setNewPillLabel("");
-    setNewPillText("");
-  };
-
-  const handleDeletePill = (type: "cc" | "hopi", id: string) => {
-    if (type === "cc") setCcPills(ccPills.filter((p: any) => p.id !== id));
-    else setHopiPills(hopiPills.filter((p: any) => p.id !== id));
-  };
-
+  // मेडिकल हिस्ट्री, डायग्नोसिस व टूथ कंडिशन्स हँडलर्स
   const handleAddMedicalHistory = (cond: string) => {
     const trimmed = cond.trim();
     if (!trimmed) return;
@@ -848,20 +755,7 @@ function ClinicalRecordsClientOnly() {
     setBatchSelectedTeeth([]);
   };
 
-  const handleBatchSelectArch = (arch: "upper" | "lower" | "anteriors" | "all" | "clear") => {
-    if (arch === "clear") {
-      setBatchSelectedTeeth([]);
-      return;
-    }
-    let teeth: number[] = [];
-    if (arch === "upper") teeth = [...ADULT_TEETH.q1, ...ADULT_TEETH.q2];
-    else if (arch === "lower") teeth = [...ADULT_TEETH.q4, ...ADULT_TEETH.q3];
-    else if (arch === "anteriors") teeth = [13, 12, 11, 21, 22, 23, 43, 42, 41, 31, 32, 33];
-    else if (arch === "all") teeth = [...ADULT_TEETH.q1, ...ADULT_TEETH.q2, ...ADULT_TEETH.q4, ...ADULT_TEETH.q3];
-    setBatchSelectedTeeth(Array.from(new Set([...batchSelectedTeeth, ...teeth])));
-    setIsBatchMode(true);
-  };
-
+  // दात क्लिक आणि पृष्ठभाग हँडलर्स
   const handleToothClick = (toothNo: number) => {
     if (isBatchMode) {
       if (batchSelectedTeeth.includes(toothNo)) {
@@ -874,7 +768,6 @@ function ClinicalRecordsClientOnly() {
       const existing = odontogramData[key];
 
       if (activeTooth === toothNo) {
-        // जर या दातावर काहीही नोंद केली नसेल, तर पूर्णपणे डी-सिलेक्ट करून डिलीट करणे
         const hasSurfaces = existing?.cariousSurfaces && existing.cariousSurfaces.length > 0;
         const hasNotes = Boolean(existing?.notes?.trim());
         const isTender = Boolean(existing?.tender);
@@ -935,13 +828,8 @@ function ClinicalRecordsClientOnly() {
 
     const updatedData = {
       ...odontogramData,
-      [key]: {
-        ...existing,
-        selected: true,
-        cariousSurfaces: updatedSurfaces,
-      },
+      [key]: { ...existing, selected: true, cariousSurfaces: updatedSurfaces },
     };
-
     setOdontogramData(updatedData);
     broadcastChartedTeeth(updatedData);
     setActiveTooth(toothNo);
@@ -976,6 +864,7 @@ function ClinicalRecordsClientOnly() {
     setIopaTeeth(combined);
   };
 
+  // इम्प्लांट चेकलिस्ट हँडलर्स
   const handleToggleChecklistItem = (id: string) => {
     setImplantChecklist(implantChecklist.map((item) => item.id === id ? { ...item, checked: !item.checked } : item));
   };
@@ -1026,10 +915,8 @@ function ClinicalRecordsClientOnly() {
   };
 
   const handleDeleteChecklistItem = async (item: ImplantChecklistItem) => {
-    const confirmation = prompt(`SAFETY CHECK: Are you sure you want to permanently delete "${item.label}" from this checklist template?\n\nType YES to confirm:`);
-    if (confirmation !== "YES" && confirmation !== "yes") {
-      return;
-    }
+    const confirmation = prompt(`Are you sure you want to delete "${item.label}"? Type YES to confirm:`);
+    if (confirmation !== "YES" && confirmation !== "yes") return;
     const updated = implantChecklist.filter((i) => i.id !== item.id);
     setImplantChecklist(updated);
     localStorage.setItem(IMPLANT_CHECKLIST_TEMPLATE_KEY, JSON.stringify(updated));
@@ -1042,6 +929,211 @@ function ClinicalRecordsClientOnly() {
     } catch (e) { }
   };
 
+  // डेटा फेच व क्लाउड सिंक
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
+        const cloudRecs = await syncClinicalRecordsFromCloud().catch(() => []);
+        const cloudEps = await syncEpisodesFromCloud().catch(() => []);
+        setPatients(Array.isArray(cloudPts) ? cloudPts : []);
+        setRecords(Array.isArray(cloudRecs) ? cloudRecs : []);
+        setEpisodes(Array.isArray(cloudEps) ? cloudEps : []);
+      } catch (e) {
+        console.error("Failed to sync clinical data:", e);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchData();
+  }, []);
+
+  useEffect(() => {
+    if (!loading) {
+      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      if (lockedId) {
+        syncGlobalPatientId(lockedId);
+        setCurrentEpisodeId(getActiveEpisodeId());
+      }
+      const autoOpen = localStorage.getItem("clinic_auto_open_exam");
+      const directEditId = localStorage.getItem("clinic_direct_edit_clinical_id");
+
+      if (directEditId) {
+        localStorage.removeItem("clinic_direct_edit_clinical_id");
+        const matchRec = records.find((r) => String(r.id) === String(directEditId));
+        if (matchRec) {
+          loadExistingRecordIntoForm(matchRec);
+        } else {
+          handleOpenNewExam(lockedId || "", records);
+        }
+      } else if (autoOpen === "true") {
+        localStorage.removeItem("clinic_auto_open_exam");
+        handleOpenNewExam(lockedId || "", records);
+      }
+    }
+  }, [loading]);
+
+  useEffect(() => {
+    const handleTrigger = () => {
+      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      if (lockedId) syncGlobalPatientId(lockedId);
+      setCurrentEpisodeId(getActiveEpisodeId());
+      handleOpenNewExam(lockedId || "", records);
+    };
+    const handlePatientChange = () => { setCurrentEpisodeId(getActiveEpisodeId()); };
+    window.addEventListener("clinic_active_patient_changed", handlePatientChange);
+    window.addEventListener("clinic_trigger_exam_modal", handleTrigger);
+    return () => {
+      window.removeEventListener("clinic_trigger_exam_modal", handleTrigger);
+      window.removeEventListener("clinic_active_patient_changed", handlePatientChange);
+    };
+  }, [records]);
+
+  // रेकॉर्ड लोड व नवीन फॉर्म सुरू करणे
+  const loadExistingRecordIntoForm = (rec: ClinicalRecord) => {
+    try {
+      setEditingRecordId(rec.id);
+      syncGlobalPatientId(rec.patientId);
+      setCurrentEpisodeId(rec.episodeId || null);
+      setActiveEpisodeId(rec.episodeId || null);
+      setExamActiveTab("history");
+      setChiefComplaint(rec.chiefComplaint || "");
+      setHistoryOfPresentIllness(rec.historyOfPresentIllness || "");
+      setSelectedMedicalHistory(Array.isArray(rec.pastMedicalHistory) ? rec.pastMedicalHistory : []);
+      setMedications(rec.medications || "");
+      setPhysicianName(rec.physicianName || "");
+      setPhysicianContact(rec.physicianContact || "");
+      setPastDentalHistory(rec.pastDentalHistory || "");
+      setExtraoralExam(rec.extraoralExamination || "");
+      const oData = rec.odontogramData || {};
+      setOdontogramData(oData);
+      broadcastChartedTeeth(oData);
+      const keys = Object.keys(oData);
+      setActiveTooth(keys.length > 0 ? Number(keys[0]) : null);
+      setBatchSelectedTeeth([]);
+      setIsBatchMode(false);
+      if (rec.dentitionType === "Edentulous") {
+        setMaxillaArchState("Edentulous");
+        setMandibleArchState("Edentulous");
+      } else {
+        setMaxillaArchState(rec.softTissueExamination?.includes("Maxilla: Edentulous") ? "Edentulous" : "Dentulous");
+        setMandibleArchState(rec.softTissueExamination?.includes("Mandible: Edentulous") ? "Edentulous" : "Dentulous");
+      }
+      setPeriodontalNotes(rec.periodontalStatus || "");
+      setOcclusionNotes(rec.occlusion || "");
+      setOrthodonticFindings(Array.isArray(rec.orthodonticFindings) ? rec.orthodonticFindings : []);
+      setDiagnosisList(Array.isArray(rec.diagnosis) ? rec.diagnosis : []);
+      setClinicalNotes(rec.clinicalNotes || "");
+      setVitals({
+        heartRate: rec.vitals?.heartRate || "",
+        pulse: rec.vitals?.pulse || "",
+        bloodPressure: rec.vitals?.bloodPressure || "",
+        respiratoryRate: rec.vitals?.respiratoryRate || "",
+      });
+      const rads = Array.isArray(rec.investigations?.radiographs) ? rec.investigations!.radiographs : [];
+      const plainRads = rads.filter((r) => r && typeof r === 'string' && !r.startsWith("IOPA:") && !r.startsWith("CBCT:"));
+      setSelectedRadiographs(plainRads);
+      const iopaEntry = rads.find((r) => r && typeof r === 'string' && r.startsWith("IOPA:"));
+      if (iopaEntry) {
+        const teethStr = iopaEntry.replace("IOPA: Teeth ", "").trim();
+        setIopaTeeth(teethStr ? teethStr.split(", ") : []);
+      } else {
+        setIopaTeeth([]);
+      }
+      const cbctEntry = rads.find((r) => r && typeof r === 'string' && r.startsWith("CBCT:"));
+      if (cbctEntry) {
+        setCbctSelection(cbctEntry.replace("CBCT: ", "").trim());
+      } else {
+        setCbctSelection("");
+      }
+      setSelectedBloodTests(Array.isArray(rec.investigations?.blood) ? rec.investigations!.blood : []);
+    } catch (e) {
+      console.error("Clinical Record Map Error:", e);
+    } finally {
+      setIsFormOpen(true);
+    }
+  };
+
+  const handleOpenNewExam = (patIdToUse?: string, currentRecs = records) => {
+    try {
+      const pId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
+      if (pId) {
+        setSelectedPatientId(pId);
+        syncGlobalPatientId(pId);
+        let safeEps = Array.isArray(episodes) ? episodes : [];
+        const patEps = safeEps.filter(e => String(e.patientId) === String(pId));
+        const activeEp = patEps.find(e => e.status === "Active") ||
+          (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b.startDate || 0).getTime() - new Date(a.startDate || 0).getTime())[0] : undefined);
+        if (activeEp) {
+          setCurrentEpisodeId(activeEp.id);
+          setActiveEpisodeId(activeEp.id);
+        }
+        const safeRecs = Array.isArray(currentRecs) ? currentRecs : [];
+        const existingTodayId = getSameDayClinicalRecordId(safeRecs, pId);
+        if (existingTodayId) {
+          const existingRecord = safeRecs.find((r) => r.id === existingTodayId);
+          if (existingRecord) {
+            loadExistingRecordIntoForm(existingRecord);
+            return;
+          }
+        }
+      }
+      setEditingRecordId(null);
+      setExamActiveTab("history");
+      setChiefComplaint("");
+      setHistoryOfPresentIllness("");
+      const safePts = Array.isArray(patients) ? patients : [];
+      const existingPat = safePts.find(p => String(p.id) === String(pId));
+      let prefilledMedical: string[] = [];
+      if (existingPat && (existingPat as any).medicalHistory) {
+        const mHist = (existingPat as any).medicalHistory;
+        if (Array.isArray(mHist)) prefilledMedical = mHist;
+        else if (typeof mHist === "string") {
+          prefilledMedical = mHist.replace(/[\[\]"']/g, "").split(/[,;]+/).map((s: string) => s.trim()).filter(Boolean);
+        }
+      }
+      setSelectedMedicalHistory(prefilledMedical);
+      setMedications("");
+      setPhysicianName("");
+      setPhysicianContact("");
+      setPastDentalHistory("");
+      setExtraoralExam("");
+      setSoftTissueNotes("");
+      setHabitsNotes("");
+      setDentitionType("Adult");
+      setMaxillaArchState("Dentulous");
+      setMandibleArchState("Dentulous");
+      setOdontogramData({});
+      broadcastChartedTeeth({});
+      setActiveTooth(null);
+      setBatchSelectedTeeth([]);
+      setIsBatchMode(false);
+      setManualToothInput("");
+      setIopaTeeth([]);
+      setSelectedRadiographs([]);
+      setCbctSelection("");
+      setCbctToothNo("");
+      setSelectedBloodTests([]);
+      setOtherBloodTest("");
+      setOtherRadiograph("");
+      setVitals({ heartRate: "", pulse: "", bloodPressure: "", respiratoryRate: "" });
+      setPeriodontalNotes("");
+      setOcclusionNotes("");
+      setOrthodonticFindings([]);
+      setOtherOrthoFinding("");
+      setDiagnosisList([]);
+      setPrognosisData({});
+      setClinicalNotes("");
+      setToothConditionSearch("");
+      setImplantChecklist(implantChecklist.map((item) => ({ ...item, checked: false, value: "" })));
+    } catch (err) {
+      console.error("Clinical Record Init Error:", err);
+    } finally {
+      setIsFormOpen(true);
+    }
+  };
+
+  // सेव्ह हँडलर
   const handleSaveClinicalRecord = async (targetDestination: "none" | "reports" | "treatment_plan" = "none") => {
     if (!selectedPatientId) {
       alert("Please select or search a registered patient first.");
@@ -1062,6 +1154,14 @@ function ClinicalRecordsClientOnly() {
       .map((item) => `${item.label}: ${item.value || (item.checked ? "Checked (OK)" : "N/A")}`);
 
     let compiledClinicalNotes = clinicalNotes;
+    if (softTissueNotes.trim()) {
+      const stSummary = `[Soft Tissue: ${softTissueNotes.trim()}]`;
+      compiledClinicalNotes = compiledClinicalNotes ? `${compiledClinicalNotes} | ${stSummary}` : stSummary;
+    }
+    if (habitsNotes.trim()) {
+      const hbSummary = `[Habits: ${habitsNotes.trim()}]`;
+      compiledClinicalNotes = compiledClinicalNotes ? `${compiledClinicalNotes} | ${hbSummary}` : hbSummary;
+    }
     if (activeChecklistEntries.length > 0) {
       const checklistSummary = `[Implant Pre-requisites: ${activeChecklistEntries.join("; ")}]`;
       compiledClinicalNotes = compiledClinicalNotes ? `${compiledClinicalNotes} | ${checklistSummary}` : checklistSummary;
@@ -1111,7 +1211,7 @@ function ClinicalRecordsClientOnly() {
         ],
       },
       vitals: vitals || { heartRate: "", pulse: "", bloodPressure: "", respiratoryRate: "" },
-      softTissueExamination: `Maxilla: ${maxillaArchState}, Mandible: ${mandibleArchState}`,
+      softTissueExamination: softTissueNotes.trim() ? `${softTissueNotes.trim()} (Maxilla: ${maxillaArchState}, Mandible: ${mandibleArchState})` : `Maxilla: ${maxillaArchState}, Mandible: ${mandibleArchState}`,
       periodontalStatus: periodontalNotes.trim(),
       occlusion: occlusionNotes.trim(),
       orthodonticFindings: allOrthoFindings,
@@ -1170,7 +1270,6 @@ function ClinicalRecordsClientOnly() {
         window.dispatchEvent(new Event("clinic_trigger_report_modal"));
       }, 60);
     } else if (targetDestination === "treatment_plan") {
-      // 🦷 ओडोन्टोग्राममधील दात, पृष्ठभाग आणि उपचार ड्राफ्ट पेलोड तयार करणे
       try {
         const odontDraftPayload = {
           patientId: selectedPatientId,
@@ -1203,18 +1302,25 @@ function ClinicalRecordsClientOnly() {
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
   };
 
-  const safeSearchTerm = ledgerSearch.toLowerCase().trim();
-  const filteredRecords = records.filter((r) => {
-    if (!safeSearchTerm) return true;
-    const pat = patients.find((p) => String(p.id) === String(r.patientId));
-    return (
-      (pat?.name || "").toLowerCase().includes(safeSearchTerm) ||
-      (pat?.registrationId || "").toLowerCase().includes(safeSearchTerm) ||
-      (r.chiefComplaint || "").toLowerCase().includes(safeSearchTerm) ||
-      (r.date || "").includes(safeSearchTerm)
-    );
-  });
+  const handleShareRecordWhatsApp = (rec: ClinicalRecord) => {
+    if (!rec) return;
+    const safePts = Array.isArray(patients) ? patients.filter(Boolean) : [];
+    let targetPat = findPatientMatch(safePts, rec.patientId);
+    if (!targetPat) {
+      targetPat = {
+        id: rec.patientId || `pat_${Date.now()}`,
+        name: "Patient",
+        registrationId: "—",
+        mobile: "",
+      } as Patient;
+    }
+    setActivePatientId(targetPat.id);
+    localStorage.setItem("clinic_active_patient_id", targetPat.id);
+    setUniversalWaPatient(targetPat);
+    setIsUniversalWaOpen(true);
+  };
 
+  // टूथ सर्कल रेंडरर
   const renderToothCircle = (t: number, isDeciduous: boolean = false) => {
     const toothEntry = odontogramData[t.toString()];
     const isCharted = toothEntry?.selected;
@@ -1224,7 +1330,6 @@ function ClinicalRecordsClientOnly() {
     const isInBatch = batchSelectedTeeth.includes(t);
     const notesLower = (toothEntry?.notes || "").toLowerCase();
 
-    // 🎨 थेट फॉर्ममध्ये चिन्हांकित केलेली स्थिती किंवा जुना इतिहास तपासणे
     const isRct = notesLower.includes("rct done") || notesLower.includes("root canal done");
     const isCrown = notesLower.includes("crown present") || notesLower.includes("cap present") || notesLower.includes("bridge present");
     const isExtracted = notesLower.includes("missing") || notesLower.includes("extracted");
@@ -1249,7 +1354,7 @@ function ClinicalRecordsClientOnly() {
         <button
           type="button"
           onClick={() => handleToothClick(t)}
-          title={`Tooth FDI #${t} ${history ? `· History: ${history.label}` : ""}`}
+          title={`Tooth FDI #${t}`}
           className={`grid size-8 place-items-center rounded-full font-mono text-[11px] font-bold transition border-2 cursor-pointer ${
             isFocused
               ? "ring-2 ring-primary ring-offset-1 scale-105"
@@ -1275,7 +1380,6 @@ function ClinicalRecordsClientOnly() {
             X
           </span>
         )}
-        
       </div>
     );
   };
@@ -1409,6 +1513,18 @@ function ClinicalRecordsClientOnly() {
     return alerts;
   }, [selectedMedicalHistory]);
 
+  const safeSearchTerm = ledgerSearch.toLowerCase().trim();
+  const filteredRecords = records.filter((r) => {
+    if (!safeSearchTerm) return true;
+    const pat = patients.find((p) => String(p.id) === String(r.patientId));
+    return (
+      (pat?.name || "").toLowerCase().includes(safeSearchTerm) ||
+      (pat?.registrationId || "").toLowerCase().includes(safeSearchTerm) ||
+      (r.chiefComplaint || "").toLowerCase().includes(safeSearchTerm) ||
+      (r.date || "").includes(safeSearchTerm)
+    );
+  });
+
   return (
     <div className="space-y-6 font-sans text-xs">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
@@ -1433,6 +1549,7 @@ function ClinicalRecordsClientOnly() {
           </button>
         </div>
       </div>
+
       <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
         <Search className="size-4 text-slate-400" />
         <input
@@ -1448,6 +1565,7 @@ function ClinicalRecordsClientOnly() {
           </button>
         )}
       </div>
+
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -1477,8 +1595,8 @@ function ClinicalRecordsClientOnly() {
                 filteredRecords.map((rec, index) => {
                   const pat = patients.find((p) => String(p.id) === String(rec.patientId));
                   const teethKeys = Object.keys(rec.odontogramData || {})
-  .filter((k) => (rec.odontogramData as any)?.[k]?.selected)
-  .map((k) => `#${k}`);
+                    .filter((k) => (rec.odontogramData as any)?.[k]?.selected)
+                    .map((k) => `#${k}`);
                   return (
                     <tr key={rec.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
@@ -1577,6 +1695,7 @@ function ClinicalRecordsClientOnly() {
           </table>
         </div>
       </div>
+
       {isFormOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-[98vw] max-w-[98vw] h-[94vh] max-h-[94vh] rounded-3xl bg-card shadow-2xl border border-border flex flex-col overflow-hidden text-xs font-sans">
@@ -1623,6 +1742,7 @@ function ClinicalRecordsClientOnly() {
                 </button>
               </div>
             </div>
+
             {activeMedicalAlerts.length > 0 && (
               <div className="bg-rose-50/90 border-b border-rose-200 px-4 py-2.5 flex items-center gap-3 overflow-x-auto shrink-0 shadow-inner">
                 <div className="flex items-center gap-1.5 text-rose-800 font-extrabold shrink-0 text-[11px] uppercase tracking-wider">
@@ -1641,6 +1761,7 @@ function ClinicalRecordsClientOnly() {
                 </div>
               </div>
             )}
+
             <div className="px-4 sm:px-5 pt-3 pb-2.5 border-b border-border bg-white flex items-center gap-1.5 overflow-x-auto shrink-0 shadow-2xs">
               <button
                 type="button"
@@ -1664,7 +1785,7 @@ function ClinicalRecordsClientOnly() {
                 }`}
               >
                 <Layers className="size-3.5" />
-                <span>2. FDI Odontogram</span>
+                <span>2. Hard &amp; Soft Tissue</span>
                 {selectedTeethList.length > 0 && (
                   <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-white text-indigo-700">
                     {selectedTeethList.length}
@@ -1728,37 +1849,40 @@ function ClinicalRecordsClientOnly() {
                 )}
               </button>
             </div>
+
             <div className={`flex-1 overflow-y-auto p-5 bg-slate-50/40 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
+              {/* TAB 1: HISTORY & VITALS */}
               {examActiveTab === "history" && (
                 <div className="space-y-4">
-                  <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-                    <div className="flex-1">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
-                        Patient Identity
-                      </span>
+                  {/* Single Line Concise Strip: Patient Profile, Choose Patient, and Active Episode */}
+                  <div className="rounded-xl border border-border bg-slate-50 px-3 py-2 flex flex-wrap items-center gap-3 shadow-2xs text-xs">
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Patient Profile:</span>
                       {selectedPatientId ? (() => {
                         const p = patients.find(pat => String(pat.id) === String(selectedPatientId));
                         if (p) return (
-                          <div className="flex items-center gap-2.5 flex-wrap">
-                            <span className="font-extrabold text-base text-primary">{p.name}</span>
-                            <span className="font-mono text-muted-foreground text-xs bg-white px-2 py-0.5 rounded-md border border-border/80">
-                              Reg: {p.registrationId}
+                          <div className="flex items-center gap-2">
+                            <span className="font-extrabold text-sm text-primary">{p.name}</span>
+                            <span className="font-mono text-muted-foreground text-[10px] bg-white px-1.5 py-0.5 rounded border border-border/80">
+                              ID: {p.registrationId}
                             </span>
-                            <span className="text-slate-600 font-semibold text-xs">
-                              · {p.age} yrs · {p.gender} · 📞 {p.mobile || "—"}
+                            <span className="text-slate-600 font-semibold text-[11px]">
+                              ({p.age}y · {p.gender} · 📞 {p.mobile || "—"})
                             </span>
                           </div>
                         );
-                        return <p className="text-destructive font-bold">Patient profile not found.</p>;
+                        return <span className="text-rose-600 font-bold">Not found</span>;
                       })() : (
-                        <p className="text-destructive font-bold">No patient locked in.</p>
+                        <span className="text-muted-foreground font-semibold">No patient locked</span>
                       )}
                     </div>
-                    <div className="flex flex-col gap-2 w-full sm:w-72">
+
+                    <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-slate-300 shadow-2xs">
+                      <span className="text-[10px] font-extrabold uppercase text-slate-600 whitespace-nowrap">Choose:</span>
                       <select
                         value={selectedPatientId}
                         onChange={(e) => syncGlobalPatientId(e.target.value)}
-                        className="w-full rounded-xl border border-border bg-white px-3 py-1.5 text-xs font-semibold outline-none focus:border-primary shadow-2xs pointer-events-auto"
+                        className="bg-transparent text-[11px] font-semibold outline-none focus:border-primary cursor-pointer"
                       >
                         <option value="">-- Choose Registered Patient --</option>
                         {patients.map((p) => (
@@ -1767,14 +1891,17 @@ function ClinicalRecordsClientOnly() {
                           </option>
                         ))}
                       </select>
-                      {selectedPatientId && (
+                    </div>
+
+                    {selectedPatientId && (
+                      <div className="flex-1 min-w-[280px]">
                         <select
                           value={currentEpisodeId || ""}
                           onChange={(e) => {
                             setCurrentEpisodeId(e.target.value);
                             setActiveEpisodeId(e.target.value);
                           }}
-                          className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold outline-none focus:border-amber-400 text-amber-900 shadow-2xs pointer-events-auto"
+                          className="w-full rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold outline-none text-amber-950 shadow-2xs cursor-pointer"
                         >
                           {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
                             <option value="">🟢 ACTIVE: 1st Visit - Initial Consultation</option>
@@ -1798,156 +1925,222 @@ function ClinicalRecordsClientOnly() {
                           })}
                           <option value="">-- Legacy / Global File --</option>
                         </select>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
+
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+                    {/* 1. Chief Complaint with 1-Click Select/Deselect */}
                     <div className="rounded-2xl border border-border bg-white p-4 flex flex-col justify-between shadow-xs">
                       <div>
                         <div className="flex items-center justify-between mb-1.5">
                           <label className="block font-bold text-foreground">
                             Chief Complaint * <span className="text-[10px] font-normal text-muted-foreground ml-1">(Patient's words)</span>
                           </label>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setNewPillType("cc");
-                                setIsManagingPills(!isManagingPills);
-                              }}
-                              className="px-2 py-0.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[10px] font-bold text-slate-600 flex items-center gap-1 cursor-pointer"
-                              title="Add or Edit Quick-Pills"
-                            >
-                              <Settings className="size-3" />
-                              <span>Edit Pills</span>
-                            </button>
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewPillType("cc");
+                              setIsManagingPills(!isManagingPills);
+                            }}
+                            className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold flex items-center gap-1 cursor-pointer transition ${
+                              isManagingPills && newPillType === "cc"
+                                ? "bg-blue-600 text-white border-blue-700"
+                                : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                            }`}
+                            title="Add / Manage Pills"
+                          >
+                            <Settings className="size-3" />
+                            <span>Edit Pills</span>
+                          </button>
                         </div>
                         <div className="mb-2">
-                          <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
-                            {ccPills.map((pill: any) => (
-                              <span key={pill.id} className="inline-flex items-center rounded-lg bg-blue-50 border border-blue-200 overflow-hidden shadow-2xs">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setChiefComplaint((prev) => prev ? `${prev}, ${pill.text}` : pill.text);
-                                  }}
-                                  className="px-2 py-0.5 text-blue-800 text-[10px] font-bold hover:bg-blue-100 cursor-pointer"
+                          <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1 bg-slate-50 rounded-xl border border-slate-100">
+                            {sortPillsByUsage(ccPills).map((pill) => {
+                              const isSelected = chiefComplaint.toLowerCase().includes(pill.text.toLowerCase());
+                              const count = pillUsageCounts[pill.label.trim().toLowerCase()] || 0;
+                              return (
+                                <span
+                                  key={pill.id}
+                                  className={`inline-flex items-center rounded-lg border overflow-hidden shadow-2xs transition ${
+                                    isSelected
+                                      ? "bg-blue-600 border-blue-700 text-white shadow-xs"
+                                      : "bg-white border-blue-200 text-blue-900 hover:bg-blue-50"
+                                  }`}
                                 >
-                                  + {pill.label}
-                                </button>
-                                {isManagingPills && (
                                   <button
                                     type="button"
-                                    onClick={() => handleDeletePill("cc", pill.id)}
-                                    className="px-1 text-rose-500 hover:bg-rose-100 font-extrabold cursor-pointer"
-                                    title="Delete pill"
+                                    onClick={() => {
+                                      recordPillClick(pill.label);
+                                      toggleClinicalPill(chiefComplaint, setChiefComplaint, pill.text);
+                                    }}
+                                    className="px-2 py-0.5 text-[10px] font-bold cursor-pointer flex items-center gap-1"
                                   >
-                                    ×
+                                    <span>{isSelected ? "✓ " : "+ "}</span>
+                                    <span>{pill.label}</span>
                                   </button>
-                                )}
-                              </span>
-                            ))}
+                                  {isManagingPills && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeletePill("cc", pill.id)}
+                                      className={`px-1.5 text-xs font-black cursor-pointer transition ${
+                                        isSelected ? "text-white/80 hover:text-white" : "text-rose-500 hover:bg-rose-50"
+                                      }`}
+                                      title="Delete pill"
+                                    >
+                                      ×
+                                    </button>
+                                  )}
+                                </span>
+                              );
+                            })}
                           </div>
                         </div>
                         <textarea
                           required
-                          placeholder="e.g. Pain in lower right back tooth since 3 days, unable to chew..."
+                          placeholder="Click pills above to select/deselect, or type custom complaint..."
                           value={chiefComplaint}
                           onChange={(e) => setChiefComplaint(e.target.value)}
-                          className="w-full min-h-[90px] rounded-xl border border-border bg-slate-50 p-3 outline-none focus:border-primary font-medium resize-none text-xs"
+                          className="w-full min-h-[90px] rounded-xl border border-border bg-slate-50 p-3 outline-none focus:border-primary font-medium resize-none text-xs leading-relaxed"
                         />
                       </div>
                     </div>
+
+                    {/* 2. History of Present Illness (HoPI) with 1-Click Select/Deselect */}
                     <div className="rounded-2xl border border-border bg-white p-4 flex flex-col justify-between shadow-xs">
                       <div>
                         <div className="flex items-center justify-between mb-1.5">
                           <label className="block font-bold text-foreground">History of Present Illness (HoPI)</label>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setNewPillType("hopi");
-                                setIsManagingPills(!isManagingPills);
-                              }}
-                              className="px-2 py-0.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[10px] font-bold text-slate-600 flex items-center gap-1 cursor-pointer"
-                              title="Add or Edit HoPI Pills"
-                            >
-                              <Settings className="size-3" />
-                              <span>Edit Pills</span>
-                            </button>
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewPillType("hopi");
+                              setIsManagingPills(!isManagingPills);
+                            }}
+                            className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold flex items-center gap-1 cursor-pointer transition ${
+                              isManagingPills && newPillType === "hopi"
+                                ? "bg-indigo-600 text-white border-indigo-700"
+                                : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                            }`}
+                            title="Add / Manage HoPI Pills"
+                          >
+                            <Settings className="size-3" />
+                            <span>Edit Pills</span>
+                          </button>
                         </div>
                         <div className="mb-2">
-                          <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
-                            {hopiPills.map((pill: any) => (
-                              <span key={pill.id} className="inline-flex items-center rounded-lg bg-indigo-50 border border-indigo-200 overflow-hidden shadow-2xs">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setHistoryOfPresentIllness((prev) => prev ? `${prev}, ${pill.text}` : pill.text);
-                                  }}
-                                  className="px-2 py-0.5 text-indigo-800 text-[10px] font-bold hover:bg-indigo-100 cursor-pointer"
+                          <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1 bg-slate-50 rounded-xl border border-slate-100">
+                            {sortPillsByUsage(hopiPills).map((pill) => {
+                              const isSelected = historyOfPresentIllness.toLowerCase().includes(pill.text.toLowerCase());
+                              const count = pillUsageCounts[pill.label.trim().toLowerCase()] || 0;
+                              return (
+                                <span
+                                  key={pill.id}
+                                  className={`inline-flex items-center rounded-lg border overflow-hidden shadow-2xs transition ${
+                                    isSelected
+                                      ? "bg-indigo-600 border-indigo-700 text-white shadow-xs"
+                                      : "bg-white border-indigo-200 text-indigo-900 hover:bg-indigo-50"
+                                  }`}
                                 >
-                                  + {pill.label}
-                                </button>
-                                {isManagingPills && (
                                   <button
                                     type="button"
-                                    onClick={() => handleDeletePill("hopi", pill.id)}
-                                    className="px-1 text-rose-500 hover:bg-rose-100 font-extrabold cursor-pointer"
-                                    title="Delete pill"
+                                    onClick={() => {
+                                      recordPillClick(pill.label);
+                                      toggleClinicalPill(historyOfPresentIllness, setHistoryOfPresentIllness, pill.text);
+                                    }}
+                                    className="px-2 py-0.5 text-[10px] font-bold cursor-pointer flex items-center gap-1"
                                   >
-                                    ×
+                                    <span>{isSelected ? "✓ " : "+ "}</span>
+                                    <span>{pill.label}</span>
                                   </button>
-                                )}
-                              </span>
-                            ))}
+                                  {isManagingPills && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeletePill("hopi", pill.id)}
+                                      className={`px-1.5 text-xs font-black cursor-pointer transition ${
+                                        isSelected ? "text-white/80 hover:text-white" : "text-rose-500 hover:bg-rose-50"
+                                      }`}
+                                      title="Delete pill"
+                                    >
+                                      ×
+                                    </button>
+                                  )}
+                                </span>
+                              );
+                            })}
                           </div>
                         </div>
                         <textarea
-                          placeholder="Onset, duration, intensity, radiating pain, triggers, night pain..."
+                          placeholder="Click pills above to select/deselect onset, duration, triggers..."
                           value={historyOfPresentIllness}
                           onChange={(e) => setHistoryOfPresentIllness(e.target.value)}
-                          className="w-full min-h-[90px] rounded-xl border border-border bg-slate-50 p-3 outline-none focus:border-primary font-medium resize-none text-xs"
+                          className="w-full min-h-[90px] rounded-xl border border-border bg-slate-50 p-3 outline-none focus:border-primary font-medium resize-none text-xs leading-relaxed"
                         />
                       </div>
                     </div>
                   </div>
+
+                  {/* 🌟 7-IN-1 ALL-IN-ONE CENTRAL QUICK-PILL MANAGER */}
                   {isManagingPills && (
-                    <div className="p-3 bg-slate-100 rounded-2xl border border-slate-200 flex flex-wrap items-center gap-2">
-                      <span className="font-extrabold text-[10px] text-slate-700 uppercase">Add New Quick-Pill to:</span>
-                      <select
-                        value={newPillType}
-                        onChange={(e) => setNewPillType(e.target.value as any)}
-                        className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold"
-                      >
-                        <option value="cc">Chief Complaint</option>
-                        <option value="hopi">History of Present Illness (HoPI)</option>
-                      </select>
-                      <input
-                        type="text"
-                        placeholder="Button Label (e.g. Sharp Cold)"
-                        value={newPillLabel}
-                        onChange={(e) => setNewPillLabel(e.target.value)}
-                        className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs w-36 font-semibold"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Full phrase to insert..."
-                        value={newPillText}
-                        onChange={(e) => setNewPillText(e.target.value)}
-                        className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs flex-1 min-w-[200px]"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleAddCustomPill}
-                        className="px-3 py-1 bg-slate-900 text-white rounded-lg font-bold text-xs hover:bg-black cursor-pointer"
-                      >
-                        + Save Pill
-                      </button>
+                    <div className="p-3.5 bg-gradient-to-r from-blue-50/90 via-indigo-50/90 to-purple-50/90 rounded-2xl border-2 border-indigo-300 shadow-md space-y-2.5 animate-in fade-in">
+                      <div className="flex items-center justify-between">
+                        <span className="font-black text-xs text-indigo-950 uppercase tracking-wider flex items-center gap-1.5">
+                          <Settings className="size-3.5 text-indigo-600 animate-spin" />
+                          सेंट्रल क्विक-पिल मॅनेजर (सर्व ७ विभागांच्या पिल्स एकाच ठिकाणाहून व्यवस्थापित करा)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setIsManagingPills(false)}
+                          className="text-slate-500 hover:text-slate-800 font-bold text-xs cursor-pointer"
+                        >
+                          ✕ बंद करा
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex items-center gap-1">
+                          <span className="text-[10px] font-bold text-slate-600 uppercase">विभाग निवडा:</span>
+                          <select
+                            value={newPillType}
+                            onChange={(e) => setNewPillType(e.target.value as any)}
+                            className="rounded-xl border border-indigo-300 bg-white px-2.5 py-1.5 text-xs font-bold text-indigo-950 shadow-2xs outline-none cursor-pointer"
+                          >
+                            <option value="cc">1. Chief Complaint</option>
+                            <option value="hopi">2. History of Present Illness (HoPI)</option>
+                            <option value="pastDental">3. Past Dental History</option>
+                            <option value="extraoral">4. Extraoral Examination</option>
+                            <option value="softTissue">5. Soft Tissue Examination</option>
+                            <option value="habits">6. Habits Section</option>
+                            <option value="perio">7. Periodontal Status</option>
+                            <option value="occlusion">8. Occlusal Analysis</option>
+                            <option value="diagnosis">9. Definitive Diagnosis</option>
+                          </select>
+                        </div>
+                        <input
+                          type="text"
+                          placeholder="बटनचे नाव (Label)"
+                          value={newPillLabel}
+                          onChange={(e) => setNewPillLabel(e.target.value)}
+                          className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs w-48 font-bold outline-none focus:border-indigo-600 shadow-2xs"
+                        />
+                        <input
+                          type="text"
+                          placeholder="बॉक्समध्ये ॲड होणारा संपूर्ण मजकूर..."
+                          value={newPillText}
+                          onChange={(e) => setNewPillText(e.target.value)}
+                          className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs flex-1 min-w-[220px] font-medium outline-none focus:border-indigo-600 shadow-2xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAddCustomPill}
+                          className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer transition"
+                        >
+                          + पिल सेव्ह करा ✓
+                        </button>
+                      </div>
                     </div>
                   )}
+
+                  {/* Past Medical History & Systemic Conditions */}
                   <div className="rounded-2xl border border-border bg-white p-4 space-y-3 shadow-xs">
                     <div className="flex items-center justify-between">
                       <span className="font-extrabold text-foreground uppercase tracking-wider text-[11px] flex items-center gap-1.5">
@@ -2022,15 +2215,23 @@ function ClinicalRecordsClientOnly() {
                         + Add Condition
                       </button>
                     </div>
+
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t border-slate-100">
                       <div>
-                        <label className="block font-bold mb-1.5 text-slate-700">Medications Currently Taking</label>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label className="block font-bold text-slate-700">Medications Currently Taking</label>
+                          {medications.trim() && (
+                            <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200 animate-pulse">
+                              Active Drug Sync
+                            </span>
+                          )}
+                        </div>
                         <input
                           type="text"
-                          placeholder="e.g. Metformin 500mg, Telmisartan 40mg"
+                          placeholder="e.g. Metformin 500mg, Telmisartan 40mg, Ecosprin..."
                           value={medications}
                           onChange={(e) => setMedications(e.target.value)}
-                          className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs font-medium"
+                          className="w-full rounded-xl border border-border bg-slate-50 px-3 py-2 text-xs font-medium outline-none focus:border-primary shadow-inner"
                         />
                       </div>
                       <div>
@@ -2055,6 +2256,8 @@ function ClinicalRecordsClientOnly() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Patient Vitals */}
                   <div className="rounded-2xl border border-border bg-white p-4 shadow-xs space-y-3">
                     <h4 className="font-extrabold text-xs text-foreground uppercase tracking-wider flex items-center gap-1.5">
                       <HeartPulse className="size-3.5 text-rose-600" />
@@ -2103,28 +2306,153 @@ function ClinicalRecordsClientOnly() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Past Dental History & Extraoral Examination */}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-                    <div className="rounded-2xl border border-border bg-white p-4 flex flex-col justify-between shadow-xs">
+                    {/* 3. Past Dental History with 1-Click Select/Deselect & Edit Pills */}
+                    <div className="rounded-2xl border border-border bg-white p-4 flex flex-col justify-between shadow-xs space-y-2">
                       <div>
-                        <label className="block font-bold text-foreground mb-1.5">Past Dental History</label>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label className="block font-bold text-foreground">Past Dental History</label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewPillType("pastDental");
+                              setIsManagingPills(!isManagingPills);
+                            }}
+                            className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold flex items-center gap-1 cursor-pointer transition ${
+                              isManagingPills && newPillType === "pastDental"
+                                ? "bg-blue-600 text-white border-blue-700"
+                                : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                            }`}
+                            title="Add / Manage Past Dental Pills"
+                          >
+                            <Settings className="size-3" />
+                            <span>Edit Pills</span>
+                          </button>
+                        </div>
+                        <div className="mb-2">
+                          <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1 bg-slate-50 rounded-xl border border-slate-100">
+                            {sortPillsByUsage(pastDentalPills).map((pill) => {
+                              const isSelected = pastDentalHistory.toLowerCase().includes(pill.text.toLowerCase());
+                              const count = pillUsageCounts[pill.label.trim().toLowerCase()] || 0;
+                              return (
+                                <span
+                                  key={pill.id}
+                                  className={`inline-flex items-center rounded-lg border overflow-hidden shadow-2xs transition ${
+                                    isSelected
+                                      ? "bg-blue-600 border-blue-700 text-white shadow-xs"
+                                      : "bg-white border-blue-200 text-blue-900 hover:bg-blue-50"
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      recordPillClick(pill.label);
+                                      toggleClinicalPill(pastDentalHistory, setPastDentalHistory, pill.text);
+                                    }}
+                                    className="px-2 py-0.5 text-[10px] font-bold cursor-pointer flex items-center gap-1"
+                                  >
+                                    <span>{isSelected ? "✓ " : "+ "}</span>
+                                    <span>{pill.label}</span>
+                                  </button>
+                                  {isManagingPills && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeletePill("pastDental", pill.id)}
+                                      className={`px-1.5 text-xs font-black cursor-pointer transition ${
+                                        isSelected ? "text-white/80 hover:text-white" : "text-rose-500 hover:bg-rose-50"
+                                      }`}
+                                      title="Delete pill"
+                                    >
+                                      ×
+                                    </button>
+                                  )}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </div>
                         <input
                           type="text"
-                          placeholder="Previous extractions, fillings, root canals, trauma..."
+                          placeholder="Click pills above or type past extractions, fillings, root canals..."
                           value={pastDentalHistory}
                           onChange={(e) => setPastDentalHistory(e.target.value)}
-                          className="w-full rounded-xl border border-border bg-slate-50 px-3.5 py-2.5 font-medium"
+                          className="w-full rounded-xl border border-border bg-slate-50 px-3.5 py-2 font-medium text-xs outline-none focus:border-primary shadow-inner"
                         />
                       </div>
                     </div>
-                    <div className="rounded-2xl border border-border bg-white p-4 flex flex-col justify-between shadow-xs">
+
+                    {/* 4. Extraoral Examination with 1-Click Select/Deselect & Edit Pills */}
+                    <div className="rounded-2xl border border-border bg-white p-4 flex flex-col justify-between shadow-xs space-y-2">
                       <div>
-                        <label className="block font-bold text-foreground mb-1.5">Extraoral Examination</label>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label className="block font-bold text-foreground">Extraoral Examination</label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewPillType("extraoral");
+                              setIsManagingPills(!isManagingPills);
+                            }}
+                            className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold flex items-center gap-1 cursor-pointer transition ${
+                              isManagingPills && newPillType === "extraoral"
+                                ? "bg-indigo-600 text-white border-indigo-700"
+                                : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                            }`}
+                            title="Add / Manage Extraoral Pills"
+                          >
+                            <Settings className="size-3" />
+                            <span>Edit Pills</span>
+                          </button>
+                        </div>
+                        <div className="mb-2">
+                          <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1 bg-slate-50 rounded-xl border border-slate-100">
+                            {sortPillsByUsage(extraoralPills).map((pill) => {
+                              const isSelected = extraoralExam.toLowerCase().includes(pill.text.toLowerCase());
+                              const count = pillUsageCounts[pill.label.trim().toLowerCase()] || 0;
+                              return (
+                                <span
+                                  key={pill.id}
+                                  className={`inline-flex items-center rounded-lg border overflow-hidden shadow-2xs transition ${
+                                    isSelected
+                                      ? "bg-indigo-600 border-indigo-700 text-white shadow-xs"
+                                      : "bg-white border-indigo-200 text-indigo-900 hover:bg-indigo-50"
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      recordPillClick(pill.label);
+                                      toggleClinicalPill(extraoralExam, setExtraoralExam, pill.text);
+                                    }}
+                                    className="px-2 py-0.5 text-[10px] font-bold cursor-pointer flex items-center gap-1"
+                                  >
+                                    <span>{isSelected ? "✓ " : "+ "}</span>
+                                    <span>{pill.label}</span>
+                                  </button>
+                                  {isManagingPills && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeletePill("extraoral", pill.id)}
+                                      className={`px-1.5 text-xs font-black cursor-pointer transition ${
+                                        isSelected ? "text-white/80 hover:text-white" : "text-rose-500 hover:bg-rose-50"
+                                      }`}
+                                      title="Delete pill"
+                                    >
+                                      ×
+                                    </button>
+                                  )}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </div>
                         <input
                           type="text"
-                          placeholder="Facial asymmetry, lymph nodes, swelling, TMJ clicking..."
+                          placeholder="Click pills above or type facial asymmetry, TMJ clicking, mouth opening..."
                           value={extraoralExam}
                           onChange={(e) => setExtraoralExam(e.target.value)}
-                          className="w-full rounded-xl border border-border bg-slate-50 px-3.5 py-2.5 font-medium"
+                          className="w-full rounded-xl border border-border bg-slate-50 px-3.5 py-2 font-medium text-xs outline-none focus:border-primary shadow-inner"
                         />
                       </div>
                     </div>
@@ -2132,8 +2460,91 @@ function ClinicalRecordsClientOnly() {
                 </div>
               )}
 
+              {/* TAB 2: HARD & SOFT TISSUE EXAMINATION */}
               {examActiveTab === "odontogram" && (
                 <div className="space-y-4">
+                  {/* 🌟 1ST ROW: SOFT TISSUE EXAMINATION & LESIONS */}
+                  <div className="rounded-2xl border border-teal-200 bg-gradient-to-r from-teal-50/60 to-white p-4 shadow-xs space-y-2.5">
+                    <div className="flex items-center justify-between border-b border-teal-100 pb-2">
+                      <div className="flex items-center gap-2">
+                        <span className="p-1 rounded-lg bg-teal-600 text-white">
+                          <Activity className="size-3.5" />
+                        </span>
+                        <label className="font-extrabold text-sm text-teal-950 uppercase tracking-wider">
+                          1. Soft Tissue Examination &amp; Oral Lesions
+                        </label>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewPillType("softTissue");
+                          setIsManagingPills(!isManagingPills);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg border text-[10px] font-bold flex items-center gap-1 cursor-pointer transition ${
+                          isManagingPills && newPillType === "softTissue"
+                            ? "bg-teal-700 text-white border-teal-800"
+                            : "border-teal-200 bg-white text-teal-800 hover:bg-teal-50"
+                        }`}
+                        title="Add / Edit Soft Tissue Pills"
+                      >
+                        <Settings className="size-3" />
+                        <span>Edit Pills</span>
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-1.5 bg-white rounded-xl border border-teal-100 shadow-inner">
+                      {sortPillsByUsage(softTissuePills).map((pill) => {
+                        const isSelected = softTissueNotes.toLowerCase().includes(pill.text.toLowerCase());
+                        const count = pillUsageCounts[pill.label.trim().toLowerCase()] || 0;
+                        return (
+                          <span
+                            key={pill.id}
+                            className={`inline-flex items-center rounded-lg border overflow-hidden shadow-2xs transition ${
+                              isSelected
+                                ? "bg-teal-700 border-teal-800 text-white shadow-xs"
+                                : "bg-teal-50/70 border-teal-200 text-teal-950 hover:bg-teal-100"
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                recordPillClick(pill.label);
+                                toggleClinicalPill(softTissueNotes, setSoftTissueNotes, pill.text);
+                              }}
+                              className="px-2.5 py-1 text-[10.5px] font-bold cursor-pointer flex items-center gap-1"
+                            >
+                              <span>{isSelected ? "✓ " : "+ "}</span>
+                              <span>{pill.label}</span>
+                            </button>
+                            {isManagingPills && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeletePill("softTissue", pill.id)}
+                                className={`px-1.5 text-xs font-black cursor-pointer transition ${
+                                  isSelected ? "text-white/80 hover:text-white" : "text-rose-500 hover:bg-rose-50"
+                                }`}
+                                title="Delete pill"
+                              >
+                                ×
+                              </button>
+                            )}
+                          </span>
+                        );
+                      })}
+                    </div>
+
+                    <div>
+                      <textarea
+                        rows={2}
+                        placeholder="Click soft tissue pills above to select/deselect, or type custom notes on ulcer size, mucosa color, site, blanching, biopsy recommendation..."
+                        value={softTissueNotes}
+                        onChange={(e) => setSoftTissueNotes(e.target.value)}
+                        className="w-full rounded-xl border border-teal-200 bg-white p-2.5 text-xs font-medium outline-none focus:border-teal-600 shadow-inner resize-y leading-relaxed text-slate-800"
+                      />
+                    </div>
+                  </div>
+
+                  {/* 🌟 2ND ROW: HARD TISSUE ODONTOGRAM & ARCH STATUS */}
                   <div className="rounded-2xl border border-border bg-white p-5 space-y-4 shadow-xs">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-4 gap-3">
                       <div>
@@ -2141,11 +2552,8 @@ function ClinicalRecordsClientOnly() {
                           <span className="p-1.5 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100">
                             <Layers className="size-4" />
                           </span>
-                          Intraoral Examination — Hard Tissue Odontogram &amp; Arch Status
+                          2. Hard Tissue Odontogram &amp; Arch Status
                         </h3>
-                        <p className="text-[11px] text-slate-500 mt-1 font-medium">
-                          Select single teeth for surface inspection, or toggle Multi-Tooth Batch to stamp common conditions across random teeth.
-                        </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2.5">
                         <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 p-1.5 rounded-xl">
@@ -2170,39 +2578,44 @@ function ClinicalRecordsClientOnly() {
                             + Add
                           </button>
                         </div>
-                        <select
-                          value={dentitionType}
-                          onChange={(e) => setDentitionType(e.target.value as any)}
-                          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold shadow-2xs text-slate-700 outline-none focus:border-indigo-500 cursor-pointer"
-                        >
-                          <option value="Adult">Adult Dentition</option>
-                          <option value="Deciduous">Deciduous Dentition</option>
-                          <option value="Mixed">Mixed Dentition</option>
-                        </select>
-                        <div className="flex items-center gap-2 bg-indigo-50 border border-indigo-200 px-3 py-2 rounded-xl shadow-2xs">
-                          <span className="text-[10px] font-extrabold text-indigo-900 uppercase tracking-wider">Edentulous Arch:</span>
-                          <label className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-800 cursor-pointer hover:text-indigo-900">
-                            <input
-                              type="checkbox"
-                              checked={maxillaArchState === "Edentulous"}
-                              onChange={(e) => setMaxillaArchState(e.target.checked ? "Edentulous" : "Dentulous")}
-                              className="rounded size-3.5 text-indigo-600"
-                            />
-                            Maxilla
-                          </label>
-                          <span className="text-indigo-300 font-bold">|</span>
-                          <label className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-800 cursor-pointer hover:text-indigo-900">
-                            <input
-                              type="checkbox"
-                              checked={mandibleArchState === "Edentulous"}
-                              onChange={(e) => setMandibleArchState(e.target.checked ? "Edentulous" : "Dentulous")}
-                              className="rounded size-3.5 text-indigo-600"
-                            />
-                            Mandible
-                          </label>
+
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={dentitionType}
+                            onChange={(e) => setDentitionType(e.target.value as any)}
+                            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold shadow-2xs text-slate-700 outline-none focus:border-indigo-500 cursor-pointer"
+                          >
+                            <option value="Adult">Adult Dentition</option>
+                            <option value="Deciduous">Deciduous Dentition</option>
+                            <option value="Mixed">Mixed Dentition</option>
+                          </select>
+
+                          <div className="flex items-center gap-2 bg-indigo-50 border border-indigo-200 px-3 py-1.5 rounded-xl shadow-2xs">
+                            <span className="text-[10px] font-extrabold text-indigo-900 uppercase tracking-wider">Edentulous Arch:</span>
+                            <label className="flex items-center gap-1 text-[11px] font-bold text-indigo-800 cursor-pointer hover:text-indigo-900">
+                              <input
+                                type="checkbox"
+                                checked={maxillaArchState === "Edentulous"}
+                                onChange={(e) => setMaxillaArchState(e.target.checked ? "Edentulous" : "Dentulous")}
+                                className="rounded size-3.5 text-indigo-600"
+                              />
+                              Maxilla
+                            </label>
+                            <span className="text-indigo-300 font-bold">|</span>
+                            <label className="flex items-center gap-1 text-[11px] font-bold text-indigo-800 cursor-pointer hover:text-indigo-900">
+                              <input
+                                type="checkbox"
+                                checked={mandibleArchState === "Edentulous"}
+                                onChange={(e) => setMandibleArchState(e.target.checked ? "Edentulous" : "Dentulous")}
+                                className="rounded size-3.5 text-indigo-600"
+                              />
+                              Mandible
+                            </label>
+                          </div>
                         </div>
                       </div>
                     </div>
+
                     <div className="flex items-center justify-between bg-slate-50 p-2.5 rounded-2xl border border-slate-200 flex-wrap gap-2.5">
                       <div className="flex items-center bg-slate-200/80 p-0.5 rounded-xl">
                         <button
@@ -2298,14 +2711,13 @@ function ClinicalRecordsClientOnly() {
                         );
                       })()}
                     </div>
-                    {/* 🌟 RICH INTERACTIVE STATUS INDEX & 1-CLICK PAST/PRESENT WORK 🌟 */}
+
                     <div className="flex items-center justify-between bg-slate-50 px-3.5 py-2 rounded-2xl border border-slate-200 shadow-2xs flex-wrap gap-2 text-xs font-bold">
                       <span className="text-slate-500 uppercase tracking-wider text-[10px] font-black shrink-0">
                         {activeTooth ? `सेट करा (#${activeTooth}):` : "स्टेटस इंडेक्स:"}
                       </span>
 
                       <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                        {/* 1. Dental Implant */}
                         <button
                           type="button"
                           onClick={() => activeTooth && handleAddConditionTagToTooth(activeTooth, "Implant Present")}
@@ -2320,7 +2732,6 @@ function ClinicalRecordsClientOnly() {
                           <span>Implant</span>
                         </button>
 
-                        {/* 2. Crown / Cap */}
                         <button
                           type="button"
                           onClick={() => activeTooth && handleAddConditionTagToTooth(activeTooth, "Crown Present")}
@@ -2335,7 +2746,6 @@ function ClinicalRecordsClientOnly() {
                           <span>Crown / Cap</span>
                         </button>
 
-                        {/* 3. RCT Done */}
                         <button
                           type="button"
                           onClick={() => activeTooth && handleAddConditionTagToTooth(activeTooth, "RCT Done")}
@@ -2350,7 +2760,6 @@ function ClinicalRecordsClientOnly() {
                           <span>RCT Done</span>
                         </button>
 
-                        {/* 4. Restoration / Filling */}
                         <button
                           type="button"
                           onClick={() => activeTooth && handleAddConditionTagToTooth(activeTooth, "Restoration Present")}
@@ -2365,7 +2774,6 @@ function ClinicalRecordsClientOnly() {
                           <span>Restoration</span>
                         </button>
 
-                        {/* 5. Missing / Extracted */}
                         <button
                           type="button"
                           onClick={() => activeTooth && handleAddConditionTagToTooth(activeTooth, "Extracted")}
@@ -2380,7 +2788,6 @@ function ClinicalRecordsClientOnly() {
                           <span className="line-through">Missing</span>
                         </button>
 
-                        {/* 6. Impacted Tooth */}
                         <button
                           type="button"
                           onClick={() => activeTooth && handleAddConditionTagToTooth(activeTooth, "Impacted")}
@@ -2395,7 +2802,6 @@ function ClinicalRecordsClientOnly() {
                           <span>Impacted</span>
                         </button>
 
-                        {/* 7. Grade Mobility */}
                         <button
                           type="button"
                           onClick={() => activeTooth && handleAddConditionTagToTooth(activeTooth, "Mobility")}
@@ -2411,7 +2817,6 @@ function ClinicalRecordsClientOnly() {
                         </button>
 
                         <div className="h-4 w-px bg-slate-300 mx-0.5" />
-
                         <div className="flex items-center gap-1 text-[11px] text-indigo-900 font-black">
                           <span className="size-2 rounded-full bg-indigo-600 border border-indigo-700" />
                           <span>Active</span>
@@ -2419,7 +2824,6 @@ function ClinicalRecordsClientOnly() {
                       </div>
                     </div>
 
-                    {/* Odontogram View Switcher Toggle */}
                     <div className="flex items-center justify-end mb-2">
                       <div className="inline-flex rounded-xl border border-indigo-200 bg-white p-0.5 text-xs font-bold shadow-2xs">
                         <button
@@ -2458,63 +2862,64 @@ function ClinicalRecordsClientOnly() {
                         onToggleSurface={(t, surf) => handleToggleSurface(t, surf)}
                       />
                     ) : (
-                    <div className="relative rounded-3xl border border-slate-200 bg-slate-50/50 p-6 shadow-inner">
-                      <div className="absolute inset-x-6 top-1/2 h-px bg-slate-300 pointer-events-none -translate-y-1/2" />
-                      <div className="absolute inset-y-6 left-1/2 w-px bg-slate-300 pointer-events-none -translate-x-1/2" />
-                      <div className="grid grid-cols-2 gap-4 pb-5">
-                        <div className="flex flex-col items-end gap-2 pr-5">
-                          {(dentitionType === "Adult" || dentitionType === "Mixed") && (
-                            <div className="flex justify-end gap-1.5 flex-wrap">
-                              {ADULT_TEETH.q1.map((t) => renderToothCircle(t, false))}
-                            </div>
-                          )}
-                          {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
-                            <div className="flex justify-end gap-1.5 flex-wrap">
-                              {DECIDUOUS_TEETH.q5.map((t) => renderToothCircle(t, true))}
-                            </div>
-                          )}
+                      <div className="relative rounded-3xl border border-slate-200 bg-slate-50/50 p-6 shadow-inner">
+                        <div className="absolute inset-x-6 top-1/2 h-px bg-slate-300 pointer-events-none -translate-y-1/2" />
+                        <div className="absolute inset-y-6 left-1/2 w-px bg-slate-300 pointer-events-none -translate-x-1/2" />
+                        <div className="grid grid-cols-2 gap-4 pb-5">
+                          <div className="flex flex-col items-end gap-2 pr-5">
+                            {(dentitionType === "Adult" || dentitionType === "Mixed") && (
+                              <div className="flex justify-end gap-1.5 flex-wrap">
+                                {ADULT_TEETH.q1.map((t) => renderToothCircle(t, false))}
+                              </div>
+                            )}
+                            {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
+                              <div className="flex justify-end gap-1.5 flex-wrap">
+                                {DECIDUOUS_TEETH.q5.map((t) => renderToothCircle(t, true))}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex flex-col items-start gap-2 pl-5">
+                            {(dentitionType === "Adult" || dentitionType === "Mixed") && (
+                              <div className="flex justify-start gap-1.5 flex-wrap">
+                                {ADULT_TEETH.q2.map((t) => renderToothCircle(t, false))}
+                              </div>
+                            )}
+                            {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
+                              <div className="flex justify-start gap-1.5 flex-wrap">
+                                {DECIDUOUS_TEETH.q6.map((t) => renderToothCircle(t, true))}
+                              </div>
+                            )}
+                          </div>
                         </div>
-                        <div className="flex flex-col items-start gap-2 pl-5">
-                          {(dentitionType === "Adult" || dentitionType === "Mixed") && (
-                            <div className="flex justify-start gap-1.5 flex-wrap">
-                              {ADULT_TEETH.q2.map((t) => renderToothCircle(t, false))}
-                            </div>
-                          )}
-                          {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
-                            <div className="flex justify-start gap-1.5 flex-wrap">
-                              {DECIDUOUS_TEETH.q6.map((t) => renderToothCircle(t, true))}
-                            </div>
-                          )}
+                        <div className="grid grid-cols-2 gap-4 pt-5">
+                          <div className="flex flex-col items-end gap-2 pr-5">
+                            {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
+                              <div className="flex justify-end gap-1.5 flex-wrap">
+                                {DECIDUOUS_TEETH.q8.map((t) => renderToothCircle(t, true))}
+                              </div>
+                            )}
+                            {(dentitionType === "Adult" || dentitionType === "Mixed") && (
+                              <div className="flex justify-end gap-1.5 flex-wrap">
+                                {ADULT_TEETH.q4.map((t) => renderToothCircle(t, false))}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex flex-col items-start gap-2 pl-5">
+                            {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
+                              <div className="flex justify-start gap-1.5 flex-wrap">
+                                {DECIDUOUS_TEETH.q7.map((t) => renderToothCircle(t, true))}
+                              </div>
+                            )}
+                            {(dentitionType === "Adult" || dentitionType === "Mixed") && (
+                              <div className="flex justify-start gap-1.5 flex-wrap">
+                                {ADULT_TEETH.q3.map((t) => renderToothCircle(t, false))}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
-                      <div className="grid grid-cols-2 gap-4 pt-5">
-                        <div className="flex flex-col items-end gap-2 pr-5">
-                          {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
-                            <div className="flex justify-end gap-1.5 flex-wrap">
-                              {DECIDUOUS_TEETH.q8.map((t) => renderToothCircle(t, true))}
-                            </div>
-                          )}
-                          {(dentitionType === "Adult" || dentitionType === "Mixed") && (
-                            <div className="flex justify-end gap-1.5 flex-wrap">
-                              {ADULT_TEETH.q4.map((t) => renderToothCircle(t, false))}
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex flex-col items-start gap-2 pl-5">
-                          {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
-                            <div className="flex justify-start gap-1.5 flex-wrap">
-                              {DECIDUOUS_TEETH.q7.map((t) => renderToothCircle(t, true))}
-                            </div>
-                          )}
-                          {(dentitionType === "Adult" || dentitionType === "Mixed") && (
-                            <div className="flex justify-start gap-1.5 flex-wrap">
-                              {ADULT_TEETH.q3.map((t) => renderToothCircle(t, false))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
                     )}
+
                     {isBatchMode && (
                       <div className="rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50/80 p-4 space-y-3 shadow-2xs animate-in fade-in">
                         <div className="flex items-center justify-between flex-wrap gap-2">
@@ -2652,6 +3057,7 @@ function ClinicalRecordsClientOnly() {
                         </div>
                       </div>
                     )}
+
                     {Object.keys(groupedConditionsMap).length > 0 && (
                       <div className="rounded-2xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-2.5 shadow-2xs">
                         <div className="flex items-center justify-between">
@@ -2711,7 +3117,7 @@ function ClinicalRecordsClientOnly() {
                         </div>
                       </div>
                     )}
-                    {/* 🦷 सर्व चार्ट केलेल्या दातांची आडवी टॅब पट्टी */}
+
                     {!isBatchMode && Object.keys(odontogramData).filter(
                       (k) =>
                         odontogramData[k]?.selected ||
@@ -2805,7 +3211,6 @@ function ClinicalRecordsClientOnly() {
                             Remove from Chart
                           </button>
                         </div>
-                        
 
                         <div>
                           <label className="block text-[11px] font-extrabold mb-2 uppercase text-slate-500 tracking-wider">Carious Surfaces Involved:</label>
@@ -2831,6 +3236,7 @@ function ClinicalRecordsClientOnly() {
                             })}
                           </div>
                         </div>
+
                         <div className="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-100">
                           <label className="block text-[11px] font-extrabold uppercase text-slate-500 tracking-wider">
                             Tooth Condition &amp; Clinical Notes:
@@ -2931,9 +3337,91 @@ function ClinicalRecordsClientOnly() {
                       </div>
                     )}
                   </div>
+
+                  {/* 🌟 3RD SECTION: PATIENT HABITS (GUTKHA, TOBACCO, BETEL NUT, SMOKING, ALCOHOL) */}
+                  <div className="rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-50/70 via-orange-50/40 to-white p-4 shadow-xs space-y-2.5">
+                    <div className="flex items-center justify-between border-b border-amber-200 pb-2">
+                      <div className="flex items-center gap-2">
+                        <span className="p-1 rounded-lg bg-amber-600 text-white">
+                          <Flame className="size-3.5" />
+                        </span>
+                        <label className="font-extrabold text-sm text-amber-950 uppercase tracking-wider">
+                          3. Deleterious Habits (Gutkha / Tobacco / Betel Nut / Alcohol)
+                        </label>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewPillType("habits");
+                          setIsManagingPills(!isManagingPills);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg border text-[10px] font-bold flex items-center gap-1 cursor-pointer transition ${
+                          isManagingPills && newPillType === "habits"
+                            ? "bg-amber-700 text-white border-amber-800"
+                            : "border-amber-200 bg-white text-amber-900 hover:bg-amber-100"
+                        }`}
+                        title="Add / Edit Habits Pills"
+                      >
+                        <Settings className="size-3" />
+                        <span>Edit Pills</span>
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5 p-1.5 bg-white rounded-xl border border-amber-200 shadow-inner">
+                      {sortPillsByUsage(habitsPills).map((pill) => {
+                        const isSelected = habitsNotes.toLowerCase().includes(pill.text.toLowerCase());
+                        const count = pillUsageCounts[pill.label.trim().toLowerCase()] || 0;
+                        return (
+                          <span
+                            key={pill.id}
+                            className={`inline-flex items-center rounded-lg border overflow-hidden shadow-2xs transition ${
+                              isSelected
+                                ? "bg-amber-600 border-amber-700 text-white shadow-xs"
+                                : "bg-amber-50/80 border-amber-200 text-amber-950 hover:bg-amber-100"
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                recordPillClick(pill.label);
+                                toggleClinicalPill(habitsNotes, setHabitsNotes, pill.text);
+                              }}
+                              className="px-2.5 py-1 text-[10.5px] font-bold cursor-pointer flex items-center gap-1"
+                            >
+                              <span>{isSelected ? "✓ " : "+ "}</span>
+                              <span>{pill.label}</span>
+                            </button>
+                            {isManagingPills && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeletePill("habits", pill.id)}
+                                className={`px-1.5 text-xs font-black cursor-pointer transition ${
+                                  isSelected ? "text-white/80 hover:text-white" : "text-rose-500 hover:bg-rose-50"
+                                }`}
+                                title="Delete habit pill"
+                              >
+                                ×
+                              </button>
+                            )}
+                          </span>
+                        );
+                      })}
+                    </div>
+
+                    <div>
+                      <textarea
+                        rows={2}
+                        placeholder="Frequency, duration, packets per day, years of habit (e.g. Gutkha 4-5 packets/day since 6 years)..."
+                        value={habitsNotes}
+                        onChange={(e) => setHabitsNotes(e.target.value)}
+                        className="w-full rounded-xl border border-amber-200 bg-white p-2.5 text-xs font-medium outline-none focus:border-amber-500 shadow-inner resize-y leading-relaxed text-slate-800"
+                      />
+                    </div>
+                  </div>
                 </div>
               )}
 
+              {/* TAB 3: IMPLANT PRE-REQUISITES */}
               {examActiveTab === "implant" && (
                 <div className="space-y-4">
                   <div className="rounded-2xl border-2 border-sky-300 bg-sky-50/20 p-4 space-y-3.5 shadow-sm">
@@ -2953,6 +3441,7 @@ function ClinicalRecordsClientOnly() {
                         {implantChecklist.filter((i) => i.checked).length} / {implantChecklist.length} Evaluated
                       </span>
                     </div>
+
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
                       {(["Extra-Oral", "Intra-Oral", "Soft Tissue", "Hard Tissue"] as const).map((cat) => {
                         const itemsInCat = implantChecklist.filter((item) => item.category === cat);
@@ -2969,6 +3458,7 @@ function ClinicalRecordsClientOnly() {
                                 {itemsInCat.length} Parameters
                               </span>
                             </div>
+
                             <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
                               {itemsInCat.map((item) => {
                                 const isEditing = editingChecklistId === item.id;
@@ -3037,7 +3527,7 @@ function ClinicalRecordsClientOnly() {
                                         <button
                                           type="button"
                                           onClick={() => handleDeleteChecklistItem(item)}
-                                          title="Delete parameter (with confirmation)"
+                                          title="Delete parameter"
                                           className="text-slate-300 hover:text-rose-600 p-0.5 cursor-pointer font-black"
                                         >
                                           <Trash2 className="size-3" />
@@ -3048,6 +3538,7 @@ function ClinicalRecordsClientOnly() {
                                 );
                               })}
                             </div>
+
                             <div className="flex items-center gap-1.5 pt-1.5 border-t border-slate-100">
                               <input
                                 type="text"
@@ -3078,37 +3569,112 @@ function ClinicalRecordsClientOnly() {
                 </div>
               )}
 
+              {/* TAB 4: PERIO & ORTHO (WITH 1-CLICK INTERACTIVE PILLS) */}
               {examActiveTab === "perio" && (
                 <div className="space-y-4 pt-1">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
                     <div className="space-y-4 flex flex-col justify-between">
-                      <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-center">
-                        <label className="block font-extrabold text-foreground uppercase tracking-wider text-[11px] mb-2 text-amber-700">
-                          Periodontal Status
-                        </label>
-                        <p className="text-[10px] text-slate-500 mb-2 font-semibold">BOP / Pocket Depth / Mobility Grade / Recession</p>
+                      {/* Periodontal Status with 1-Click Interactive Pills */}
+                      <div className="rounded-2xl border border-border bg-white p-4 shadow-xs space-y-2">
+                        <div className="flex items-center justify-between">
+                          <label className="block font-extrabold text-foreground uppercase tracking-wider text-[11px] text-amber-700">
+                            Periodontal Status
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewPillType("perio");
+                              setIsManagingPills(!isManagingPills);
+                            }}
+                            className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold flex items-center gap-1 cursor-pointer transition ${
+                              isManagingPills && newPillType === "perio"
+                                ? "bg-amber-600 text-white border-amber-700"
+                                : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                            }`}
+                          >
+                            <Settings className="size-3" />
+                            <span>Edit Pills</span>
+                          </button>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1.5 bg-slate-50 rounded-xl border border-slate-200">
+                          {perioPills.map((pill) => {
+                            const isSelected = periodontalNotes.toLowerCase().includes(pill.toLowerCase());
+                            return (
+                              <button
+                                key={pill}
+                                type="button"
+                                onClick={() => toggleClinicalPill(periodontalNotes, setPeriodontalNotes, pill)}
+                                className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold transition cursor-pointer ${
+                                  isSelected
+                                    ? "bg-amber-600 text-white border-amber-700 shadow-2xs"
+                                    : "bg-white text-amber-900 border-amber-200 hover:bg-amber-100"
+                                }`}
+                              >
+                                {isSelected ? "✓ " : "+ "}{pill}
+                              </button>
+                            );
+                          })}
+                        </div>
                         <textarea
-                          rows={3}
-                          placeholder="Detailed periodontal findings..."
+                          rows={2}
+                          placeholder="Click pills above or type detailed periodontal findings..."
                           value={periodontalNotes}
                           onChange={(e) => setPeriodontalNotes(e.target.value)}
-                          className="w-full rounded-xl border border-border bg-slate-50 p-3 font-medium outline-none focus:border-amber-500 resize-none text-xs"
+                          className="w-full rounded-xl border border-border bg-slate-50 p-2.5 font-medium outline-none focus:border-amber-500 resize-none text-xs shadow-inner"
                         />
                       </div>
-                      <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-center">
-                        <label className="block font-extrabold text-foreground uppercase tracking-wider text-[11px] mb-2 text-amber-700">
-                          Occlusal Analysis
-                        </label>
-                        <p className="text-[10px] text-slate-500 mb-2 font-semibold">Class I/II/III / Deep Bite / Open Bite / Cross Bite / Overjet</p>
+
+                      {/* Occlusal Analysis with 1-Click Interactive Pills */}
+                      <div className="rounded-2xl border border-border bg-white p-4 shadow-xs space-y-2">
+                        <div className="flex items-center justify-between">
+                          <label className="block font-extrabold text-foreground uppercase tracking-wider text-[11px] text-amber-700">
+                            Occlusal Analysis
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewPillType("occlusion");
+                              setIsManagingPills(!isManagingPills);
+                            }}
+                            className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold flex items-center gap-1 cursor-pointer transition ${
+                              isManagingPills && newPillType === "occlusion"
+                                ? "bg-amber-600 text-white border-amber-700"
+                                : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                            }`}
+                          >
+                            <Settings className="size-3" />
+                            <span>Edit Pills</span>
+                          </button>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1.5 bg-slate-50 rounded-xl border border-slate-200">
+                          {occlusionPills.map((pill) => {
+                            const isSelected = occlusionNotes.toLowerCase().includes(pill.toLowerCase());
+                            return (
+                              <button
+                                key={pill}
+                                type="button"
+                                onClick={() => toggleClinicalPill(occlusionNotes, setOcclusionNotes, pill)}
+                                className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold transition cursor-pointer ${
+                                  isSelected
+                                    ? "bg-amber-600 text-white border-amber-700 shadow-2xs"
+                                    : "bg-white text-amber-900 border-amber-200 hover:bg-amber-100"
+                                }`}
+                              >
+                                {isSelected ? "✓ " : "+ "}{pill}
+                              </button>
+                            );
+                          })}
+                        </div>
                         <textarea
-                          rows={3}
-                          placeholder="Occlusal relationship and findings..."
+                          rows={2}
+                          placeholder="Click pills above or type occlusal findings..."
                           value={occlusionNotes}
                           onChange={(e) => setOcclusionNotes(e.target.value)}
-                          className="w-full rounded-xl border border-border bg-slate-50 p-3 font-medium outline-none focus:border-amber-500 resize-none text-xs"
+                          className="w-full rounded-xl border border-border bg-slate-50 p-2.5 font-medium outline-none focus:border-amber-500 resize-none text-xs shadow-inner"
                         />
                       </div>
                     </div>
+
                     <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-between">
                       <div>
                         <label className="block font-extrabold text-foreground uppercase tracking-wider text-[11px] mb-3 text-amber-700">
@@ -3151,6 +3717,7 @@ function ClinicalRecordsClientOnly() {
                 </div>
               )}
 
+              {/* TAB 5: INVESTIGATIONS */}
               {examActiveTab === "investigations" && (
                 <div className="space-y-4 pt-1">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
@@ -3175,7 +3742,7 @@ function ClinicalRecordsClientOnly() {
                         <div className="space-y-2 mb-4 bg-slate-50 p-3.5 rounded-xl border border-slate-100">
                           <div className="flex items-center justify-between">
                             <label className="block font-extrabold text-xs text-slate-700 uppercase tracking-wider">
-                               1. IOPA
+                              1. IOPA
                             </label>
                             <span className="text-[10px] text-slate-400 font-medium">Or toggle directly on Odontogram</span>
                           </div>
@@ -3233,12 +3800,12 @@ function ClinicalRecordsClientOnly() {
                               }}
                               className="rounded size-4 text-blue-600"
                             />
-                            <span> 2. OPG</span>
+                            <span>2. OPG</span>
                           </label>
                         </div>
                         <div className="bg-sky-50/70 p-3.5 rounded-xl border border-sky-200 space-y-2">
                           <label className="block font-extrabold text-xs text-sky-950 uppercase tracking-wider">
-                             3. CBCT
+                            3. CBCT
                           </label>
                           <div className="flex items-center gap-2 flex-wrap">
                             <select
@@ -3282,7 +3849,7 @@ function ClinicalRecordsClientOnly() {
                             }}
                             className="rounded size-4 text-blue-600"
                           />
-                          <span> MRI TMJ</span>
+                          <span>MRI TMJ</span>
                         </label>
                         <input
                           type="text"
@@ -3293,6 +3860,7 @@ function ClinicalRecordsClientOnly() {
                         />
                       </div>
                     </div>
+
                     <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-between">
                       <div>
                         <h4 className="font-extrabold text-sm text-foreground uppercase tracking-wider flex items-center gap-2 mb-4 border-b border-slate-100 pb-3">
@@ -3338,17 +3906,37 @@ function ClinicalRecordsClientOnly() {
                 </div>
               )}
 
+              {/* TAB 6: DIAGNOSIS & TOOTH-WISE COMPACT PROGNOSIS */}
               {examActiveTab === "diagnosis" && (
                 <div className="space-y-4 pt-1">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+                    {/* Definitive Diagnosis */}
                     <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-between">
                       <div className="space-y-3">
-                        <label className="block font-extrabold text-sm text-foreground uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-3 mb-3">
-                          <span className="p-1.5 bg-purple-50 rounded-lg">
-                            <FileText className="size-4 text-purple-600" />
-                          </span>
-                          Definitive Diagnosis
-                        </label>
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
+                          <label className="font-extrabold text-sm text-foreground uppercase tracking-wider flex items-center gap-2">
+                            <span className="p-1.5 bg-purple-50 rounded-lg">
+                              <FileText className="size-4 text-purple-600" />
+                            </span>
+                            Definitive Diagnosis
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewPillType("diagnosis");
+                              setIsManagingPills(!isManagingPills);
+                            }}
+                            className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold flex items-center gap-1 cursor-pointer transition ${
+                              isManagingPills && newPillType === "diagnosis"
+                                ? "bg-purple-600 text-white border-purple-700"
+                                : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                            }`}
+                          >
+                            <Settings className="size-3" />
+                            <span>Edit Pills</span>
+                          </button>
+                        </div>
+
                         <div className="flex flex-wrap gap-2 min-h-[40px] bg-slate-50 p-3 rounded-xl border border-slate-100">
                           {diagnosisList.length === 0 && (
                             <span className="text-xs text-slate-400 italic">No diagnosis selected...</span>
@@ -3369,6 +3957,7 @@ function ClinicalRecordsClientOnly() {
                             </span>
                           ))}
                         </div>
+
                         <div className="flex items-center gap-2 pt-2">
                           <input
                             type="text"
@@ -3392,6 +3981,7 @@ function ClinicalRecordsClientOnly() {
                           </button>
                         </div>
                       </div>
+
                       <div className="pt-4 mt-4 border-t border-slate-100">
                         <span className="text-[10px] text-slate-500 font-extrabold uppercase tracking-wider block mb-2">
                           Master Directory Quick-Select:
@@ -3425,66 +4015,95 @@ function ClinicalRecordsClientOnly() {
                         </div>
                       </div>
                     </div>
-                    <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-between">
-                      <div>
-                        <label className="block font-extrabold text-sm text-foreground uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-3 mb-4">
+
+                    {/* TOOTH-WISE COMPACT PROGNOSIS ASSESSMENT (NO WASTED SPACE) */}
+                    <div className="rounded-2xl border border-border bg-white p-4 shadow-xs space-y-3">
+                      <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                        <label className="font-extrabold text-sm text-foreground uppercase tracking-wider flex items-center gap-2">
                           <span className="p-1.5 bg-amber-50 rounded-lg">
                             <Activity className="size-4 text-amber-600" />
                           </span>
-                           Prognosis Assessment
+                          Prognosis Assessment (Tooth-Wise)
                         </label>
-                        <div className="flex flex-col gap-3">
-                          {(["Endodontic", "Restorative", "Periodontal"] as const).map((cat) => {
-                            const entry = (prognosisData as any)?.[cat];
+                        <span className="text-[10px] text-slate-500 font-semibold">
+                          प्रत्येक दातानुसार अचूक अंदाज
+                        </span>
+                      </div>
+
+                      <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
+                        {(() => {
+                          const evaluatedTeeth = selectedTeethList.length > 0 ? selectedTeethList : ["General"];
+                          return evaluatedTeeth.map((tItem) => {
+                            const toothKey = String(tItem);
+                            const tLabel = toothKey === "General" ? "Full Mouth / Overall" : `Tooth #${toothKey}`;
+
                             return (
                               <div
-                                key={cat}
-                                className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2.5 shadow-2xs"
+                                key={toothKey}
+                                className="rounded-xl border border-slate-200 bg-slate-50/80 p-2.5 space-y-2 shadow-2xs"
                               >
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                                  <span className="font-extrabold text-xs text-slate-800">{cat} Matrix</span>
-                                  <select
-                                    value={entry?.status || ""}
-                                    onChange={(e) =>
-                                      setPrognosisData({
-                                        ...prognosisData,
-                                        [cat]: { status: e.target.value, notes: entry?.notes || "" },
-                                      })
-                                    }
-                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 w-full sm:w-48 outline-none focus:border-amber-500 shadow-2xs"
-                                  >
-                                    <option value="">-- Unassessed --</option>
-                                    <option value="Excellent">Excellent</option>
-                                    <option value="Good">Good</option>
-                                    <option value="Fair">Fair</option>
-                                    <option value="Compromised">Compromised</option>
-                                    <option value="Poor">Poor / Hopeless</option>
-                                  </select>
+                                <div className="flex items-center justify-between">
+                                  <span className="font-extrabold text-xs text-indigo-950 font-mono bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded">
+                                    {tLabel}
+                                  </span>
                                 </div>
-                                {entry?.status && (
-                                  <input
-                                    type="text"
-                                    placeholder={`Specific ${cat} notes / observations...`}
-                                    value={entry.notes || ""}
-                                    onChange={(e) =>
-                                      setPrognosisData({
-                                        ...prognosisData,
-                                        [cat]: { status: entry.status, notes: e.target.value },
-                                      })
-                                    }
-                                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-amber-500 font-medium shadow-2xs"
-                                  />
-                                )}
+
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                  {(["Endodontic", "Restorative", "Periodontal"] as const).map((cat) => {
+                                    const entryKey = `${toothKey}_${cat}`;
+                                    const entry = (prognosisData as any)?.[entryKey] || (prognosisData as any)?.[cat];
+
+                                    return (
+                                      <div key={cat} className="bg-white p-2 rounded-lg border border-slate-200 space-y-1 shadow-2xs">
+                                        <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+                                          <span>{cat}</span>
+                                          <select
+                                            value={entry?.status || ""}
+                                            onChange={(e) =>
+                                              setPrognosisData({
+                                                ...prognosisData,
+                                                [entryKey]: { status: e.target.value, notes: entry?.notes || "" },
+                                                [cat]: { status: e.target.value, notes: entry?.notes || "" },
+                                              })
+                                            }
+                                            className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-[10px] font-bold outline-none"
+                                          >
+                                            <option value="">-- Unassessed --</option>
+                                            <option value="Excellent">Excellent</option>
+                                            <option value="Good">Good</option>
+                                            <option value="Fair">Fair</option>
+                                            <option value="Compromised">Compromised</option>
+                                            <option value="Poor">Poor</option>
+                                          </select>
+                                        </div>
+                                        <input
+                                          type="text"
+                                          placeholder="Notes..."
+                                          value={entry?.notes || ""}
+                                          onChange={(e) =>
+                                            setPrognosisData({
+                                              ...prognosisData,
+                                              [entryKey]: { status: entry?.status || "", notes: e.target.value },
+                                              [cat]: { status: entry?.status || "", notes: e.target.value },
+                                            })
+                                          }
+                                          className="w-full rounded border border-slate-200 px-2 py-1 text-[10px] font-medium outline-none focus:border-amber-500 shadow-inner"
+                                        />
+                                      </div>
+                                    );
+                                  })}
+                                </div>
                               </div>
                             );
-                          })}
-                        </div>
+                          });
+                        })()}
                       </div>
                     </div>
                   </div>
+
                   <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
                     <div className="mb-1.5">
-                      <label className="block font-extrabold text-slate-700 uppercase text-[10px] tracking-wider"> Clinical Notes</label>
+                      <label className="block font-extrabold text-slate-700 uppercase text-[10px] tracking-wider">Clinical Notes</label>
                     </div>
                     <input
                       type="text"
@@ -3497,6 +4116,8 @@ function ClinicalRecordsClientOnly() {
                 </div>
               )}
             </div>
+
+            {/* BOTTOM ACTIONS BAR WITH SAFETY VALIDATION */}
             <div className="p-4 sm:px-6 border-t border-border bg-white flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0 shadow-[0_-4px_10px_rgba(0,0,0,0.03)] z-10">
               <div className="flex items-center gap-2">
                 <span className="text-[11px] text-slate-400 font-extrabold uppercase tracking-wider">Active Workspace:</span>
@@ -3514,30 +4135,49 @@ function ClinicalRecordsClientOnly() {
                 </button>
                 {!isHistoricalReadOnly ? (
                   <>
-                    <button
-                      type="button"
-                      onClick={() => handleSaveClinicalRecord("none")}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-md transition-colors"
-                    >
-                      <Save className="size-4" />
-                      Save Record Only
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSaveClinicalRecord("treatment_plan")}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 transition-all cursor-pointer"
-                    >
-                      <FlaskConical className="size-4" />
-                      <span>Save &amp; Proceed to Treatment Plan →</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSaveClinicalRecord("reports")}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 transition-all cursor-pointer"
-                    >
-                      Save &amp; Proceed to Reports
-                      <ArrowRight className="size-4 ml-1" />
-                    </button>
+                    {(() => {
+                      const confirmTabsReviewAndSave = (target: "none" | "treatment_plan" | "reports") => {
+                        const hasTeeth = selectedTeethList.length > 0;
+                        const hasDiagnosis = diagnosisList.length > 0;
+                        
+                        if (!hasTeeth && !hasDiagnosis) {
+                          const proceed = confirm(
+                            "⚠️ लक्ष द्या: तुम्ही ओडोन्टोग्राममध्ये दात मार्क केलेले नाहीत किंवा डायग्नोसिस नोंदवलेले नाही.\n\nतुम्ही सर्व टॅब्स (History, Odontogram, Implant, Perio, Investigations, Diagnosis) तपासल्या आहेत का?\n\nनोंदी पूर्ण झाल्या असल्यास 'OK' दाबा, अधिक माहिती भरायची असल्यास 'Cancel' करा."
+                          );
+                          if (!proceed) return;
+                        }
+                        handleSaveClinicalRecord(target);
+                      };
+
+                      return (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => confirmTabsReviewAndSave("none")}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-md transition-colors"
+                          >
+                            <Save className="size-4" />
+                            Save Record Only
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => confirmTabsReviewAndSave("treatment_plan")}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 transition-all cursor-pointer"
+                          >
+                            <FlaskConical className="size-4" />
+                            <span>Save &amp; Proceed to Treatment Plan →</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => confirmTabsReviewAndSave("reports")}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 transition-all cursor-pointer"
+                          >
+                            Save &amp; Proceed to Reports
+                            <ArrowRight className="size-4 ml-1" />
+                          </button>
+                        </>
+                      );
+                    })()}
                   </>
                 ) : (
                   <div className="px-5 py-2.5 bg-slate-100 text-slate-500 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-2">
@@ -3550,6 +4190,8 @@ function ClinicalRecordsClientOnly() {
           </div>
         </div>
       )}
+
+      {/* PRINT PREVIEW LETTERHEAD MODAL */}
       {viewRecord && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
@@ -3578,7 +4220,7 @@ function ClinicalRecordsClientOnly() {
                   episodeId={viewRecord.episodeId}
                 >
                   <div className="space-y-2.5 text-slate-800 text-xs pt-2">
-                    <div className="py-1  border-y border-slate-300 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-800">
+                    <div className="py-1 border-y border-slate-300 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-800">
                       Clinical Examination &amp; Diagnostic Findings
                     </div>
 
@@ -3605,6 +4247,20 @@ function ClinicalRecordsClientOnly() {
                           <span className="text-slate-700">{viewRecord.medications}</span>
                         </p>
                       )}
+                      {viewRecord.softTissueExamination && (
+                        <p>
+                          <strong className="text-slate-900 font-bold">Soft Tissue Examination:</strong>{" "}
+                          <span className="text-slate-700">{viewRecord.softTissueExamination}</span>
+                        </p>
+                      )}
+                      {viewRecord.clinicalNotes && viewRecord.clinicalNotes.includes("[Habits:") && (
+                        <p>
+                          <strong className="text-slate-900 font-bold">Patient Habits:</strong>{" "}
+                          <span className="text-amber-900 font-semibold">
+                            {viewRecord.clinicalNotes.match(/\[Habits:\s*([^\]]+)\]/)?.[1] || "—"}
+                          </span>
+                        </p>
+                      )}
                       {Array.isArray(viewRecord.diagnosis) && viewRecord.diagnosis.length > 0 && (
                         <p>
                           <strong className="text-slate-900 font-bold">Provisional / Definitive Diagnosis:</strong>{" "}
@@ -3620,11 +4276,11 @@ function ClinicalRecordsClientOnly() {
                     </div>
 
                     <div className="pt-8 flex justify-end items-end border-t border-slate-300 mt-6 text-[10px]">
-              <div className="text-right">
-                <p className="font-extrabold text-slate-900 text-xs">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
-                <p className="text-slate-600 font-medium">Authorized Signature &amp; Stamp</p>
-              </div>
-            </div>
+                      <div className="text-right">
+                        <p className="font-extrabold text-slate-900 text-xs">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
+                        <p className="text-slate-600 font-medium">Authorized Signature &amp; Stamp</p>
+                      </div>
+                    </div>
                   </div>
                 </ClinicLetterhead>
               );
@@ -3661,6 +4317,7 @@ function ClinicalRecordsClientOnly() {
           </div>
         </div>
       )}
+
       <UniversalWhatsAppHub
         isOpen={isUniversalWaOpen}
         onClose={() => {

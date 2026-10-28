@@ -207,22 +207,27 @@ export function ExpensesView() {
           }
         }
 
-        // Merge Consultant Payout Vouchers
+        // Merge Consultant Payout Vouchers (डुप्लिकेट न होता युनिक आयडीने मॅप करणे)
         if (Array.isArray(cloudPayouts)) {
           cloudPayouts.forEach((p) => {
             if (p.consultantFee > 0) {
               const payoutId = `payout-${p.id}`;
-              if (!combinedExpenses.some((e) => e.id === payoutId)) {
-                combinedExpenses.push({
-                  id: payoutId,
-                  date: p.settledDate || new Date(p.createdAt || Date.now()).toLocaleDateString("en-GB"),
-                  description: `Consultant Share (${p.consultantName}) - ${p.patientName || "Patient Case"}`,
-                  category: "Consultant doctor fees",
-                  recipient: p.consultantName,
-                  paymentMode: "Bank Transfer",
-                  amount: p.consultantFee,
-                  status: p.paymentStatus === "settled" ? "Paid" : "Due",
-                });
+              const existingIdx = combinedExpenses.findIndex((e) => e.id === payoutId);
+              const payoutEntry: ExpenseEntry = {
+                id: payoutId,
+                date: p.settledDate || (p.createdAt ? new Date(p.createdAt).toLocaleDateString("en-GB") : new Date().toLocaleDateString("en-GB")),
+                description: `Consultant Share (${p.consultantName}) - ${p.patientName || "Patient Case"}`,
+                category: "Consultant doctor fees",
+                recipient: p.consultantName,
+                paymentMode: "Bank Transfer",
+                amount: Number(p.consultantFee) || 0,
+                status: p.paymentStatus === "settled" ? "Paid" : "Due",
+              };
+
+              if (existingIdx >= 0) {
+                combinedExpenses[existingIdx] = payoutEntry;
+              } else {
+                combinedExpenses.push(payoutEntry);
               }
             }
           });

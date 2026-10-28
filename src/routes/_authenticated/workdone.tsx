@@ -657,7 +657,7 @@ function WorkdoneClientOnly() {
     };
   }, [todayIso]);
 
-  // Handle Event Triggers
+  // Handle Event Triggers (बिना रिफ्रेश पेशंट व एपिसोड तात्काळ सिंक होणारे अचूक लिसनर्स)
   useEffect(() => {
     const handleTrigger = () => {
       let lockedId = "";
@@ -667,11 +667,20 @@ function WorkdoneClientOnly() {
       if (lockedId) {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
+        loadPlannedProceduresForPatient(lockedId);
       }
       if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
       openNewWorkdone(lockedId || "");
     };
     const handlePatientChange = () => {
+      let lockedId = "";
+      if (typeof window !== "undefined") {
+        lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
+      }
+      if (lockedId) {
+        setSelectedPatientId(lockedId);
+        loadPlannedProceduresForPatient(lockedId);
+      }
       if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
     };
     window.addEventListener("clinic_trigger_workdone_modal", handleTrigger);
@@ -1401,23 +1410,59 @@ function WorkdoneClientOnly() {
         if (activeEp) safeEpId = activeEp.id;
       }
 
-      // कन्सेंट/प्लॅनमधील मूळ शुल्काचा संदर्भ घेणे
-      let consentItemsMap = new Map<string, number>();
+      // १. "Patient Preferred Final Treatment Plan" आणि मास्टर एन्ट्रीजमधून दर व डिस्काउंट शोधणे
+      let planDiscount = 0;
+      const procedureCostMap = new Map<string, number>();
+
       try {
-        const cRaw = localStorage.getItem("clinic_active_consent_treatment_items");
-        if (cRaw) {
-          const cParsed = JSON.parse(cRaw);
-          if (Array.isArray(cParsed.items)) {
-            cParsed.items.forEach((it: any) => {
-              if (it.procedure) consentItemsMap.set(it.procedure.trim().toLowerCase(), Number(it.cost) || 0);
+        const savedPlansRaw = localStorage.getItem(TREATMENT_PLANS_KEY);
+        if (savedPlansRaw) {
+          const allPlans = JSON.parse(savedPlansRaw);
+          if (Array.isArray(allPlans)) {
+            const patPlans = allPlans.filter((p: any) => String(p.patient_id || p.patientId) === String(patId));
+            if (patPlans.length > 0) {
+              patPlans.sort((a: any, b: any) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime());
+              const latestPlan = patPlans[0];
+              planDiscount = Number(latestPlan.patientPreferredDiscount ?? latestPlan.discount ?? 0);
+
+              const prefItems = Array.isArray(latestPlan.patientPreferredProcedures) && latestPlan.patientPreferredProcedures.length > 0
+                ? latestPlan.patientPreferredProcedures
+                : (Array.isArray(latestPlan.procedures) ? latestPlan.procedures : []);
+
+              prefItems.forEach((it: any) => {
+                const name = String(it.procedure || it.procedureName || it.name || "").trim().toLowerCase();
+                const cost = Number(it.cost ?? it.charges ?? 0);
+                if (name && cost > 0) procedureCostMap.set(name, cost);
+              });
+            }
+          }
+        }
+      } catch (err) {
+        console.error("Treatment plan read error:", err);
+      }
+
+      // मास्टर एन्ट्रीजमधील दरांचा बॅकअप
+      try {
+        const masterRaw = localStorage.getItem("clinic_procedures_master") || localStorage.getItem("clinic_master_procedures");
+        if (masterRaw) {
+          const mList = JSON.parse(masterRaw);
+          if (Array.isArray(mList)) {
+            mList.forEach((m: any) => {
+              const mName = String(typeof m === "string" ? m : (m.name || m.procedureName || "")).trim().toLowerCase();
+              const mCost = typeof m === "object" ? Number(m.cost ?? m.defaultCost ?? 0) : 0;
+              if (mName && !procedureCostMap.has(mName) && mCost > 0) {
+                procedureCostMap.set(mName, mCost);
+              }
             });
           }
         }
-      } catch (e) {}
+      } catch (err) {
+        console.error("Master catalog fallback error:", err);
+      }
 
       const cleanItemizedRows = rowsToSave.map((r) => {
         const rawProc = (r.procedureDone || "").split("[")[0].replace(/^•\s*/, "").trim();
-        const matchedCost = consentItemsMap.get(rawProc.toLowerCase()) || 0;
+        const matchedCost = procedureCostMap.get(rawProc.toLowerCase()) || 0;
         return {
           toothNo: r.toothNo || "",
           procedure: rawProc || r.procedureDone,
@@ -1426,10 +1471,11 @@ function WorkdoneClientOnly() {
         };
       });
 
-      // बिलिंगसाठी तात्काळ ट्रान्सफर बफर तयार करणे
+      // बिलिंग (Collect Payment) साठी ट्रीटमेंट तपशील आणि डिस्काउंट थेट सिंक करणे
       localStorage.setItem("clinic_last_workdone_transfer", JSON.stringify({
         patientId: patId,
-        items: cleanItemizedRows
+        items: cleanItemizedRows,
+        discount: planDiscount,
       }));
 
       const newRecord: WorkdoneItem = {
@@ -1535,13 +1581,19 @@ function WorkdoneClientOnly() {
       if (patId) { 
         setActivePatientId(patId); 
         localStorage.setItem("clinic_active_patient_id", patId); 
+        const epToUse = currentEpisodeId || (typeof getActiveEpisodeId === "function" ? getActiveEpisodeId() : null);
+        if (epToUse) {
+          setActiveEpisodeId(epToUse);
+          localStorage.setItem("clinic_active_episode_id", epToUse);
+        }
         localStorage.setItem("clinic_auto_open_billing", "true");
+        window.dispatchEvent(new Event("clinic_active_patient_changed"));
+        window.dispatchEvent(new Event("clinic_bills_updated"));
       }
       navigate({ to: "/billing" });
       setTimeout(() => {
-        window.dispatchEvent(new Event("clinic_active_patient_changed"));
         window.dispatchEvent(new Event("clinic_trigger_billing_modal"));
-      }, 60);
+      }, 100);
     }
   };
 
@@ -3042,9 +3094,10 @@ function WorkdoneClientOnly() {
               </button>
             </div>
 
-            {/* TOP COMPACT PATIENT & EPISODE STRIP WITH 'Change Patient:' LABEL */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shadow-2xs text-xs shrink-0 mt-2">
-              <div className="flex items-center gap-2 flex-wrap">
+            {/* TOP COMPACT PATIENT & EPISODE STRIP WITH BALANCED SPACING */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 flex flex-wrap items-center gap-3 shadow-2xs text-xs shrink-0 mt-2">
+              {/* 1. Patient Profile Info */}
+              <div className="flex items-center gap-2 shrink-0">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Patient:</span>
                 <span className="font-extrabold text-slate-900">{activePatient?.name || "No Patient"}</span>
                 <span className="font-mono text-[10px] font-bold text-blue-700 bg-white px-1.5 py-0.5 rounded border border-slate-200">
@@ -3055,62 +3108,64 @@ function WorkdoneClientOnly() {
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
-                <div className="flex items-center gap-1.5 bg-white px-2 py-0.5 rounded-lg border border-slate-300">
-                  <span className="text-[10px] font-extrabold uppercase text-slate-600 whitespace-nowrap">Change Patient:</span>
-                  <select
-                    value={selectedPatientId}
-                    onChange={(e) => {
-                      setSelectedPatientId(e.target.value);
-                      setActivePatientId(e.target.value);
-                      if (typeof window !== "undefined") {
-                        localStorage.setItem("clinic_active_patient_id", e.target.value);
-                      }
-                      const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
-                      const patEps = safeEps.filter(ep => String(ep?.patientId) === String(e.target.value));
-                      const activeEp = patEps.find(ep => ep.status === "Active") ||
-                        (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b?.startDate || 0).getTime() - new Date(a?.startDate || 0).getTime())[0] : undefined);
-                      if (activeEp) {
-                        setCurrentEpisodeId(activeEp.id);
-                        if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(activeEp.id);
-                      } else {
-                        setCurrentEpisodeId(null);
-                        if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(null);
-                      }
-                      loadPlannedProceduresForPatient(e.target.value);
-                    }}
-                    className="bg-transparent text-[11px] font-semibold outline-none focus:border-blue-600 cursor-pointer"
-                  >
-                    <option value="">-- Choose Patient --</option>
-                    {patients.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.registrationId})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              {/* 2. Change Patient Dropdown */}
+              <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-slate-300 shadow-2xs">
+                <span className="text-[10px] font-extrabold uppercase text-slate-600 whitespace-nowrap">Change Patient:</span>
+                <select
+                  value={selectedPatientId}
+                  onChange={(e) => {
+                    setSelectedPatientId(e.target.value);
+                    setActivePatientId(e.target.value);
+                    if (typeof window !== "undefined") {
+                      localStorage.setItem("clinic_active_patient_id", e.target.value);
+                    }
+                    const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
+                    const patEps = safeEps.filter(ep => String(ep?.patientId) === String(e.target.value));
+                    const activeEp = patEps.find(ep => ep.status === "Active") ||
+                      (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b?.startDate || 0).getTime() - new Date(a?.startDate || 0).getTime())[0] : undefined);
+                    if (activeEp) {
+                      setCurrentEpisodeId(activeEp.id);
+                      if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(activeEp.id);
+                    } else {
+                      setCurrentEpisodeId(null);
+                      if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(null);
+                    }
+                    loadPlannedProceduresForPatient(e.target.value);
+                  }}
+                  className="bg-transparent text-[11px] font-semibold outline-none focus:border-blue-600 cursor-pointer"
+                >
+                  <option value="">-- Choose Patient --</option>
+                  {patients.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.registrationId})
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-                {selectedPatientId && (
+              {/* 3. Associated Episode / Case Selector (Shifted Left & Full Width Visibility) */}
+              {selectedPatientId && (
+                <div className="flex-1 min-w-[280px]">
                   <select
                     value={currentEpisodeId || ""}
                     onChange={(e) => {
                       setCurrentEpisodeId(e.target.value);
                       if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(e.target.value);
                     }}
-                    className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-bold outline-none text-amber-900 shadow-2xs max-w-[200px] truncate"
+                    className="w-full rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold outline-none text-amber-950 shadow-2xs cursor-pointer"
                   >
                     {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
-                      <option value="">🟢 ACTIVE: 1st Visit</option>
+                      <option value="">🟢 ACTIVE: 1st Visit - Initial Consultation</option>
                     )}
                     {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => (
                       <option key={ep.id} value={ep.id}>
-                        {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit").substring(0, 22)}
+                        {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {ep.chiefComplaint || "1st Visit Record"}
                       </option>
                     ))}
                     <option value="">-- Legacy File --</option>
                   </select>
-                )}
-              </div>
+                </div>
+              )}
             </div>
 
             {/* PROTOCOLS & PLANNED STRIP (Editable & Priority Ordered) */}
@@ -3292,7 +3347,7 @@ function WorkdoneClientOnly() {
                   <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600">
                     <tr>
                       <th className="p-2 w-8 text-center">#</th>
-                      <th className="p-2 w-28">Date</th>
+                      <th className="p-2 w-36">Date</th>
                       <th className="p-2 w-24">Tooth #</th>
                       <th className="p-2"><th className="p-2">Workdone Description</th></th>
                       <th className="p-2 w-52 text-center">Clinical Operative Suites</th>
@@ -3322,7 +3377,7 @@ function WorkdoneClientOnly() {
                               type="date"
                               value={row.date}
                               onChange={(e) => handleUpdateRow(row.id, "date", e.target.value)}
-                              className="w-28 rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold outline-none focus:border-blue-600 shadow-2xs font-mono"
+                              className="w-36 rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-blue-600 shadow-2xs font-mono"
                             />
                           </td>
                           <td className="p-2">

@@ -316,16 +316,64 @@ function TreatmentPlanClientOnly() {
   });
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // मास्टर एन्ट्रीजमधून रिअल-टाइम प्रोसिजर्स आणि दर वाचणे
   const [proceduresMaster, setProceduresMaster] = useState<{ name: string; cost: number }[]>(() => {
     try {
-      const saved = localStorage.getItem(PROCEDURES_MASTER_KEY);
-      if (!saved) return DEFAULT_PROCEDURES;
-      const parsed = JSON.parse(saved);
-      return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_PROCEDURES;
-    } catch {
-      return DEFAULT_PROCEDURES;
+      const raw =
+        localStorage.getItem("clinic_procedures_master") ||
+        localStorage.getItem("clinic_master_procedures") ||
+        localStorage.getItem(PROCEDURES_MASTER_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed
+            .map((p: any) => {
+              const procName = typeof p === "string" ? p : (p.name || p.procedureName || p.procedure || p.title || "");
+              const procCost = typeof p === "object" ? Number(p.cost ?? p.defaultCost ?? p.charges ?? p.amount ?? 0) : 0;
+              return { name: procName.trim(), cost: isNaN(procCost) ? 0 : procCost };
+            })
+            .filter((p) => p.name.length > 0);
+        }
+      }
+    } catch (e) {
+      console.error("Master procedures read error:", e);
     }
+    return DEFAULT_PROCEDURES;
   });
+
+  // मास्टर एन्ट्रीजमधील बदल तात्काळ सिंक करणे
+  useEffect(() => {
+    const handleSync = () => {
+      try {
+        const raw =
+          localStorage.getItem("clinic_procedures_master") ||
+          localStorage.getItem("clinic_master_procedures") ||
+          localStorage.getItem(PROCEDURES_MASTER_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const fresh = parsed
+              .map((p: any) => {
+                const procName = typeof p === "string" ? p : (p.name || p.procedureName || p.procedure || p.title || "");
+                const procCost = typeof p === "object" ? Number(p.cost ?? p.defaultCost ?? p.charges ?? p.amount ?? 0) : 0;
+                return { name: procName.trim(), cost: isNaN(procCost) ? 0 : procCost };
+              })
+              .filter((p) => p.name.length > 0);
+            if (fresh.length > 0) setProceduresMaster(fresh);
+          }
+        }
+      } catch (err) {
+        console.error("Master sync listener error:", err);
+      }
+    };
+    window.addEventListener("storage", handleSync);
+    window.addEventListener("clinic_master_entries_updated", handleSync);
+    return () => {
+      window.removeEventListener("storage", handleSync);
+      window.removeEventListener("clinic_master_entries_updated", handleSync);
+    };
+  }, []);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
   const [viewingPlan, setViewingPlan] = useState<LocalTreatmentPlanRecord | null>(null);
@@ -746,9 +794,30 @@ function TreatmentPlanClientOnly() {
         setActivePatientId(lockedId);
       }
       setCurrentEpisodeId(getActiveEpisodeId());
+
+      // Clinical Records मधील Odontogram मधून आलेले दात आपोआप ट्रीटमेंट प्लॅनमध्ये घेणे
+      try {
+        const draftRaw = localStorage.getItem("clinic_pending_odontogram_treatment_draft");
+        if (draftRaw) {
+          const draft = JSON.parse(draftRaw);
+          if (draft && String(draft.patientId) === String(lockedId) && draft.teethData) {
+            const chartedKeys = Object.keys(draft.teethData).filter((k) => draft.teethData[k]?.selected);
+            if (chartedKeys.length > 0) {
+              localStorage.setItem("clinic_active_charted_teeth", JSON.stringify(chartedKeys.map(Number)));
+            }
+          }
+        }
+      } catch (err) {
+        console.error("Treatment plan odontogram sync error:", err);
+      }
+
       openNewTreatmentPlan(lockedId || "", treatmentPlans);
     };
     const handlePatientChange = () => {
+      const activeId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      if (activeId) {
+        setSelectedPatientId(activeId);
+      }
       setCurrentEpisodeId(getActiveEpisodeId());
     };
     window.addEventListener("clinic_active_patient_changed", handlePatientChange);
@@ -827,13 +896,23 @@ function TreatmentPlanClientOnly() {
 
   const handleProcedureChange = (id: string, text: string) => {
     const safeText = text || "";
-    const matched = proceduresMaster.find(
-      (p) => (p.name || "").toLowerCase() === safeText.trim().toLowerCase()
+    const trimmed = safeText.trim().toLowerCase();
+
+    // Fakt 100% exact match asel tarach fee lagel, ardhvat typing darmiyan fee 0 rahil
+    const exactMatch = proceduresMaster.find(
+      (p) => (p.name || "").trim().toLowerCase() === trimmed
     );
-    setProcedureRows(
-      procedureRows.map((r) =>
-        r.id === id ? { ...r, procedure: safeText, cost: matched ? matched.cost : r.cost } : r
-      )
+
+    setProcedureRows((prev) =>
+      prev.map((r) => {
+        if (r.id !== id) return r;
+        return {
+          ...r,
+          procedure: safeText,
+          // Exact match zala tar fee yeil, ardhvat typing chalu astana fee automatic bharli jaanaar nahi
+          cost: exactMatch ? exactMatch.cost : 0,
+        };
+      })
     );
   };
 
@@ -1003,18 +1082,31 @@ function TreatmentPlanClientOnly() {
           const totalPaid = Number((p as any).totalPaid) || 0;
           const outstandingBalance = Math.max(0, totalCharges - totalPaid);
 
-          return {
+          const updatedPatientObj = {
             ...p,
             treatmentCharges: effectiveTreatmentCharge,
             totalCharges,
+            totalPaid,
             outstandingBalance,
           };
+
+          // क्लाउडवर सुद्धा अचूक बॅलन्स अपडेट करणे
+          supabase.from("patients").update({
+            treatment_charges: effectiveTreatmentCharge,
+            total_charges: totalCharges,
+            total_paid: totalPaid,
+            outstanding_balance: outstandingBalance,
+          }).eq("id", patId).then();
+
+          return updatedPatientObj;
         }
         return p;
       });
 
       setPatients(updatedPatients);
       localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients));
+      window.dispatchEvent(new Event("clinic_active_patient_changed"));
+      window.dispatchEvent(new Event("clinic_bills_updated"));
       setActivePatientId(patId);
       localStorage.setItem("clinic_active_patient_id", patId);
       if (currentEpisodeId) {
@@ -1483,10 +1575,18 @@ function TreatmentPlanClientOnly() {
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-slate-700">
                       {procedureRows.map((row, idx) => {
-                        const inputLower = (row.procedure || "").toLowerCase();
-                        const matchingProcedures = proceduresMaster.filter((m) =>
-                          (m.name || "").toLowerCase().includes(inputLower)
-                        );
+                        const inputQuery = (row.procedure || "").trim().toLowerCase();
+                        
+                        // केस-इन्सेंसिटिव्ह शोध आणि क्लिक/वापर मोजणीनुसार (Usage Count) क्रमवारी
+                        const matchingProcedures = proceduresMaster
+                          .filter((m) => !inputQuery || (m.name || "").toLowerCase().includes(inputQuery))
+                          .sort((a, b) => {
+                            const countA = presetUsageCounts[a.name] || 0;
+                            const countB = presetUsageCounts[b.name] || 0;
+                            if (countB !== countA) return countB - countA; // जास्त वापरलेले वर येतील
+                            return (a.name || "").localeCompare(b.name || "");
+                          });
+
                         return (
                           <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
                             <td className="p-3 font-mono text-center text-slate-400 font-bold">{idx + 1}</td>
@@ -1516,7 +1616,7 @@ function TreatmentPlanClientOnly() {
                               <div className="relative flex items-center">
                                 <input
                                   type="text"
-                                  placeholder="Search or type proposed treatment..."
+                                  placeholder="Type or search treatment (e.g. RCT, Crown, Zirconia)..."
                                   value={row.procedure}
                                   onFocus={() => setActiveDropdownRowId(row.id)}
                                   onChange={(e) => {
@@ -1533,7 +1633,7 @@ function TreatmentPlanClientOnly() {
                                       handleCostChange(row.id, "0");
                                       setActiveDropdownRowId(row.id);
                                     }}
-                                    title="१-क्लिक क्लियर करा"
+                                    title="Clear"
                                     className="absolute right-2.5 size-4 rounded-full bg-slate-200 hover:bg-rose-500 hover:text-white text-slate-500 text-[10px] font-black flex items-center justify-center cursor-pointer transition-colors"
                                   >
                                     ✕
@@ -1541,13 +1641,11 @@ function TreatmentPlanClientOnly() {
                                 )}
                               </div>
 
-                              {/* पर्यायी चिप्स काढून टाकल्या आहेत - इनपुट बॉक्स स्वच्छ राहील */}
-
-                              {/* Master Catalog Dropdown */}
+                              {/* Predictive Multi-Word Search Dropdown */}
                               {activeDropdownRowId === row.id && (
-                                <div className="absolute left-0 top-full z-50 mt-1 max-h-48 w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl p-1.5">
+                                <div className="absolute left-0 top-full z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl p-1.5">
                                   <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-slate-100 text-[10px] text-slate-500 font-bold">
-                                    <span>Master Catalog:</span>
+                                    <span>Master Procedures ({matchingProcedures.length} found):</span>
                                     <button
                                       type="button"
                                       onMouseDown={(e) => {
@@ -1567,24 +1665,40 @@ function TreatmentPlanClientOnly() {
                                       }}
                                       className="p-2.5 text-xs text-slate-500 italic cursor-pointer hover:bg-slate-50 rounded-xl"
                                     >
-                                      Custom: &quot;{row.procedure}&quot; (Click to confirm)
+                                      Custom: &quot;{row.procedure}&quot; (Click to keep as custom)
                                     </div>
                                   ) : (
-                                    matchingProcedures.map((item) => (
-                                      <div
-                                        key={item.name}
-                                        onMouseDown={(e) => {
-                                          e.preventDefault();
-                                          handleProcedureSelect(row.id, item);
-                                        }}
-                                        className="flex items-center justify-between p-2 rounded-xl hover:bg-blue-50 cursor-pointer text-xs transition-colors"
-                                      >
-                                        <span className="font-semibold text-slate-900">{item.name}</span>
-                                        <span className="font-mono font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
-                                          ₹{item.cost}
-                                        </span>
-                                      </div>
-                                    ))
+                                    matchingProcedures.map((item) => {
+                                      const usage = presetUsageCounts[item.name] || 0;
+                                      return (
+                                        <div
+                                          key={item.name}
+                                          onMouseDown={(e) => {
+                                            e.preventDefault();
+                                            // Exact selection: naav ani standard fee dohi ekatra sync hone
+                                            const updatedCounts = { ...presetUsageCounts, [item.name]: usage + 1 };
+                                            setPresetUsageCounts(updatedCounts);
+                                            try {
+                                              localStorage.setItem(PROTOCOL_PRESET_USAGE_KEY, JSON.stringify(updatedCounts));
+                                            } catch {}
+                                            handleProcedureSelect(row.id, item);
+                                          }}
+                                          className="flex items-center justify-between p-2 rounded-xl hover:bg-blue-50 cursor-pointer text-xs transition-colors"
+                                        >
+                                          <div className="flex items-center gap-1.5">
+                                            <span className="font-semibold text-slate-900">{item.name}</span>
+                                            {usage > 0 && (
+                                              <span className="text-[9px] font-mono text-blue-600 bg-blue-50 px-1 rounded">
+                                                ★ {usage}
+                                              </span>
+                                            )}
+                                          </div>
+                                          <span className="font-mono font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
+                                            ₹{item.cost}
+                                          </span>
+                                        </div>
+                                      );
+                                    })
                                   )}
                                 </div>
                               )}

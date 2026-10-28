@@ -4,45 +4,62 @@ type SyncTask = () => Promise<any>;
 
 class DatabaseSyncGuard {
   private isSyncing: boolean = false;
-  private pendingQueue: { id: string; task: SyncTask }[] = [];
+  private queue: Array<{ taskId: string; resolve: (val: any) => void; reject: (err: any) => void; fn: () => Promise<any> }> = [];
 
   // १. इंटरनेट कनेक्शन तपासणे
   public isOnline(): boolean {
     return typeof navigator !== "undefined" ? navigator.onLine : true;
   }
 
-  // २. सुरक्षित सिंक चालवणे (Locking Mechanism)
+  // २. रांगेनुसार सुरक्षित सिंक चालवणे (Queue-Backed Locking Mechanism)
   public async runSafeSync<T>(taskId: string, syncFunction: () => Promise<T>): Promise<T | null> {
     if (!this.isOnline()) {
-      console.warn(`[SyncGuard] इंटरनेट बंद आहे: '${taskId}' टास्क सध्या थांबवला आहे.`);
+      console.warn(`[SyncGuard] ऑफलाइन मोड: '${taskId}' टास्क तात्पुरता रोखला.`);
       return null;
     }
 
     if (this.isSyncing) {
-      console.log(`[SyncGuard] सिंक आधीच चालू आहे. '${taskId}' टास्क लॉक केला आहे.`);
-      return null;
+      console.log(`[SyncGuard] सिंक चालू आहे, '${taskId}' टास्क रांगेत (Queue) लावला.`);
+      return new Promise((resolve, reject) => {
+        this.queue.push({ taskId, resolve, reject, fn: syncFunction });
+      });
     }
 
+    this.isSyncing = true;
     try {
-      this.isSyncing = true;
-      console.log(`[SyncGuard] सुरक्षित सिंक सुरू: ${taskId}`);
       const result = await syncFunction();
-      console.log(`[SyncGuard] सिंक यशस्वी पूर्ण: ${taskId}`);
       return result;
     } catch (error) {
-      console.error(`[SyncGuard] सिंक करताना त्रुटी आली (${taskId}):`, error);
+      console.error(`[SyncGuard] त्रुटी (${taskId}):`, error);
       return null;
     } finally {
       this.isSyncing = false;
+      this.processNextInQueue();
     }
   }
 
-  // ३. सिंकचे सद्यस्थिती स्टेटस मिळवणे
+  private async processNextInQueue() {
+    if (this.queue.length === 0 || this.isSyncing) return;
+    const nextItem = this.queue.shift();
+    if (!nextItem) return;
+
+    this.isSyncing = true;
+    try {
+      const res = await nextItem.fn();
+      nextItem.resolve(res);
+    } catch (err) {
+      nextItem.reject(err);
+    } finally {
+      this.isSyncing = false;
+      this.processNextInQueue();
+    }
+  }
+
   public getStatus() {
     return {
       isOnline: this.isOnline(),
       isSyncing: this.isSyncing,
-      pendingCount: this.pendingQueue.length,
+      pendingCount: this.queue.length,
     };
   }
 }

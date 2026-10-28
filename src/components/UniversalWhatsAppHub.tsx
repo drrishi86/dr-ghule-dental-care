@@ -253,7 +253,7 @@ export const directLaunchClinicWhatsApp = (
   const encoded = encodeURIComponent(rawMessage.trim());
   const waUrl = `https://wa.me/91${cleanMobile}?text=${encoded}`;
 
-  // १. हबमध्ये ऑटो-नोंद करणे
+  // १. हब आणि प्रिस्क्रिप्शन लेजरमध्ये तात्काळ ऑटो-नोंद करणे
   try {
     const saved = localStorage.getItem("clinic_wa_dispatch_records");
     const history: Record<string, string> = saved ? JSON.parse(saved) : {};
@@ -262,6 +262,7 @@ export const directLaunchClinicWhatsApp = (
     history[key] = timestamp;
     localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(history));
     window.dispatchEvent(new Event("clinic_wa_dispatched"));
+    window.dispatchEvent(new Event("storage"));
   } catch { }
 
   // २. स्वतंत्र नवीन विंडो / टॅबमध्ये WhatsApp उघडणे (चालू टॅब अजिबात बदलणार नाही)

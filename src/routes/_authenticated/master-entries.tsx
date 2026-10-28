@@ -805,7 +805,13 @@ export function MasterEntriesPage() {
 
   const saveProceduresList = async (updated: { name: string; defaultCost: number; cost: number }[]) => {
     const sorted = sortProceduresAlphabetically(updated);
-    setProcedures(sorted); localStorage.setItem(PROCEDURES_KEY, JSON.stringify(sorted)); await syncSettingToCloud("procedures", sorted);
+    setProcedures(sorted);
+    localStorage.setItem(PROCEDURES_KEY, JSON.stringify(sorted));
+    localStorage.setItem("clinic_master_procedures", JSON.stringify(sorted));
+    window.dispatchEvent(new Event("clinic_master_procedures_updated"));
+    window.dispatchEvent(new Event("clinic_master_entries_updated"));
+    window.dispatchEvent(new Event("storage"));
+    await syncSettingToCloud("procedures", sorted);
   };
 
   const handleAddProcedure = async () => {
