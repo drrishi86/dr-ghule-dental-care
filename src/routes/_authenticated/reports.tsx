@@ -87,9 +87,15 @@ export function ReportsPage() {
     return getActiveEpisodeId();
   });
 
-  // Upload Form fields
+  // Upload Form fields - Independent notes per report type
   const [reportType, setReportType] = useState<"IOPA" | "OPG" | "CBCT" | "Blood Report" | "Other">("IOPA");
-  const [reportNotes, setReportNotes] = useState("");
+  const [reportNotesByType, setReportNotesByType] = useState<Record<string, string>>({
+    IOPA: "",
+    OPG: "",
+    CBCT: "",
+    "Blood Report": "",
+    Other: "",
+  });
   const [uploadedFiles, setUploadedFiles] = useState<{ name: string; url: string; type: string }[]>([]);
 
   // Load existing report data into form state for continuing work
@@ -105,8 +111,33 @@ export function ReportsPage() {
     if (typeof window !== "undefined") {
       localStorage.setItem("clinic_active_patient_id", rep.patientId);
     }
-    setReportType(rep.reportType as any);
-    setReportNotes(rep.notes || "");
+    const currentType = (rep.reportType as any) || "IOPA";
+    setReportType(currentType);
+
+    // Parse multi-type structured notes if available
+    const initialNotes: Record<string, string> = {
+      IOPA: "",
+      OPG: "",
+      CBCT: "",
+      "Blood Report": "",
+      Other: "",
+    };
+
+    if (rep.notes) {
+      const parts = rep.notes.split(/\n(?=\[(?:IOPA|OPG|CBCT|Blood Report|Other)\]:)/);
+      if (parts.length > 1) {
+        parts.forEach((p) => {
+          const match = p.match(/^\[(.*?)\]:\s*([\s\S]*)$/);
+          if (match && initialNotes[match[1]] !== undefined) {
+            initialNotes[match[1]] = match[2].trim();
+          }
+        });
+      } else {
+        initialNotes[currentType] = rep.notes.replace(/^\[.*?\]:\s*/, "").trim();
+      }
+    }
+    setReportNotesByType(initialNotes);
+
     setUploadedFiles(
       (rep.fileUrls || []).map((u, i) => ({
         name: `Attachment_${i + 1}`,
@@ -164,7 +195,13 @@ export function ReportsPage() {
     // New encounter: start clean
     setEditingReportId(null);
     setReportType("IOPA");
-    setReportNotes("");
+    setReportNotesByType({
+      IOPA: "",
+      OPG: "",
+      CBCT: "",
+      "Blood Report": "",
+      Other: "",
+    });
     setUploadedFiles([]);
     setIsUploadModalOpen(true);
   };
@@ -321,7 +358,14 @@ export function ReportsPage() {
       alert("Please select a registered patient.");
       return;
     }
-    if (uploadedFiles.length === 0 && !reportNotes.trim()) {
+
+    // Compile active notes across types
+    const activeNotesCompiled = Object.entries(reportNotesByType)
+      .filter(([_, txt]) => txt && txt.trim().length > 0)
+      .map(([type, txt]) => `[${type}]: ${txt.trim()}`)
+      .join("\n");
+
+    if (uploadedFiles.length === 0 && !activeNotesCompiled.trim()) {
       alert("Please attach at least one diagnostic scan/file OR enter diagnostic observation notes.");
       return;
     }
@@ -335,7 +379,7 @@ export function ReportsPage() {
       registrationId: pat?.registrationId || "—",
       date: safeDate,
       reportType,
-      notes: reportNotes.trim(),
+      notes: activeNotesCompiled.trim(),
       fileUrls: uploadedFiles.map((f) => f.url),
     };
 
@@ -548,8 +592,31 @@ export function ReportsPage() {
                         )}
                       </td>
 
-                      <td className="px-4 py-3.5 text-slate-800 font-medium max-w-xs truncate" title={rep.notes || "—"}>
-                        {rep.notes || <span className="text-slate-400 italic">No observation notes</span>}
+                      <td className="px-4 py-3.5 text-slate-800 font-medium min-w-[240px]">
+                        {rep.notes ? (
+                          <div className="space-y-1">
+                            {rep.notes.split("\n").map((line, lIdx) => {
+                              const match = line.match(/^\[(.*?)\]:\s*(.*)$/);
+                              if (match) {
+                                return (
+                                  <div key={lIdx} className="text-[11px] leading-snug">
+                                    <span className="font-bold text-indigo-700 font-mono mr-1.5 bg-indigo-50 px-1.5 py-0.2 rounded border border-indigo-100">
+                                      {match[1]}:
+                                    </span>
+                                    <span className="text-slate-800">{match[2]}</span>
+                                  </div>
+                                );
+                              }
+                              return (
+                                <div key={lIdx} className="text-[11px] text-slate-700 leading-snug">
+                                  {line}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <span className="text-slate-400 italic">No observation notes</span>
+                        )}
                       </td>
 
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
@@ -627,33 +694,33 @@ export function ReportsPage() {
               </button>
             </div>
 
-            <div className={`space-y-5 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
-              {/* Patient Header Card */}
-              <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-                <div className="flex-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
-                    Selected Patient Profile
+            <div className={`space-y-4 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
+              {/* 🌟 1. CONCISE SINGLE-LINE HERO STRIP: PATIENT, CHANGE PATIENT & CASE EPISODE */}
+              <div className="rounded-xl border border-border bg-slate-50 px-3.5 py-2 flex flex-wrap items-center justify-between gap-3 shadow-2xs text-xs">
+                {/* Selected Patient Profile */}
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                    Selected Patient:
                   </span>
                   {activePatient ? (
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                      <span className="font-extrabold text-base text-primary">{activePatient.name}</span>
-                      <span className="font-mono text-muted-foreground text-xs bg-white px-2 py-0.5 rounded-md border border-border/80">
-                        Reg: {activePatient.registrationId}
+                    <>
+                      <span className="font-extrabold text-sm text-primary">{activePatient.name}</span>
+                      <span className="font-mono text-muted-foreground text-[10px] bg-white px-2 py-0.5 rounded border border-border/80">
+                        {activePatient.registrationId}
                       </span>
                       <span className="text-slate-600 font-semibold text-xs">
-                        · {activePatient.age} yrs · {activePatient.gender}
+                        · {activePatient.age}y · {activePatient.gender}
                       </span>
-                    </div>
+                    </>
                   ) : (
-                    <p className="text-destructive font-bold">No patient locked in.</p>
+                    <span className="text-rose-600 font-bold">No patient locked in</span>
                   )}
                 </div>
 
-                <div className="flex flex-col gap-2 w-full sm:w-64">
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
-                      Change Patient
-                    </label>
+                {/* Change Patient & Case Selector in Same Line */}
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-slate-300 shadow-2xs">
+                    <span className="text-[10px] font-bold uppercase text-slate-500">Change:</span>
                     <select
                       value={selectedPatientId}
                       onChange={(e) => {
@@ -662,8 +729,6 @@ export function ReportsPage() {
                         if (typeof window !== "undefined") {
                           localStorage.setItem("clinic_active_patient_id", e.target.value);
                         }
-
-                        // Auto-sync episode
                         const patEps = episodes.filter(ep => String(ep.patientId) === String(e.target.value));
                         const activeEp = patEps.find(ep => ep.status === "Active") ||
                           patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
@@ -675,7 +740,7 @@ export function ReportsPage() {
                           setActiveEpisodeId(null);
                         }
                       }}
-                      className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs pointer-events-auto"
+                      className="bg-transparent text-xs font-semibold outline-none cursor-pointer max-w-[180px] truncate"
                     >
                       <option value="">-- Choose Patient --</option>
                       {patients.map((p) => (
@@ -686,24 +751,23 @@ export function ReportsPage() {
                     </select>
                   </div>
 
-                  {/* Phase 3 Episode Context Selector */}
                   {selectedPatientId && (
-                    <div>
-                      <label className="block text-[10px] font-bold uppercase text-amber-800 mb-1">Associated Case / Episode</label>
+                    <div className="flex items-center gap-1.5 bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-300 shadow-2xs">
+                      <span className="text-[10px] font-bold uppercase text-amber-900">Case:</span>
                       <select
                         value={currentEpisodeId || ""}
                         onChange={(e) => {
                           setCurrentEpisodeId(e.target.value);
                           setActiveEpisodeId(e.target.value);
                         }}
-                        className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold outline-none focus:border-amber-400 text-amber-900 shadow-2xs pointer-events-auto"
+                        className="bg-transparent text-xs font-bold text-amber-950 outline-none cursor-pointer max-w-[200px] truncate"
                       >
                         {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
                           <option value="">🟢 ACTIVE: 1st Visit - Initial Consultation</option>
                         )}
                         {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => (
                           <option key={ep.id} value={ep.id}>
-                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 32)} ({new Date(ep.startDate || Date.now()).toLocaleDateString()})
+                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 26)}
                           </option>
                         ))}
                         <option value="">-- Legacy / Global File --</option>
@@ -713,32 +777,71 @@ export function ReportsPage() {
                 </div>
               </div>
 
-              {/* Report Type Selector */}
+              {/* 🌟 2. REPORT TYPE SELECTOR WITH INDEPENDENT NOTE COUNTERS */}
               <div className="space-y-1.5">
-                <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
-                  Select Report Type
-                </label>
-                <div className="grid grid-cols-5 gap-2">
-                  {(["IOPA", "OPG", "CBCT", "Blood Report", "Other"] as const).map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => setReportType(t)}
-                      className={`rounded-xl py-2 text-center text-xs font-bold border transition-all cursor-pointer shadow-2xs ${reportType === t
-                        ? "bg-blue-600 text-white border-blue-700 shadow-sm"
-                        : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-white hover:border-slate-300"
-                        }`}
-                    >
-                      {t}
-                    </button>
-                  ))}
+                <div className="flex items-center justify-between">
+                  <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
+                    Select Report Type & Enter Specific Observations
+                  </label>
+                  <span className="text-[10px] text-indigo-700 font-bold">
+                    Each type stores its own separate notes
+                  </span>
                 </div>
+                <div className="grid grid-cols-5 gap-2">
+                  {(["IOPA", "OPG", "CBCT", "Blood Report", "Other"] as const).map((t) => {
+                    const hasNote = Boolean(reportNotesByType[t] && reportNotesByType[t].trim().length > 0);
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setReportType(t)}
+                        className={`rounded-xl py-2 px-2 text-center text-xs font-bold border transition-all cursor-pointer shadow-2xs relative ${
+                          reportType === t
+                            ? "bg-blue-600 text-white border-blue-700 shadow-sm"
+                            : hasNote
+                              ? "border-indigo-300 bg-indigo-50 text-indigo-900 font-extrabold"
+                              : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-white hover:border-slate-300"
+                        }`}
+                      >
+                        <span>{t}</span>
+                        {hasNote && (
+                          <span className={`size-2 rounded-full absolute top-1.5 right-1.5 ${reportType === t ? "bg-amber-300" : "bg-indigo-600"}`} />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 🌟 3. INDEPENDENT NOTES BOX FOR ACTIVE REPORT TYPE */}
+              <div className="space-y-1.5 bg-blue-50/40 p-3.5 rounded-2xl border border-blue-200">
+                <div className="flex items-center justify-between">
+                  <label className="block font-extrabold text-blue-950 uppercase text-[10.5px] tracking-wider flex items-center gap-1.5">
+                    <FileText className="size-3.5 text-blue-600" />
+                    <span>Observation Notes for: <strong className="text-blue-700 underline">{reportType}</strong></span>
+                  </label>
+                  {reportNotesByType[reportType]?.trim() && (
+                    <span className="text-[9.5px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                      Saved for {reportType} ✓
+                    </span>
+                  )}
+                </div>
+                <textarea
+                  rows={3}
+                  placeholder={`Type specific diagnostic findings, measurements, or observations for ${reportType}...`}
+                  value={reportNotesByType[reportType] || ""}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setReportNotesByType((prev) => ({ ...prev, [reportType]: val }));
+                  }}
+                  className="w-full rounded-xl border border-slate-300 bg-white p-2.5 outline-none focus:border-blue-600 font-medium text-slate-900 shadow-2xs resize-none text-xs leading-relaxed"
+                />
               </div>
 
               {/* File Upload Area */}
               <div className="space-y-1.5">
                 <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
-                  Attach Diagnostic Files
+                  Attach Diagnostic Scans / Image Files
                 </label>
                 <label
                   onDragOver={(e) => {
@@ -759,11 +862,11 @@ export function ReportsPage() {
                       handleFileUpload(pseudoEvent);
                     }
                   }}
-                  className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-6 text-center hover:bg-blue-50/40 hover:border-blue-400 cursor-pointer transition-all"
+                  className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-5 text-center hover:bg-blue-50/40 hover:border-blue-400 cursor-pointer transition-all"
                 >
-                  <Upload className="size-6 text-blue-600 mb-2" />
+                  <Upload className="size-6 text-blue-600 mb-1.5" />
                   <span className="font-bold text-slate-800 text-xs">Click to browse or drag and drop investigation files</span>
-                  <span className="text-[11px] text-slate-500 font-medium mt-0.5">Attach multiple digital X-rays, RVG scans, photos, or PDF lab reports</span>
+                  <span className="text-[10px] text-slate-500 font-medium mt-0.5">Attach digital X-rays, RVG scans, CBCT slices, or PDF pathology reports</span>
                   <input
                     type="file"
                     multiple
@@ -775,7 +878,7 @@ export function ReportsPage() {
 
                 {/* Uploaded Files Previews */}
                 {uploadedFiles.length > 0 && (
-                  <div className="mt-3 grid grid-cols-4 gap-2.5">
+                  <div className="mt-2.5 grid grid-cols-4 gap-2.5">
                     {uploadedFiles.map((file, idx) => (
                       <div key={idx} className="relative rounded-xl border border-slate-200 overflow-hidden group shadow-2xs bg-white">
                         {file.url.startsWith("data:image") ? (
@@ -797,20 +900,6 @@ export function ReportsPage() {
                     ))}
                   </div>
                 )}
-              </div>
-
-              {/* Notes Box */}
-              <div className="space-y-1.5">
-                <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
-                  Notes
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="Radiographic findings, bone levels, periapical radiolucency, blood count values..."
-                  value={reportNotes}
-                  onChange={(e) => setReportNotes(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white p-3 outline-none focus:border-blue-600 font-medium text-slate-900 shadow-2xs resize-none"
-                />
               </div>
             </div>
 
