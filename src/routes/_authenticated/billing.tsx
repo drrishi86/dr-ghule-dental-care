@@ -438,7 +438,7 @@ function BillingClientOnly() {
     } else if (patPlans.length > 0) {
       const latestPlan = patPlans[0];
       const planDiscount = Number(
-        transferredDiscount || (latestPlan as any)?.patientPreferredDiscount ?? latestPlan?.discount ?? 0
+        transferredDiscount || ((latestPlan as any)?.patientPreferredDiscount ?? latestPlan?.discount ?? 0)
       );
       setBillDiscount(planDiscount);
 
