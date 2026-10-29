@@ -367,9 +367,31 @@ export function ConsentsPage() {
       const raw = localStorage.getItem("clinic_active_consent_treatment_items");
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (String(parsed.patientId) === String(patId) && Array.isArray(parsed.items)) {
+        if (String(parsed.patientId) === String(patId) && Array.isArray(parsed.items) && parsed.items.length > 0) {
           itemsFound = parsed.items;
           costFound = Number(parsed.totalCost) || 0;
+        }
+      }
+      // जर थेट कन्सेंट उघडले असेल, तर ट्रीटमेंट प्लॅनमधून उपचार आपोआप घेणे
+      if (itemsFound.length === 0 && patId) {
+        const plansRaw = localStorage.getItem("clinic_treatment_plans_data");
+        if (plansRaw) {
+          const allPlans = JSON.parse(plansRaw);
+          if (Array.isArray(allPlans)) {
+            const patPlans = allPlans.filter((p: any) => String(p.patientId || p.patient_id) === String(patId));
+            if (patPlans.length > 0) {
+              const latest = patPlans[0];
+              const procs = Array.isArray(latest.patientPreferredProcedures) && latest.patientPreferredProcedures.length > 0
+                ? latest.patientPreferredProcedures
+                : (Array.isArray(latest.procedures) ? latest.procedures : []);
+              itemsFound = procs.map((pr: any) => ({
+                toothNo: pr.toothNo || pr.tooth || "—",
+                procedure: pr.procedure || pr.procedureName || "Dental Procedure",
+                cost: Number(pr.cost || pr.charges || 0),
+              }));
+              costFound = Number(latest.patientPreferredFinalCost ?? latest.finalTreatmentCost ?? 0);
+            }
+          }
         }
       }
     } catch (e) {}
@@ -658,8 +680,15 @@ export function ConsentsPage() {
       if (proceedToWorkdone) {
         setActivePatientId(pat.id);
         localStorage.setItem("clinic_active_patient_id", pat.id);
+        if (currentEpisodeId) {
+          localStorage.setItem("clinic_active_episode_id", currentEpisodeId);
+        }
         localStorage.setItem("clinic_auto_open_workdone", "true");
         navigate({ to: "/workdone" });
+        setTimeout(() => {
+          window.dispatchEvent(new Event("clinic_active_patient_changed"));
+          window.dispatchEvent(new Event("clinic_trigger_workdone_modal"));
+        }, 80);
       }
     } catch (e) {
       console.error("Save consent error:", e);

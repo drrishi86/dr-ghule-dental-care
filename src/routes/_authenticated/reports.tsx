@@ -232,6 +232,10 @@ export function ReportsPage() {
     };
 
     const handlePatientChange = () => {
+      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      if (lockedId) {
+        setSelectedPatientId(lockedId);
+      }
       setCurrentEpisodeId(getActiveEpisodeId());
     };
 

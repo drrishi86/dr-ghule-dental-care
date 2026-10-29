@@ -1282,6 +1282,7 @@ export async function upsertPatientToCloud(patient: Patient): Promise<void> {
     treatment_charges: patient.treatmentCharges || 0,
     total_charges: patient.totalCharges || 0,
     dob: patient.dob || null,
+    weight: patient.weight ? String(patient.weight) : null,
   };
 
   await syncGuard.runSafeSync(`patient_${patient.id}`, async () => {
@@ -1539,6 +1540,8 @@ export async function syncReceiptsFromCloud(): Promise<ReceiptRecord[]> {
         id: d.id,
         receiptNo: d.receipt_no || "",
         billId: d.bill_id || "",
+        billNo: d.bill_no || undefined,
+        episodeId: d.episode_id || d.episodeId || undefined,
         patientId: d.patient_id || "",
         patientName: d.patient_name || "",
         registrationId: d.registration_id || "",
@@ -1614,6 +1617,7 @@ export async function syncClinicalRecordsFromCloud(): Promise<ClinicalRecord[]> 
     if (!error && data) {
       const formatted: ClinicalRecord[] = data.map((d: any) => ({
         id: d.id,
+        episodeId: d.episode_id || d.episodeId || undefined,
         patientId: d.patient_id || "",
         date: d.date || "",
         chiefComplaint: d.chief_complaint || "",
@@ -1851,12 +1855,14 @@ export async function syncTreatmentPlansFromCloud(): Promise<TreatmentPlanRecord
     if (!error && data) {
       const formatted: TreatmentPlanRecord[] = data.map((d: any) => ({
         id: d.id,
+        episodeId: d.episode_id || d.episodeId || undefined,
         patientId: d.patient_id || "",
         patientName: d.patient_name || "",
         registrationId: d.registration_id || "",
         date: d.date || "",
         procedures: d.procedures || [],
         items: d.items || [],
+        patientPreferredProcedures: d.patient_preferred_procedures || d.patientPreferredProcedures || d.procedures || [],
         estimatedTotal: Number(d.estimated_total || 0),
         discount: Number(d.discount || 0),
         finalTreatmentCost: Number(d.final_treatment_cost || 0),
@@ -1881,12 +1887,14 @@ export async function upsertTreatmentPlanToCloud(plan: TreatmentPlanRecord): Pro
   try {
     const { error } = await supabase.from("treatment_plans").upsert({
       id: plan.id,
+      episode_id: plan.episodeId || null,
       patient_id: plan.patientId,
       patient_name: plan.patientName || "",
       registration_id: plan.registrationId || "",
       date: plan.date,
       procedures: plan.procedures || [],
       items: plan.items || [],
+      patient_preferred_procedures: plan.patientPreferredProcedures || plan.procedures || [],
       estimated_total: plan.estimatedTotal || 0,
       discount: plan.discount || 0,
       final_treatment_cost: plan.finalTreatmentCost || 0,

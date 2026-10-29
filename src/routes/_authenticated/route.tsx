@@ -114,14 +114,6 @@ export function AuthenticatedLayout() {
       if (stopRealtime) stopRealtime();
     };
   }, []);
-
-  // सुप्राबेस २-वे रिअल-टाइम ऑटो-सिंक (पान रिफ्रेश न करता डेटा अपडेट होण्यासाठी)
-  useEffect(() => {
-    const stopRealtime = initializeClinicRealtimeSync();
-    return () => {
-      if (stopRealtime) stopRealtime();
-    };
-  }, []);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
 

@@ -604,12 +604,13 @@ export function DashboardView() {
     matchedExpenses.forEach((e) => {
       const amt = Number(e.amount) || 0;
       totalExpensesToday += amt;
-      const mode = (e.payment_mode || e.paymentMode || "Cash").toLowerCase();
-      if (!mode.includes("upi") && !mode.includes("bank") && !mode.includes("card") && !mode.includes("cheque") && !mode.includes("transfer")) {
+      const mode = String(e.payment_mode || e.paymentMode || "Cash").trim().toLowerCase();
+      const isPaid = (e.status || "Paid").toLowerCase() === "paid";
+      if (isPaid && !mode.includes("upi") && !mode.includes("bank") && !mode.includes("card") && !mode.includes("cheque") && !mode.includes("transfer")) {
         cashExpensesToday += amt;
       }
     });
-    const netCashDrawer = cashTotal - cashExpensesToday;
+    const netCashDrawer = Math.max(0, cashTotal - cashExpensesToday);
     return {
       matchedReceipts,
       matchedExpenses,

@@ -1986,7 +1986,7 @@ export function AppointmentsPage() {
                       onChange={(e) => setBookDoctor(e.target.value)}
                       className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-amber-500 font-semibold text-slate-700"
                     >
-                      {DOCTOR_OPTIONS.map((doc) => (
+                      {allDoctorOptions.map((doc) => (
                         <option key={doc} value={doc}>{doc}</option>
                       ))}
                     </select>
