@@ -529,14 +529,33 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
 }
 
 function ClinicCloudSyncBadge() {
-  const [syncState, setSyncState] = useState<"synced" | "syncing" | "offline">("synced");
+  const [syncState, setSyncState] = useState<"synced" | "syncing" | "offline" | "pending">("synced");
+  const [pendingCount, setPendingCount] = useState(0);
+
+  const checkQueue = () => {
+    try {
+      const q = localStorage.getItem("clinic_pending_sync_queue");
+      const parsed = q ? JSON.parse(q) : [];
+      setPendingCount(parsed.length);
+      if (!navigator.onLine) {
+        setSyncState("offline");
+      } else if (parsed.length > 0) {
+        setSyncState("pending");
+      } else {
+        setSyncState("synced");
+      }
+    } catch {
+      setPendingCount(0);
+    }
+  };
 
   useEffect(() => {
-    const handleOnline = () => setSyncState("synced");
+    checkQueue();
+    const handleOnline = () => { checkQueue(); window.dispatchEvent(new Event("clinic_network_online")); };
     const handleOffline = () => setSyncState("offline");
     const handleSyncing = () => {
       setSyncState("syncing");
-      setTimeout(() => setSyncState("synced"), 1200);
+      setTimeout(() => checkQueue(), 1500);
     };
 
     window.addEventListener("online", handleOnline);
@@ -544,11 +563,10 @@ function ClinicCloudSyncBadge() {
     window.addEventListener("clinic_patients_updated", handleSyncing);
     window.addEventListener("clinic_bills_updated", handleSyncing);
     window.addEventListener("clinic_receipts_updated", handleSyncing);
-    window.addEventListener("storage", handleSyncing);
+    window.addEventListener("clinic_sync_queue_cleared", checkQueue);
+    window.addEventListener("storage", checkQueue);
 
-    if (!navigator.onLine) {
-      setSyncState("offline");
-    }
+    const interval = setInterval(checkQueue, 5000);
 
     return () => {
       window.removeEventListener("online", handleOnline);
@@ -556,7 +574,9 @@ function ClinicCloudSyncBadge() {
       window.removeEventListener("clinic_patients_updated", handleSyncing);
       window.removeEventListener("clinic_bills_updated", handleSyncing);
       window.removeEventListener("clinic_receipts_updated", handleSyncing);
-      window.removeEventListener("storage", handleSyncing);
+      window.removeEventListener("clinic_sync_queue_cleared", checkQueue);
+      window.removeEventListener("storage", checkQueue);
+      clearInterval(interval);
     };
   }, []);
 
@@ -575,10 +595,20 @@ function ClinicCloudSyncBadge() {
           <span>Syncing Data...</span>
         </div>
       )}
+      {syncState === "pending" && (
+        <button 
+          onClick={() => { setSyncState("syncing"); window.dispatchEvent(new Event("clinic_network_online")); }}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50/90 border border-indigo-300 text-indigo-800 text-[10px] font-bold shadow-2xs backdrop-blur-xs cursor-pointer hover:bg-indigo-100 transition-colors"
+          title="Click to force sync pending records to cloud"
+        >
+          <CloudCheck className="size-3 text-indigo-600" />
+          <span>Sync Pending ({pendingCount})</span>
+        </button>
+      )}
       {syncState === "offline" && (
         <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50/90 border border-rose-300 text-rose-800 text-[10px] font-bold shadow-2xs backdrop-blur-xs select-none">
           <WifiOff className="size-3 text-rose-600" />
-          <span>Offline (Saved Locally)</span>
+          <span>Offline ({pendingCount} pending)</span>
         </div>
       )}
     </div>
