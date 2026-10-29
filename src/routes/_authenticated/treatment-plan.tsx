@@ -1661,13 +1661,15 @@ function TreatmentPlanClientOnly() {
                                 {row.procedure && (
                                   <button
                                     type="button"
-                                    onClick={() => {
+                                    onMouseDown={(e) => {
+                                      e.preventDefault();
+                                      e.stopPropagation();
                                       handleProcedureChange(row.id, "");
                                       handleCostChange(row.id, "0");
                                       setActiveDropdownRowId(row.id);
                                     }}
-                                    title="Clear"
-                                    className="absolute right-2.5 size-4 rounded-full bg-slate-200 hover:bg-rose-500 hover:text-white text-slate-500 text-[10px] font-black flex items-center justify-center cursor-pointer transition-colors"
+                                    title="1-Click Clear Procedure & Fee"
+                                    className="absolute right-2.5 size-4.5 rounded-full bg-slate-200 hover:bg-rose-600 hover:text-white text-slate-600 text-[11px] font-black flex items-center justify-center cursor-pointer transition-colors z-20"
                                   >
                                     ✕
                                   </button>
@@ -1873,13 +1875,15 @@ function TreatmentPlanClientOnly() {
                                 {row.procedure && (
                                   <button
                                     type="button"
-                                    onClick={() => {
+                                    onMouseDown={(e) => {
+                                      e.preventDefault();
+                                      e.stopPropagation();
                                       handlePrefProcedureChange(row.id, "");
                                       handlePrefCostChange(row.id, "0");
                                       setActivePrefDropdownRowId(row.id);
                                     }}
-                                    title="१-क्लिक क्लियर करा"
-                                    className="absolute right-2.5 size-4 rounded-full bg-slate-200 hover:bg-rose-500 hover:text-white text-slate-500 text-[10px] font-black flex items-center justify-center cursor-pointer transition-colors"
+                                    title="1-Click Clear Procedure & Fee"
+                                    className="absolute right-2.5 size-4.5 rounded-full bg-slate-200 hover:bg-rose-600 hover:text-white text-slate-600 text-[11px] font-black flex items-center justify-center cursor-pointer transition-colors z-20"
                                   >
                                     ✕
                                   </button>
