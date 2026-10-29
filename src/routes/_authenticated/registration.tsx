@@ -668,12 +668,11 @@ export function RegistrationPage() {
     }
 
     const currentConsultFee = Number(consultationFee) || 0;
-    // इन-बॉक्स बॅरियर: जर पर्याय निवडला नसेल तर पॉपअप न देता थांबवणे
+    // इन-बॉक्स बॅरियर: जर पर्याय निवडला नसेल तर पॉपअप न देता इथेच थांबवणे
     if (!editingPatient && currentConsultFee > 0 && !collectConsultationNow && !waiveConsultation) {
       return;
     }
 
-    
     const consultFee = waiveConsultation ? 0 : (Number(consultationFee) || 0);
     const iopaTotal = waiveIopa ? 0 : (Number(iopaCount) || 0) * getMasterIopaFee();
 
