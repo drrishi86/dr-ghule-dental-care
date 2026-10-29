@@ -603,11 +603,16 @@ function ClinicalRecordsClientOnly() {
     setNewPillText("");
   };
 
-  // ७-इन-१ सेंट्रल पिल डिलीट हँडलर
+  // ७-इन-१ सेंट्रल पिल डिलीट हँडलर (कन्फर्मेशनसह सुरक्षित)
   const handleDeletePill = (
     type: "cc" | "hopi" | "pastDental" | "extraoral" | "softTissue" | "habits" | "perio" | "occlusion" | "diagnosis",
-    idOrText: string
+    idOrText: string,
+    pillName?: string
   ) => {
+    const displayName = pillName || idOrText;
+    if (!confirm(`Are you sure you want to permanently delete the preset pill "${displayName}"?`)) {
+      return;
+    }
     if (type === "cc") setCcPills((prev) => prev.filter((p) => p.id !== idOrText));
     else if (type === "hopi") setHopiPills((prev) => prev.filter((p) => p.id !== idOrText));
     else if (type === "pastDental") setPastDentalPills((prev) => prev.filter((p) => p.id !== idOrText));
@@ -1803,9 +1808,6 @@ function ClinicalRecordsClientOnly() {
               >
                 <Wrench className="size-3.5" />
                 <span>3. Implant Pre-requisites</span>
-                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-sky-100 text-sky-800">
-                  {implantChecklist.filter((i) => i.checked).length}
-                </span>
               </button>
               <button
                 type="button"
@@ -1851,6 +1853,66 @@ function ClinicalRecordsClientOnly() {
             </div>
 
             <div className={`flex-1 overflow-y-auto p-5 bg-slate-50/40 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
+              {/* 🌟 UNIVERSAL CENTRAL QUICK PILL MANAGER (ACCESSIBLE ACROSS ALL TABS) */}
+              {isManagingPills && (
+                <div className="mb-4 p-3.5 bg-gradient-to-r from-blue-50/90 via-indigo-50/90 to-purple-50/90 rounded-2xl border-2 border-indigo-300 shadow-md space-y-2.5 animate-in fade-in">
+                  <div className="flex items-center justify-between">
+                    <span className="font-black text-xs text-indigo-950 uppercase tracking-wider flex items-center gap-1.5">
+                      <Settings className="size-3.5 text-indigo-600 animate-spin" />
+                      Central Quick-Pill Manager (Manage All Clinical Presets)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsManagingPills(false)}
+                      className="text-slate-500 hover:text-slate-800 font-bold text-xs cursor-pointer"
+                    >
+                      ✕ Close
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-1">
+                      <span className="text-[10px] font-bold text-slate-600 uppercase">Section:</span>
+                      <select
+                        value={newPillType}
+                        onChange={(e) => setNewPillType(e.target.value as any)}
+                        className="rounded-xl border border-indigo-300 bg-white px-2.5 py-1.5 text-xs font-bold text-indigo-950 shadow-2xs outline-none cursor-pointer"
+                      >
+                        <option value="cc">1. Chief Complaint</option>
+                        <option value="hopi">2. History of Present Illness (HoPI)</option>
+                        <option value="pastDental">3. Past Dental History</option>
+                        <option value="extraoral">4. Extraoral Examination</option>
+                        <option value="softTissue">5. Soft Tissue Examination</option>
+                        <option value="habits">6. Habits Section</option>
+                        <option value="perio">7. Periodontal Status</option>
+                        <option value="occlusion">8. Occlusal Analysis</option>
+                        <option value="diagnosis">9. Definitive Diagnosis</option>
+                      </select>
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Button Label (e.g. Sharp Pain)"
+                      value={newPillLabel}
+                      onChange={(e) => setNewPillLabel(e.target.value)}
+                      className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs w-48 font-bold outline-none focus:border-indigo-600 shadow-2xs"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Full narrative text inserted into box..."
+                      value={newPillText}
+                      onChange={(e) => setNewPillText(e.target.value)}
+                      className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs flex-1 min-w-[220px] font-medium outline-none focus:border-indigo-600 shadow-2xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddCustomPill}
+                      className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer transition"
+                    >
+                      + Save Pill ✓
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* TAB 1: HISTORY & VITALS */}
               {examActiveTab === "history" && (
                 <div className="space-y-4">
@@ -3982,79 +4044,89 @@ function ClinicalRecordsClientOnly() {
                         </div>
                       </div>
 
-                      <div className="pt-4 mt-4 border-t border-slate-100">
-                        <span className="text-[10px] text-slate-500 font-extrabold uppercase tracking-wider block mb-2">
-                          Master Directory Quick-Select:
-                        </span>
-                        <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-2 bg-slate-50 rounded-xl border border-slate-100 shadow-inner">
-                          {diagnosisMaster.map((d) => (
-                            <span
-                              key={d}
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] text-slate-600 hover:border-purple-300 shadow-2xs"
-                            >
-                              <button
-                                type="button"
-                                onClick={() => handleAddDiagnosis(d)}
-                                className="hover:text-purple-700 font-bold cursor-pointer"
+                      <div className="pt-3 mt-3 border-t border-slate-100 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] text-purple-900 font-extrabold uppercase tracking-wider block">
+                            Quick Diagnosis Presets:
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-2 bg-slate-50 rounded-xl border border-slate-100 shadow-inner">
+                          {diagnosisMaster.map((d) => {
+                            const isAdded = diagnosisList.includes(d);
+                            return (
+                              <span
+                                key={d}
+                                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[10.5px] transition shadow-2xs ${
+                                  isAdded
+                                    ? "bg-purple-600 text-white border-purple-700"
+                                    : "border-slate-200 bg-white text-slate-700 hover:border-purple-300"
+                                }`}
                               >
-                                + {d}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleDeleteMasterDiagnosis(d);
-                                }}
-                                title="Remove from directory"
-                                className="text-slate-300 hover:text-rose-600 ml-1 text-[11px] cursor-pointer font-extrabold"
-                              >
-                                ×
-                              </button>
-                            </span>
-                          ))}
+                                <button
+                                  type="button"
+                                  onClick={() => handleAddDiagnosis(d)}
+                                  className="font-bold cursor-pointer"
+                                >
+                                  {isAdded ? "✓ " : "+ "}{d}
+                                </button>
+                                {isManagingPills && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleDeletePill("diagnosis", d, d);
+                                    }}
+                                    title="Delete preset"
+                                    className={`ml-1 text-[11px] font-black cursor-pointer ${
+                                      isAdded ? "text-purple-200 hover:text-white" : "text-slate-400 hover:text-rose-600"
+                                    }`}
+                                  >
+                                    ×
+                                  </button>
+                                )}
+                              </span>
+                            );
+                          })}
                         </div>
                       </div>
                     </div>
 
-                    {/* TOOTH-WISE COMPACT PROGNOSIS ASSESSMENT (NO WASTED SPACE) */}
+                    {/* TOOTH-WISE PROGNOSIS ASSESSMENT (CLEAN & DIRECT) */}
                     <div className="rounded-2xl border border-border bg-white p-4 shadow-xs space-y-3">
                       <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                         <label className="font-extrabold text-sm text-foreground uppercase tracking-wider flex items-center gap-2">
                           <span className="p-1.5 bg-amber-50 rounded-lg">
                             <Activity className="size-4 text-amber-600" />
                           </span>
-                          Prognosis Assessment (Tooth-Wise)
+                          Prognosis Assessment
                         </label>
-                        <span className="text-[10px] text-slate-500 font-semibold">
-                          प्रत्येक दातानुसार अचूक अंदाज
-                        </span>
                       </div>
 
-                      <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
+                      <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
                         {(() => {
-                          const evaluatedTeeth = selectedTeethList.length > 0 ? selectedTeethList : ["General"];
+                          const evaluatedTeeth = selectedTeethList.length > 0 ? selectedTeethList : ["Full Mouth"];
                           return evaluatedTeeth.map((tItem) => {
                             const toothKey = String(tItem);
-                            const tLabel = toothKey === "General" ? "Full Mouth / Overall" : `Tooth #${toothKey}`;
+                            const tLabel = toothKey === "Full Mouth" ? "Full Mouth" : `Tooth #${toothKey}`;
 
                             return (
                               <div
                                 key={toothKey}
-                                className="rounded-xl border border-slate-200 bg-slate-50/80 p-2.5 space-y-2 shadow-2xs"
+                                className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2 shadow-2xs"
                               >
                                 <div className="flex items-center justify-between">
-                                  <span className="font-extrabold text-xs text-indigo-950 font-mono bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded">
+                                  <span className="font-extrabold text-xs text-indigo-950 font-mono bg-white border border-indigo-200 px-2.5 py-1 rounded-md shadow-2xs">
                                     {tLabel}
                                   </span>
                                 </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                                   {(["Endodontic", "Restorative", "Periodontal"] as const).map((cat) => {
                                     const entryKey = `${toothKey}_${cat}`;
-                                    const entry = (prognosisData as any)?.[entryKey] || (prognosisData as any)?.[cat];
+                                    const entry = (prognosisData as any)?.[entryKey] || (toothKey === "Full Mouth" ? (prognosisData as any)?.[cat] : undefined);
 
                                     return (
-                                      <div key={cat} className="bg-white p-2 rounded-lg border border-slate-200 space-y-1 shadow-2xs">
+                                      <div key={cat} className="bg-white p-2.5 rounded-xl border border-slate-200 space-y-1.5 shadow-2xs">
                                         <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
                                           <span>{cat}</span>
                                           <select
@@ -4063,10 +4135,10 @@ function ClinicalRecordsClientOnly() {
                                               setPrognosisData({
                                                 ...prognosisData,
                                                 [entryKey]: { status: e.target.value, notes: entry?.notes || "" },
-                                                [cat]: { status: e.target.value, notes: entry?.notes || "" },
+                                                ...(toothKey === "Full Mouth" ? { [cat]: { status: e.target.value, notes: entry?.notes || "" } } : {}),
                                               })
                                             }
-                                            className="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-[10px] font-bold outline-none"
+                                            className="rounded-lg border border-slate-300 bg-slate-50 px-2 py-0.5 text-[10px] font-bold outline-none cursor-pointer focus:border-amber-500"
                                           >
                                             <option value="">-- Unassessed --</option>
                                             <option value="Excellent">Excellent</option>
@@ -4084,10 +4156,10 @@ function ClinicalRecordsClientOnly() {
                                             setPrognosisData({
                                               ...prognosisData,
                                               [entryKey]: { status: entry?.status || "", notes: e.target.value },
-                                              [cat]: { status: entry?.status || "", notes: e.target.value },
+                                              ...(toothKey === "Full Mouth" ? { [cat]: { status: entry?.status || "", notes: e.target.value } } : {}),
                                             })
                                           }
-                                          className="w-full rounded border border-slate-200 px-2 py-1 text-[10px] font-medium outline-none focus:border-amber-500 shadow-inner"
+                                          className="w-full rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-medium outline-none focus:border-amber-500 shadow-inner"
                                         />
                                       </div>
                                     );

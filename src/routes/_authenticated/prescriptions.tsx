@@ -633,44 +633,107 @@ export function PrescriptionsPage() {
     return [];
   }, [activePatient]);
 
+  // 🌟 पेशंट हिस्ट्रीतील 'Medications Currently Taking' शोधणे
+  const patientCurrentMedications = useMemo(() => {
+    if (!activePatient) return "";
+    try {
+      const rawRecs = localStorage.getItem("clinic_clinical_records_data");
+      if (rawRecs) {
+        const parsed = JSON.parse(rawRecs);
+        if (Array.isArray(parsed)) {
+          const matched = parsed.filter((r: any) => String(r.patientId) === String(activePatient.id));
+          if (matched.length > 0) {
+            matched.sort((a: any, b: any) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime());
+            return matched[0].medications || "";
+          }
+        }
+      }
+    } catch {}
+    return (activePatient as any).medications || "";
+  }, [activePatient]);
+
   const activeRxAlerts = useMemo(() => {
     const alerts: { category: string; alert: string; color: string }[] = [];
+
+    // १. मेडिकल हिस्ट्रीवरून सामान्य अलर्ट्स
     activePatientMedicalHistory.forEach((cond) => {
       const lower = cond.toLowerCase();
       if (lower.includes("allergy") || lower.includes("penicillin") || lower.includes("amoxicillin")) {
         alerts.push({
           category: "⚠️ DRUG ALLERGY ALERT",
-          alert: `${cond}: रुग्णाला पेनिसिलिन / औषधांची ॲलर्जी आहे. Amoxicillin किंवा तत्सम ॲन्टिबायोटिक्स टाळा!`,
+          alert: `${cond}: Patient has Penicillin allergy! Avoid Amoxicillin / Ampicillin.`,
           color: "bg-red-600 text-white border-red-700 animate-pulse font-black",
         });
       } else if (lower.includes("asthma") || lower.includes("copd")) {
         alerts.push({
-          category: "Asthma Alert",
-          alert: "दमा / अस्थमा: NSAIDs (उदा. Ibuprofen, Combiflam) मुळे ब्रॉन्कोस्पाझम होऊ शकतो. Paracetamol सुरक्षित आहे.",
+          category: "Asthma / Bronchospasm",
+          alert: "Asthma: NSAIDs (Ibuprofen, Combiflam) may trigger bronchospasm. Paracetamol is preferred.",
           color: "bg-cyan-100 text-cyan-950 border-cyan-300 font-bold",
-        });
-      } else if (lower.includes("anti-platelet") || lower.includes("aspirin") || lower.includes("blood thinner") || lower.includes("warfarin")) {
-        alerts.push({
-          category: "Bleeding Risk",
-          alert: "रक्त पातळ करणारी औषधे सुरू आहेत. वेदनाशामक देताना रक्तस्त्रावाची काळजी घ्या.",
-          color: "bg-rose-100 text-rose-950 border-rose-400 font-bold",
-        });
-      } else if (lower.includes("diabetes")) {
-        alerts.push({
-          category: "Diabetes",
-          alert: "मधुमेह: इन्फेक्शन पटकन बरे होण्यासाठी पूर्ण अँटीबायोटिक डोस द्या. गोड सिरप टाळा.",
-          color: "bg-amber-100 text-amber-950 border-amber-400 font-bold",
         });
       } else if (lower.includes("pregnancy")) {
         alerts.push({
-          category: "Pregnancy",
-          alert: "गर्भावस्थेची स्थिती: ३ऱ्या तिमाहीत NSAIDs टाळा. फक्त Paracetamol व सुरक्षित औषधे द्या.",
+          category: "Pregnancy Safety",
+          alert: "Pregnancy: Avoid NSAIDs in 3rd trimester. Paracetamol is safe.",
           color: "bg-purple-100 text-purple-950 border-purple-400 font-bold",
         });
       }
     });
+
+    // २. 🌟 लाईव्ह ड्रग इंटरॲक्शन इंजिन (Patient's Current Meds vs Prescribed Rx)
+    const currentMedsLower = patientCurrentMedications.toLowerCase();
+    const prescribedNames = items.map((it) => (it.medicineName || "").toLowerCase());
+
+    if (currentMedsLower) {
+      // Metronidazole + Alcohol / Disulfiram
+      if (prescribedNames.some((n) => n.includes("metronidazole") || n.includes("flagyl"))) {
+        if (currentMedsLower.includes("alcohol") || currentMedsLower.includes("disulfiram")) {
+          alerts.push({
+            category: "🚨 SEVERE DRUG INTERACTION",
+            alert: "Metronidazole + Alcohol/Disulfiram: Risk of severe Disulfiram-like flushing, vomiting, tachycardia!",
+            color: "bg-red-600 text-white border-red-800 font-black animate-pulse",
+          });
+        }
+        if (currentMedsLower.includes("warfarin") || currentMedsLower.includes("coumadin")) {
+          alerts.push({
+            category: "🚨 SEVERE DRUG INTERACTION",
+            alert: "Metronidazole + Warfarin: Potentiates anticoagulant effect, drastically increases bleeding risk!",
+            color: "bg-red-600 text-white border-red-800 font-black animate-pulse",
+          });
+        }
+      }
+
+      // NSAIDs + Blood Thinners (Ecosprin, Warfarin, Clopidogrel)
+      if (prescribedNames.some((n) => n.includes("zerodol") || n.includes("brufen") || n.includes("combiflam") || n.includes("ibuprofen") || n.includes("aceclofenac") || n.includes("diclofenac"))) {
+        if (currentMedsLower.includes("aspirin") || currentMedsLower.includes("ecosprin") || currentMedsLower.includes("warfarin") || currentMedsLower.includes("clopidogrel") || currentMedsLower.includes("blood thinner")) {
+          alerts.push({
+            category: "🚨 BLEEDING RISK ALERT",
+            alert: "NSAIDs + Blood Thinners: Dual antiplatelet/anticoagulant effect causes severe gastric ulceration & post-op bleeding!",
+            color: "bg-rose-600 text-white border-rose-800 font-black",
+          });
+        }
+        if (currentMedsLower.includes("telmisartan") || currentMedsLower.includes("enalapril") || currentMedsLower.includes("ramipril") || currentMedsLower.includes("losartan")) {
+          alerts.push({
+            category: "⚠️ DRUG INTERACTION",
+            alert: "NSAIDs + ACE Inhibitors/ARBs: May reduce antihypertensive efficacy and impair renal function.",
+            color: "bg-amber-100 text-amber-950 border-amber-400 font-bold",
+          });
+        }
+      }
+
+      // Fluoroquinolones/Tetracyclines + Antacids/Calcium/Iron
+      if (prescribedNames.some((n) => n.includes("cipro") || n.includes("oflox") || n.includes("doxycycline"))) {
+        if (currentMedsLower.includes("antacid") || currentMedsLower.includes("calcium") || currentMedsLower.includes("iron") || currentMedsLower.includes("digene") || currentMedsLower.includes("gelusil")) {
+          alerts.push({
+            category: "⚠️ ABSORPTION INTERACTION",
+            alert: "Antibiotic + Antacids/Calcium: Chelation severely reduces antibiotic absorption. Maintain a 2-hour gap!",
+            color: "bg-amber-100 text-amber-950 border-amber-400 font-bold",
+          });
+        }
+      }
+    }
+
     return alerts;
-  }, [activePatientMedicalHistory]);
+  }, [activePatientMedicalHistory, patientCurrentMedications, items]);
 
   const handleAutoCalculateDoseLegacy = (baseDoseString: string, weightKg: string | number) => {
     const wt = Number(weightKg);
