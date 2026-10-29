@@ -1452,6 +1452,11 @@ function BillingClientOnly() {
         } catch { }
 
         // ७. मॉडेल बंद करणे आणि केवळ आवश्यकतेनुसार मॅन्युअल ॲक्शन्स पार पाडणे
+        try {
+          // 🌟 E2E AUDIT FIX: बिल बनवून झाल्यावर ट्रान्सफर बफर कायमचा डिलीट करणे (जेणेकरून जुना डेटा पुन्हा येणार नाही)
+          localStorage.removeItem("clinic_last_workdone_transfer"); 
+        } catch (e) {}
+
         setActivePatientId(patId);
         closeBillModal();
         
