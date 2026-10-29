@@ -1221,11 +1221,21 @@ function ClinicalRecordsClientOnly() {
       occlusion: occlusionNotes.trim(),
       orthodonticFindings: allOrthoFindings,
       diagnosis: Array.isArray(diagnosisList) ? diagnosisList : [],
-      prognosis: Object.entries(prognosisData || {}).map(([cat, val]) => ({
-        category: cat as any,
-        status: (val as any).status as any,
-        notes: (val as any).notes || "",
-      })),
+      prognosis: Object.entries(prognosisData || {}).map(([key, val]) => {
+        let toothNo = "Full Mouth";
+        let category = key;
+        if (key.includes("_")) {
+          const parts = key.split("_");
+          toothNo = parts[0];
+          category = parts[1];
+        }
+        return {
+          toothNo,
+          category: category as any,
+          status: (val as any).status as any,
+          notes: (val as any).notes || "",
+        };
+      }),
       recallPeriod: "Not Specified",
       clinicalNotes: compiledClinicalNotes,
     };
@@ -4280,6 +4290,20 @@ function ClinicalRecordsClientOnly() {
                           <strong className="text-slate-900 font-bold">Provisional / Definitive Diagnosis:</strong>{" "}
                           <span className="text-emerald-800 font-bold">{viewRecord.diagnosis.join(", ")}</span>
                         </p>
+                      )}
+                      {Array.isArray(viewRecord.prognosis) && viewRecord.prognosis.length > 0 && (
+                        <div className="pt-1.5 pb-1">
+                          <strong className="text-slate-900 font-bold block mb-1">Prognosis Assessment:</strong>
+                          <div className="grid grid-cols-2 gap-2">
+                            {viewRecord.prognosis.map((prog: any, i: number) => (
+                              <div key={i} className="bg-slate-50 p-1.5 rounded border border-slate-200 text-[10px]">
+                                <span className="font-bold text-slate-800">{prog.toothNo || "Full Mouth"} - {prog.category}: </span>
+                                <span className="font-bold text-indigo-700">{prog.status}</span>
+                                {prog.notes && <span className="text-slate-600 block mt-0.5">({prog.notes})</span>}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
                       )}
                       {viewRecord.clinicalNotes && (
                         <p>

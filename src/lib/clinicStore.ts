@@ -156,6 +156,7 @@ export interface ClinicalRecord {
   occlusion?: string;
   orthodonticFindings?: string[];
   prognosis?: {
+    toothNo?: string;
     category: "Endodontic" | "Restorative" | "Periodontal";
     status: "Excellent" | "Good" | "Fair" | "Compromised" | "Poor";
     notes?: string;
