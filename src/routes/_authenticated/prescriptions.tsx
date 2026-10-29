@@ -655,80 +655,198 @@ export function PrescriptionsPage() {
   const activeRxAlerts = useMemo(() => {
     const alerts: { category: string; alert: string; color: string }[] = [];
 
-    // १. मेडिकल हिस्ट्रीवरून सामान्य अलर्ट्स
-    activePatientMedicalHistory.forEach((cond) => {
-      const lower = cond.toLowerCase();
-      if (lower.includes("allergy") || lower.includes("penicillin") || lower.includes("amoxicillin")) {
+    // Combine Patient History & Current Medications for a Unified Safety Check
+    const currentMedsLower = patientCurrentMedications.toLowerCase();
+    const medHistoryLower = activePatientMedicalHistory.join(" ").toLowerCase();
+    const combinedPatientProfile = `${currentMedsLower} ${medHistoryLower}`;
+
+    const prescribedNames = items.map((it) => (it.medicineName || "").toLowerCase());
+
+    // 🌟 Identify Prescribed Drug Classes from Master Formulary
+    const hasPenicillin = prescribedNames.some(n => n.includes("amoxicillin") || n.includes("augmentin") || n.includes("clavam") || n.includes("novamox") || n.includes("ampicillin") || n.includes("moxikind"));
+    const hasMetronidazole = prescribedNames.some(n => n.includes("metronidazole") || n.includes("flagyl") || n.includes("metrogyl"));
+    const hasNSAID = prescribedNames.some(n => n.includes("zerodol") || n.includes("brufen") || n.includes("combiflam") || n.includes("ibuprofen") || n.includes("aceclofenac") || n.includes("diclofenac") || n.includes("ketorolac") || n.includes("mefenamic") || n.includes("meftal") || n.includes("piroxicam") || n.includes("dolonex") || n.includes("chymoral"));
+    const hasParacetamol = prescribedNames.some(n => n.includes("paracetamol") || n.includes("dolo") || n.includes("calpol") || n.includes("crocin"));
+    const hasCephalosporin = prescribedNames.some(n => n.includes("cefixime") || n.includes("zifi") || n.includes("cefig") || n.includes("taxim"));
+    const hasPPI = prescribedNames.some(n => n.includes("pantoprazole") || n.includes("pan") || n.includes("omeprazole") || n.includes("omee") || n.includes("rabeprazole") || n.includes("grab") || n.includes("rantac"));
+    const hasAntihistamine = prescribedNames.some(n => n.includes("cetirizine") || n.includes("cetzine") || n.includes("levocet") || n.includes("alerid"));
+    const hasMuscleRelaxant = prescribedNames.some(n => n.includes("thiocolchicoside") || n.includes("chlorzoxazone") || n.includes("tolperisone") || n.includes("tolyb"));
+    const hasMacrolide = prescribedNames.some(n => n.includes("azithromycin") || n.includes("erythromycin") || n.includes("clarithromycin"));
+    const hasFluoroquinolone = prescribedNames.some(n => n.includes("ciprofloxacin") || n.includes("ofloxacin") || n.includes("levofloxacin"));
+
+    // 🚨 1. DRUG ALLERGY & CONTRAINDICATIONS
+    if (combinedPatientProfile.includes("allergy") || combinedPatientProfile.includes("penicillin")) {
+      if (hasPenicillin || hasCephalosporin) {
         alerts.push({
-          category: "⚠️ DRUG ALLERGY ALERT",
-          alert: `${cond}: Patient has Penicillin allergy! Avoid Amoxicillin / Ampicillin.`,
-          color: "bg-red-600 text-white border-red-700 animate-pulse font-black",
+          category: "⚠️ DRUG ALLERGY (ANAPHYLAXIS RISK)",
+          alert: "Patient has Penicillin/Antibiotic allergy! Strictly avoid Amoxicillin/Ampicillin. Cephalosporins (Zifi) have 10% cross-reactivity risk.",
+          color: "bg-red-600 text-white border-red-800 animate-pulse font-black shadow-md",
         });
-      } else if (lower.includes("asthma") || lower.includes("copd")) {
+      }
+    }
+    if (combinedPatientProfile.includes("asthma") || combinedPatientProfile.includes("copd")) {
+      if (hasNSAID) {
         alerts.push({
-          category: "Asthma / Bronchospasm",
-          alert: "Asthma: NSAIDs (Ibuprofen, Combiflam) may trigger bronchospasm. Paracetamol is preferred.",
-          color: "bg-cyan-100 text-cyan-950 border-cyan-300 font-bold",
+          category: "Asthma / Bronchospasm Risk",
+          alert: "NSAIDs (Ibuprofen, Aceclofenac) may trigger severe bronchospasm in asthmatics (Samter's Triad). Paracetamol is safer.",
+          color: "bg-cyan-100 text-cyan-950 border-cyan-400 font-bold",
         });
-      } else if (lower.includes("pregnancy")) {
+      }
+    }
+    if (combinedPatientProfile.includes("pregnancy")) {
+      if (hasNSAID || hasMetronidazole || hasFluoroquinolone) {
         alerts.push({
-          category: "Pregnancy Safety",
-          alert: "Pregnancy: Avoid NSAIDs in 3rd trimester. Paracetamol is safe.",
+          category: "Pregnancy Contraindication",
+          alert: "NSAIDs (especially 3rd trimester), Metronidazole (1st trimester), and Fluoroquinolones are strictly contraindicated/high risk. Stick to Amoxicillin & Paracetamol.",
           color: "bg-purple-100 text-purple-950 border-purple-400 font-bold",
         });
       }
-    });
+    }
 
-    // २. 🌟 लाईव्ह ड्रग इंटरॲक्शन इंजिन (Patient's Current Meds vs Prescribed Rx)
-    const currentMedsLower = patientCurrentMedications.toLowerCase();
-    const prescribedNames = items.map((it) => (it.medicineName || "").toLowerCase());
-
-    if (currentMedsLower) {
-      // Metronidazole + Alcohol / Disulfiram
-      if (prescribedNames.some((n) => n.includes("metronidazole") || n.includes("flagyl"))) {
-        if (currentMedsLower.includes("alcohol") || currentMedsLower.includes("disulfiram")) {
-          alerts.push({
-            category: "🚨 SEVERE DRUG INTERACTION",
-            alert: "Metronidazole + Alcohol/Disulfiram: Risk of severe Disulfiram-like flushing, vomiting, tachycardia!",
-            color: "bg-red-600 text-white border-red-800 font-black animate-pulse",
-          });
-        }
-        if (currentMedsLower.includes("warfarin") || currentMedsLower.includes("coumadin")) {
-          alerts.push({
-            category: "🚨 SEVERE DRUG INTERACTION",
-            alert: "Metronidazole + Warfarin: Potentiates anticoagulant effect, drastically increases bleeding risk!",
-            color: "bg-red-600 text-white border-red-800 font-black animate-pulse",
-          });
-        }
+    // 🚨 2. PENICILLINS (Amoxicillin / Clavam)
+    if (hasPenicillin) {
+      if (combinedPatientProfile.includes("methotrexate")) {
+        alerts.push({
+          category: "🚨 TOXICITY WARNING",
+          alert: "Amoxicillin + Methotrexate: Penicillins decrease methotrexate renal clearance, increasing risk of fatal methotrexate toxicity.",
+          color: "bg-red-600 text-white border-red-800 font-black",
+        });
       }
-
-      // NSAIDs + Blood Thinners (Ecosprin, Warfarin, Clopidogrel)
-      if (prescribedNames.some((n) => n.includes("zerodol") || n.includes("brufen") || n.includes("combiflam") || n.includes("ibuprofen") || n.includes("aceclofenac") || n.includes("diclofenac"))) {
-        if (currentMedsLower.includes("aspirin") || currentMedsLower.includes("ecosprin") || currentMedsLower.includes("warfarin") || currentMedsLower.includes("clopidogrel") || currentMedsLower.includes("blood thinner")) {
-          alerts.push({
-            category: "🚨 BLEEDING RISK ALERT",
-            alert: "NSAIDs + Blood Thinners: Dual antiplatelet/anticoagulant effect causes severe gastric ulceration & post-op bleeding!",
-            color: "bg-rose-600 text-white border-rose-800 font-black",
-          });
-        }
-        if (currentMedsLower.includes("telmisartan") || currentMedsLower.includes("enalapril") || currentMedsLower.includes("ramipril") || currentMedsLower.includes("losartan")) {
-          alerts.push({
-            category: "⚠️ DRUG INTERACTION",
-            alert: "NSAIDs + ACE Inhibitors/ARBs: May reduce antihypertensive efficacy and impair renal function.",
-            color: "bg-amber-100 text-amber-950 border-amber-400 font-bold",
-          });
-        }
+      if (combinedPatientProfile.includes("allopurinol")) {
+        alerts.push({
+          category: "Adverse Effect Risk",
+          alert: "Amoxicillin + Allopurinol: Significantly increases the incidence of maculopapular skin rashes.",
+          color: "bg-amber-100 text-amber-950 border-amber-400 font-bold",
+        });
       }
+      if (combinedPatientProfile.includes("contraceptive") || combinedPatientProfile.includes("pill")) {
+        alerts.push({
+          category: "Efficacy Warning",
+          alert: "Broad-spectrum antibiotics may reduce the efficacy of oral contraceptives. Advise backup contraception.",
+          color: "bg-yellow-50 text-yellow-900 border-yellow-400 font-bold",
+        });
+      }
+    }
 
-      // Fluoroquinolones/Tetracyclines + Antacids/Calcium/Iron
-      if (prescribedNames.some((n) => n.includes("cipro") || n.includes("oflox") || n.includes("doxycycline"))) {
-        if (currentMedsLower.includes("antacid") || currentMedsLower.includes("calcium") || currentMedsLower.includes("iron") || currentMedsLower.includes("digene") || currentMedsLower.includes("gelusil")) {
-          alerts.push({
-            category: "⚠️ ABSORPTION INTERACTION",
-            alert: "Antibiotic + Antacids/Calcium: Chelation severely reduces antibiotic absorption. Maintain a 2-hour gap!",
-            color: "bg-amber-100 text-amber-950 border-amber-400 font-bold",
-          });
-        }
+    // 🚨 3. METRONIDAZOLE (Flagyl)
+    if (hasMetronidazole) {
+      if (combinedPatientProfile.includes("alcohol") || combinedPatientProfile.includes("disulfiram")) {
+        alerts.push({
+          category: "🚨 SEVERE INTERACTION",
+          alert: "Metronidazole + Alcohol: High risk of Disulfiram-like reaction (severe flushing, nausea, tachycardia). Strictly avoid alcohol for 48 hrs post-treatment.",
+          color: "bg-red-600 text-white border-red-800 animate-pulse font-black shadow-md",
+        });
+      }
+      if (combinedPatientProfile.includes("warfarin") || combinedPatientProfile.includes("acitrom")) {
+        alerts.push({
+          category: "🚨 SEVERE BLEEDING RISK",
+          alert: "Metronidazole + Warfarin: Potentiates anticoagulant effect. Drastically increases INR and bleeding risk!",
+          color: "bg-red-600 text-white border-red-800 font-black",
+        });
+      }
+      if (combinedPatientProfile.includes("lithium")) {
+        alerts.push({
+          category: "Toxicity Warning",
+          alert: "Metronidazole may increase serum lithium levels leading to lithium toxicity (renal impairment).",
+          color: "bg-amber-100 text-amber-950 border-amber-400 font-bold",
+        });
+      }
+    }
+
+    // 🚨 4. NSAIDs (Zerodol, Brufen, Combiflam, Diclofenac)
+    if (hasNSAID) {
+      // Blood Thinners / Anticoagulants
+      if (combinedPatientProfile.includes("aspirin") || combinedPatientProfile.includes("ecosprin") || combinedPatientProfile.includes("warfarin") || combinedPatientProfile.includes("clopidogrel") || combinedPatientProfile.includes("blood thinner") || combinedPatientProfile.includes("anti-platelet") || combinedPatientProfile.includes("acitrom")) {
+        alerts.push({
+          category: "🚨 G.I. BLEED & ULCER RISK",
+          alert: "NSAIDs + Blood Thinners: Dual antiplatelet/anticoagulant effect. Extremely high risk of gastric ulceration and severe post-op bleeding!",
+          color: "bg-rose-600 text-white border-rose-800 font-black",
+        });
+      }
+      // Anti-hypertensives (ACEi, ARBs, Diuretics)
+      if (combinedPatientProfile.includes("telmisartan") || combinedPatientProfile.includes("enalapril") || combinedPatientProfile.includes("ramipril") || combinedPatientProfile.includes("losartan") || combinedPatientProfile.includes("hypertension") || combinedPatientProfile.includes("bp ") || combinedPatientProfile.includes("furosemide") || combinedPatientProfile.includes("lasix")) {
+        alerts.push({
+          category: "⚠️ RENAL & BP ALERT",
+          alert: "NSAIDs + BP Meds (ACEi/ARBs/Diuretics): NSAIDs antagonize blood pressure control and increase the risk of acute renal failure.",
+          color: "bg-amber-100 text-amber-950 border-amber-400 font-bold",
+        });
+      }
+      // Antidepressants (SSRIs)
+      if (combinedPatientProfile.includes("escitalopram") || combinedPatientProfile.includes("sertraline") || combinedPatientProfile.includes("fluoxetine") || combinedPatientProfile.includes("ssri")) {
+        alerts.push({
+          category: "⚠️ GI BLEEDING RISK",
+          alert: "NSAIDs + SSRI Antidepressants: Co-administration significantly increases the risk of upper gastrointestinal bleeding.",
+          color: "bg-amber-100 text-amber-950 border-amber-400 font-bold",
+        });
+      }
+      // Corticosteroids
+      if (combinedPatientProfile.includes("prednisolone") || combinedPatientProfile.includes("dexona") || combinedPatientProfile.includes("steroid")) {
+        alerts.push({
+          category: "⚠️ PEPTIC ULCER RISK",
+          alert: "NSAIDs + Corticosteroids: Synergistic gastrointestinal toxicity. Requires PPI cover (Pantoprazole).",
+          color: "bg-orange-100 text-orange-950 border-orange-400 font-bold",
+        });
+      }
+      // Methotrexate & Lithium
+      if (combinedPatientProfile.includes("methotrexate") || combinedPatientProfile.includes("lithium")) {
+        alerts.push({
+          category: "🚨 FATAL TOXICITY WARNING",
+          alert: "NSAIDs decrease the renal excretion of Lithium & Methotrexate, rapidly leading to severe systemic toxicity.",
+          color: "bg-red-600 text-white border-red-800 font-black",
+        });
+      }
+    }
+
+    // 🚨 5. CEPHALOSPORINS (Cefixime / Zifi)
+    if (hasCephalosporin) {
+      if (combinedPatientProfile.includes("carbamazepine") || combinedPatientProfile.includes("tegretol")) {
+        alerts.push({
+          category: "Interaction Alert",
+          alert: "Cefixime may elevate carbamazepine levels. Monitor for neurological side effects.",
+          color: "bg-blue-50 text-blue-900 border-blue-300 font-bold",
+        });
+      }
+    }
+
+    // 🚨 6. MUSCLE RELAXANTS & ANTIHISTAMINES (CNS Depressants)
+    if (hasMuscleRelaxant || hasAntihistamine) {
+      if (combinedPatientProfile.includes("alprazolam") || combinedPatientProfile.includes("diazepam") || combinedPatientProfile.includes("clonazepam") || combinedPatientProfile.includes("sedative") || combinedPatientProfile.includes("alcohol") || combinedPatientProfile.includes("sleeping pill")) {
+        alerts.push({
+          category: "🚨 RESPIRATORY DEPRESSION RISK",
+          alert: `${hasMuscleRelaxant ? "Muscle Relaxants" : "Antihistamines"} + CNS Depressants (Sedatives/Alcohol): Severe additive sedation, drowsiness, and risk of respiratory depression.`,
+          color: "bg-rose-600 text-white border-rose-800 font-black",
+        });
+      }
+    }
+
+    // 🚨 7. PROTON PUMP INHIBITORS (Pantoprazole)
+    if (hasPPI) {
+      if (combinedPatientProfile.includes("ketoconazole") || combinedPatientProfile.includes("itraconazole")) {
+        alerts.push({
+          category: "Absorption Failure",
+          alert: "PPIs (Pantoprazole) severely reduce gastric acidity, preventing the absorption of oral Ketoconazole/Itraconazole.",
+          color: "bg-slate-100 text-slate-800 border-slate-400 font-bold",
+        });
+      }
+    }
+
+    // 🚨 8. MACROLIDES & FLUOROQUINOLONES
+    if (hasMacrolide) {
+      if (combinedPatientProfile.includes("atorvastatin") || combinedPatientProfile.includes("rosuvastatin") || combinedPatientProfile.includes("statin")) {
+        alerts.push({
+          category: "🚨 MUSCLE TOXICITY (RHABDOMYOLYSIS)",
+          alert: "Macrolides (Azithromycin/Erythromycin) + Statins: High risk of severe muscle breakdown (Rhabdomyolysis). Temporarily stop statin.",
+          color: "bg-red-600 text-white border-red-800 font-black",
+        });
+      }
+    }
+    if (hasFluoroquinolone) {
+      if (combinedPatientProfile.includes("antacid") || combinedPatientProfile.includes("calcium") || combinedPatientProfile.includes("iron") || combinedPatientProfile.includes("digene") || combinedPatientProfile.includes("gelusil") || combinedPatientProfile.includes("sucralfate")) {
+        alerts.push({
+          category: "⚠️ ABSORPTION FAILURE",
+          alert: "Antibiotic + Antacids/Calcium/Iron: Chelation severely reduces antibiotic absorption. Maintain a strict 2-hour gap!",
+          color: "bg-amber-100 text-amber-950 border-amber-400 font-bold",
+        });
       }
     }
 
