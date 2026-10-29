@@ -988,7 +988,7 @@ function TreatmentPlanClientOnly() {
   const estimatedTotalCost = procedureRows.reduce((sum, item) => sum + (Number(item.cost) || 0), 0);
   const finalTreatmentCost = Math.max(0, estimatedTotalCost - (Number(discountAmount) || 0));
   const preferredEstimatedTotal = patientPreferredRows.reduce((sum, item) => sum + (Number(item.cost) || 0), 0);
-  const preferredFinalCost = Math.max(0, preferredEstimatedTotal - (Number(patientPreferredDiscount) || 0));
+  const preferredFinalCost = Math.max(0, preferredEstimatedTotal - (Number(discountAmount) || 0));
 
   const handleSaveTreatmentPlan = async (proceedToConsent: boolean = false) => {
     const patId = selectedPatientId || (typeof getActivePatientId === "function" ? getActivePatientId() : "") || (patients.length > 0 ? patients[0].id : "");
@@ -1102,6 +1102,18 @@ function TreatmentPlanClientOnly() {
         }
         return p;
       });
+
+      // 🌟 Treatment Plan मधील Discount थेट Billing Module साठी सिंक करणे
+      try {
+        const transferPayload = {
+          patientId: patId,
+          discount: Number(discountAmount) || 0,
+          items: prefRowsToSave,
+          finalCost: preferredFinalCost,
+          timestamp: Date.now(),
+        };
+        localStorage.setItem("clinic_last_workdone_transfer", JSON.stringify(transferPayload));
+      } catch (e) {}
 
       setPatients(updatedPatients);
       localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients));
@@ -1457,14 +1469,36 @@ function TreatmentPlanClientOnly() {
               </button>
             </div>
             <div className={`p-5 space-y-5 overflow-y-auto ${isHistoricalReadOnly ? "opacity-90" : ""}`}>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full max-w-xl">
-                  <div className="flex-1">
-                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Patient *</label>
+              {/* 🌟 1. CONCISE SINGLE-LINE HERO STRIP (PROPERLY DISTRIBUTED) */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 flex flex-wrap items-center justify-between gap-3 shadow-2xs text-xs">
+                {/* Patient Profile Details */}
+                <div className="flex items-center gap-2 flex-wrap min-w-[220px]">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                    Selected Patient:
+                  </span>
+                  {activePatient ? (
+                    <>
+                      <span className="font-extrabold text-sm text-primary">{activePatient.name}</span>
+                      <span className="font-mono text-muted-foreground text-[10px] bg-white px-2 py-0.5 rounded border border-slate-200">
+                        {activePatient.registrationId}
+                      </span>
+                      <span className="text-slate-600 font-semibold text-xs">
+                        · {activePatient.age}y · {activePatient.gender}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-rose-600 font-bold">No patient locked in</span>
+                  )}
+                </div>
+
+                {/* Change Patient & Case Selector in Same Line */}
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-slate-300 shadow-2xs">
+                    <span className="text-[10px] font-bold uppercase text-slate-500">Change:</span>
                     <select
                       value={selectedPatientId}
                       onChange={(e) => handlePatientSelectChange(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs pointer-events-auto"
+                      className="bg-transparent text-xs font-semibold outline-none cursor-pointer max-w-[190px] truncate"
                     >
                       <option value="">-- Choose Patient --</option>
                       {patients.map((p) => (
@@ -1474,36 +1508,38 @@ function TreatmentPlanClientOnly() {
                       ))}
                     </select>
                   </div>
+
                   {selectedPatientId && (
-                    <div className="flex-1">
-                      <label className="block text-[10px] font-bold uppercase text-amber-800 mb-1">Associated Case / Episode</label>
+                    <div className="flex items-center gap-1.5 bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-300 shadow-2xs">
+                      <span className="text-[10px] font-bold uppercase text-amber-900">Case:</span>
                       <select
                         value={currentEpisodeId || ""}
                         onChange={(e) => {
                           setCurrentEpisodeId(e.target.value);
                           setActiveEpisodeId(e.target.value);
                         }}
-                        className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold outline-none focus:border-amber-400 text-amber-900 shadow-2xs pointer-events-auto"
+                        className="bg-transparent text-xs font-bold text-amber-950 outline-none cursor-pointer max-w-[220px] truncate"
                       >
                         {Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
                           <option value="">🟢 ACTIVE: 1st Visit - Initial Consultation</option>
                         )}
                         {Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).map((ep) => (
                           <option key={ep.id} value={ep.id}>
-                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 35)} ({new Date(ep.startDate || Date.now()).toLocaleDateString()})
+                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 30)}
                           </option>
                         ))}
                         <option value="">-- Legacy / Global File --</option>
                       </select>
                     </div>
                   )}
+
+                  {activeAutofetchedTeethList.length > 0 && (
+                    <div className="bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg text-indigo-900 text-[11px] font-bold flex items-center gap-1 shadow-2xs">
+                      <Layers className="size-3 text-indigo-600 shrink-0" />
+                      <span>Charted: {activeAutofetchedTeethList.map((t) => `#${t}`).join(", ")}</span>
+                    </div>
+                  )}
                 </div>
-                {activeAutofetchedTeethList.length > 0 && (
-                  <div className="bg-indigo-50 border border-indigo-200 px-3 py-1.5 rounded-xl text-indigo-900 text-xs font-bold flex items-center gap-1.5 shadow-2xs">
-                    <Layers className="size-3.5 text-indigo-600 shrink-0" />
-                    <span>FDI Charted Teeth: {activeAutofetchedTeethList.map((t) => `#${t}`).join(", ")}</span>
-                  </div>
-                )}
               </div>
 
               <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3 space-y-2 shadow-2xs">
@@ -1532,12 +1568,9 @@ function TreatmentPlanClientOnly() {
                               ? "bg-white hover:bg-blue-100/80 border-blue-300 text-blue-950 font-extrabold"
                               : "bg-slate-50/80 hover:bg-white border-slate-200 text-slate-700"
                           }`}
-                          title={`वापर: ${usage} वेळा · क्लिक करून टेबलमध्ये ॲड करा`}
+                          title="Click to add to treatment table"
                         >
                           <span>+ {procItem.name}</span>
-                          {usage > 2 && (
-                            <span className="size-1.5 rounded-full bg-blue-600" />
-                          )}
                         </button>
                       );
                     })}
@@ -1549,7 +1582,7 @@ function TreatmentPlanClientOnly() {
                   <div>
                     <span className="font-extrabold text-slate-800 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
                       <span className="size-2 rounded-full bg-blue-600" />
-                      1. Doctor's Comprehensive Proposed Matrix ({procedureRows.length})
+                      1. Doctor Recommended Treatment Plan ({procedureRows.length})
                     </span>
                     <p className="text-[10px] text-slate-400">Complete clinical diagnostic recommendation</p>
                   </div>
@@ -1687,11 +1720,6 @@ function TreatmentPlanClientOnly() {
                                         >
                                           <div className="flex items-center gap-1.5">
                                             <span className="font-semibold text-slate-900">{item.name}</span>
-                                            {usage > 0 && (
-                                              <span className="text-[9px] font-mono text-blue-600 bg-blue-50 px-1 rounded">
-                                                ★ {usage}
-                                              </span>
-                                            )}
                                           </div>
                                           <span className="font-mono font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
                                             ₹{item.cost}
@@ -1942,14 +1970,12 @@ function TreatmentPlanClientOnly() {
                       <label className="text-xs font-bold text-emerald-900">Discount (₹):</label>
                       <input
                         type="number"
-                        min={0}
-                        value={patientPreferredDiscount === 0 ? "" : patientPreferredDiscount}
+                        readOnly
+                        disabled
+                        value={discountAmount === 0 ? "" : discountAmount}
                         placeholder="0"
-                        onChange={(e) => {
-                          const val = e.target.value === "" ? 0 : Number(e.target.value.replace(/^0+/, "") || 0);
-                          setPatientPreferredDiscount(val);
-                        }}
-                        className="w-28 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-mono font-bold outline-none focus:border-emerald-600 shadow-2xs text-slate-900 text-right"
+                        title="Discount is managed in Doctor Recommended Treatment Plan above"
+                        className="w-28 rounded-xl border border-emerald-200 bg-emerald-100/50 px-3 py-1.5 text-xs font-mono font-bold text-emerald-950 text-right cursor-not-allowed shadow-inner"
                       />
                     </div>
                     <div className="rounded-xl bg-white border border-emerald-300 px-4 py-2 shadow-2xs">
