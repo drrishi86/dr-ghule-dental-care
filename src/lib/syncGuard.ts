@@ -39,6 +39,13 @@ class DatabaseSyncGuard {
   }
 
   private async processNextInQueue() {
+    // 🌟 PHASE 7 AUDIT FIX: Notify UI when background sync queue is completely empty
+    if (this.queue.length === 0) {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("clinic_sync_queue_cleared"));
+      }
+    }
+    
     if (this.queue.length === 0 || this.isSyncing) return;
     const nextItem = this.queue.shift();
     if (!nextItem) return;
