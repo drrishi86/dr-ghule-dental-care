@@ -1171,6 +1171,25 @@ function BillingClientOnly() {
         outstanding_balance: newBalDue,
         status: newBalDue === 0 ? "Paid" : "Partial",
       }).eq("id", fastCollectBill.id);
+
+      // 🌟 FINANCIAL AUDIT FIX: Update Master Patient Ledger on Fast Collect
+      const activePat = patients.find(p => String(p.id) === String(fastCollectBill.patientId));
+      if (activePat) {
+        const updatedPat = {
+          ...activePat,
+          totalPaid: (Number(activePat.totalPaid) || 0) + collectNum,
+          outstandingBalance: Math.max(0, (Number(activePat.outstandingBalance) || 0) - collectNum)
+        };
+        const updatedPts = patients.map(p => String(p.id) === String(updatedPat.id) ? updatedPat : p);
+        setPatients(updatedPts as any);
+        try { localStorage.setItem("clinic_patients_data", JSON.stringify(updatedPts)); } catch {}
+        supabase.from("patients").update({
+          total_paid: updatedPat.totalPaid,
+          outstanding_balance: updatedPat.outstandingBalance
+        }).eq("id", updatedPat.id).then();
+        window.dispatchEvent(new Event("clinic_active_patient_changed"));
+      }
+
       setFastCollectBill(null);
       syncCentralWhatsAppDispatch(fastCollectBill.patientId, newBalDue === 0 ? "cleared_receipt" : "due_reminder");
     } catch (e) {
