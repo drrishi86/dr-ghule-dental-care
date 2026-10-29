@@ -2912,68 +2912,122 @@ export function getPostExtractionRecalls(targetFinancialYear?: string): PostExtr
 // ============================================================================
 export async function executeMasterFactoryReset(): Promise<{ success: boolean; message: string }> {
   try {
-    // १. स्थानिक ब्राऊझरमधील (LocalStorage) सर्व क्लिनिकल, फायनान्शियल आणि ॲनालिटिक्स डेटा साफ करणे
+    // १. स्थानिक ब्राऊझरमधील (LocalStorage) सर्व मॉड्यूल्स, ड्राफ्ट्स, ट्रान्सफर बफर आणि कॅश पूर्णपणे नष्ट करणे
     const keysToWipe = [
+      // पेशंट्स आणि केसेस
       "clinic_patients_data",
       "clinic_patients",
+      "clinic_active_patient_id",
+      "clinic_active_patient",
       "clinic_episodes_data",
+      "clinic_active_episode_id",
+      "clinic_episodes_migrated",
+      "clinic_patient_weights_data",
+      
+      // क्लिनिकल रेकॉर्ड्स आणि ओडोन्टोग्राम
       "clinic_clinical_records_data",
-      "clinic_reports_data",
+      "clinic_clinical_records",
+      "clinic_active_charted_teeth",
+      "clinic_pending_odontogram_treatment_draft",
+      "clinic_pending_kiosk_chief_complaint",
+      
+      // ट्रीटमेंट प्लॅन (सर्व व्हर्जन आणि ड्राफ्ट्स)
+      "clinic_treatment_plans_data",
+      "clinic_treatment_plans",
+      "clinic_treatment_plan_data",
+      "clinic_treatment_plan",
+      "clinic_direct_edit_treatment_plan_id",
+      "clinic_auto_open_treatment_plan",
+      
+      // प्रिस्क्रिप्शन
       "clinic_prescriptions_data",
       "clinic_prescriptions",
-      "clinic_treatment_plans_data",
-      "clinic_workdone_data",
-      "clinic_bills_data",
-      "clinic_receipts_data",
+      "clinic_prescription_data",
+      "clinic_prescription",
+      "clinic_direct_edit_prescription_id",
+      "clinic_auto_open_prescription",
+      
+      // डिजिटल कन्सेंट्स
       "clinic_consents_data",
-      "clinic_expenses_data",
-      "clinic_expenses",
-      "clinic_lab_orders_data", 
-      "clinic_consultant_payouts_data",
-      "clinic_consultant_schedules_data",
+      "clinic_consents",
+      "clinic_active_consent_treatment_items",
+      "clinic_auto_open_consent",
+      
+      // आउटसोर्स लॅब डॉकेट्स आणि शेड्स
+      "clinic_lab_orders_data",
+      "clinic_lab_orders",
+      
+      // वर्कडन आणि ट्रान्सफर बफर
+      "clinic_workdone_data",
+      "clinic_workdone",
+      "clinic_last_workdone_transfer",
+      "clinic_direct_edit_workdone_id",
+      "clinic_auto_open_workdone",
+      
+      // बिले आणि पावत्या
+      "clinic_bills_data",
+      "clinic_bills",
+      "clinic_receipts_data",
+      "clinic_receipts",
+      "clinic_direct_edit_bill_no",
+      "clinic_auto_open_billing",
+      
+      // अपॉइंटमेंट्स आणि रिपोर्ट्स
       "clinic_appointments_data",
       "clinic_appointments",
-      "clinic_patient_weights_data",
-      "clinic_active_patient_id",
-      "clinic_active_episode_id",
-      "clinic_active_charted_teeth",
-      // सर्व नंबर काउंटर्स रिसेट करणे
+      "clinic_auto_open_appointment",
+      "clinic_reports_data",
+      "clinic_reports",
+      "clinic_direct_edit_report_id",
+      "clinic_auto_open_report",
+      "clinic_auto_open_exam",
+      
+      // कन्सल्टंट आणि खर्च
+      "clinic_consultant_payouts_data",
+      "clinic_consultant_overrides",
+      "clinic_expenses_data",
+      "clinic_expenses",
+      
+      // नंबर सिक्वेन्स आणि हिस्ट्री काउंटर्स
       "clinic_last_reg_seq",
       "clinic_last_bill_seq",
       "clinic_last_receipt_seq",
       "clinic_last_voucher_seq",
-      // ॲनालिसिस आणि डॅशबोर्ड डेटा क्लिअर करणे
       "clinic_preset_usage_counts",
-      "clinic_wa_dispatch_records"
+      "clinic_medicine_usage_counts",
+      "clinic_wa_dispatch_records",
+      "clinic_pending_sync_queue"
     ];
     
     keysToWipe.forEach((key) => {
       localStorage.removeItem(key);
+      sessionStorage.removeItem(key);
     });
 
-    // २. सुप्राबेस क्लाउडवरील (Supabase Cloud) सर्व टेबल्स पूर्ण साफ करणे (Zeroing)
+    // २. क्लाउड सर्व्हरवरील (Supabase Cloud) सर्व टेबल्स एकाच वेळी १००% रिकामे करणे
     if (supabase) {
       await Promise.allSettled([
-        supabase.from("patients").delete().neq("id", "0"),
-        supabase.from("episodes").delete().neq("id", "0"),
-        supabase.from("clinical_records").delete().neq("id", "0"),
-        supabase.from("reports").delete().neq("id", "0"),
-        supabase.from("prescriptions").delete().neq("id", "0"),
-        supabase.from("treatment_plans").delete().neq("id", "0"),
-        supabase.from("workdone").delete().neq("id", "0"),
-        supabase.from("bills").delete().neq("id", "0"),
-        supabase.from("receipts").delete().neq("id", "0"),
-        supabase.from("consents").delete().neq("id", "0"),
-        supabase.from("expenses").delete().neq("id", "0"),
-        supabase.from("appointments").delete().neq("id", "0"),
-        supabase.from("consultant_payouts").delete().neq("id", "0"),
-        // लॅब ऑर्डर्स सेटिंग्ज टेबलमध्ये असल्याने तेही पुसणे
+        supabase.from("patients").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
+        supabase.from("episodes").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
+        supabase.from("clinical_records").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
+        supabase.from("reports").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
+        supabase.from("prescriptions").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
+        supabase.from("treatment_plans").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
+        supabase.from("workdone").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
+        supabase.from("bills").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
+        supabase.from("receipts").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
+        supabase.from("consents").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
+        supabase.from("expenses").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
+        supabase.from("appointments").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
+        supabase.from("consultant_payouts").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
+        supabase.from("patient_self_checkins").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
+        // क्लाउड सेटिंग्स मधील लॅब ऑर्डर्स व ट्रॅश पूर्णपणे पुसणे
         supabase.from("clinic_settings").delete().eq("key", "lab_orders"),
-        // काउंटर्स टेबल असल्यास रिसेट करणे
-        supabase.from("clinic_sequences").delete().neq("id", "0"),
+        supabase.from("clinic_settings").delete().eq("key", "patient_weights"),
+        supabase.from("clinic_settings").delete().eq("key", "consultant_overrides"),
       ]);
     }
-    return { success: true, message: "क्लिनिक सॉफ्टवेअर पूर्णपणे फॅक्टरी रिसेट झाले असून सर्व मॉड्यूल्स शून्य झाले आहेत." };
+    return { success: true, message: "सर्व मॉड्यूल्स, ट्रीटमेंट प्लॅन्स, लॅब डॉकेट्स आणि प्रिस्क्रिप्शन्स पूर्णपणे १००% फॅक्टरी रिसेट झाले आहेत." };
   } catch (error: any) {
     console.error("Factory reset failed:", error);
     return { success: false, message: error?.message || "फॅक्टरी रिसेट करताना त्रुटी आली." };
