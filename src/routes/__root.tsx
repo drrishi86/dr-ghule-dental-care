@@ -76,35 +76,51 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
-  console.error(error);
+  console.error("Root Boundary Caught:", error);
   const router = useRouter();
   useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    if (typeof reportLovableError === "function") {
+      reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    }
   }, [error]);
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 font-sans">
+      <div className="max-w-md text-center p-8 bg-white rounded-3xl shadow-2xl border border-rose-200">
+        <div className="size-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-4 border border-rose-100">
+          <AlertCircle className="size-7" />
+        </div>
+        <h1 className="text-lg font-black tracking-tight text-slate-900">
+          सॉफ्टवेअरमध्ये तांत्रिक अडचण आली आहे
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
+        <p className="mt-2 text-[11px] font-mono bg-slate-100 p-2 rounded-lg text-rose-700 text-left overflow-x-auto border border-slate-200">
+          Error: {error?.message || "Unknown Runtime Exception"}
         </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
+        <p className="mt-3 text-xs text-slate-600 font-semibold leading-relaxed">
+          ब्राऊझरच्या मेमरीमध्ये अडकलेला जुना डेटा याला कारणीभूत असू शकतो. कृपया खालील बटण दाबून ॲप रिफ्रेश करा.
+        </p>
+        <div className="mt-6 flex flex-col sm:flex-row justify-center gap-3">
           <button
             onClick={() => {
+              // 🌟 CODE AUDIT FIX: Clear corrupted cache to break infinite crash loops
+              try {
+                localStorage.removeItem("clinic_active_patient_id");
+                localStorage.removeItem("clinic_active_episode_id");
+                sessionStorage.removeItem("clinic_portal_unlocked");
+              } catch(e) {}
               router.invalidate();
               reset();
+              window.location.reload();
             }}
-            className="clay-btn inline-flex items-center justify-center rounded-2xl bg-primary px-5 py-2.5 font-display text-sm font-bold text-primary-foreground cursor-pointer"
+            className="inline-flex items-center justify-center rounded-xl bg-rose-600 hover:bg-rose-700 px-5 py-2.5 text-xs font-bold text-white shadow-md transition-all cursor-pointer"
           >
-            Try again
+            <RefreshCw className="size-3.5 mr-1.5" />
+            Clear Cache & Reload
           </button>
           <a
             href="/"
-            className="inline-flex items-center justify-center rounded-2xl border border-input bg-card px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+            className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 shadow-2xs"
           >
-            Go home
+            Go to Home
           </a>
         </div>
       </div>
