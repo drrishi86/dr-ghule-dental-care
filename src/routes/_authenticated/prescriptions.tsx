@@ -965,6 +965,7 @@ export function PrescriptionsPage() {
   };
 
   const handleSelectMed = (med: MedicineMasterItem) => {
+    recordMedicineUsage(med.name);
     // १. ड्रग ॲलर्जी गार्ड तपासणी
     const medNameLower = med.name.toLowerCase();
     const hasPenicillinAllergy = activePatientMedicalHistory.some(m => {
@@ -1401,13 +1402,45 @@ export function PrescriptionsPage() {
     if (category === "timings" && medTiming === optToRemove) setMedTiming(updatedList[0] || "After Food");
   };
 
-  // Upgraded Search Engine: Queries both Medicine Name and Therapeutic Category
-  const filteredMedicines = sortMedicinesAlphabetically(
-    medicinesMaster.filter((m) => {
-      const target = `${m.name} ${m.therapeuticCategory || ""} ${m.strength || ""}`.toLowerCase();
-      return target.includes(medSearch.toLowerCase());
-    })
-  );
+  // 🌟 Medicine Usage Count Tracking (Frequently used come on top)
+  const [medUsageCounts, setMedUsageCounts] = useState<Record<string, number>>(() => {
+    try {
+      const s = localStorage.getItem("clinic_medicine_usage_counts");
+      return s ? JSON.parse(s) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const recordMedicineUsage = (medName: string) => {
+    const key = medName.trim().toLowerCase();
+    const updated = { ...medUsageCounts, [key]: (medUsageCounts[key] || 0) + 1 };
+    setMedUsageCounts(updated);
+    try {
+      localStorage.setItem("clinic_medicine_usage_counts", JSON.stringify(updated));
+    } catch {}
+  };
+
+  // 🌟 Exhaustive Search Engine: Search by Name, Content/Strength, Type, or Category
+  const filteredMedicines = useMemo(() => {
+    const term = medSearch.toLowerCase().trim();
+    const matched = medicinesMaster.filter((m) => {
+      if (!term) return true;
+      const name = (m.name || "").toLowerCase();
+      const strength = (m.strength || m.dosage || "").toLowerCase();
+      const type = (m.type || "").toLowerCase();
+      const category = (m.therapeuticCategory || "").toLowerCase();
+      return name.includes(term) || strength.includes(term) || type.includes(term) || category.includes(term);
+    });
+
+    // Sort by click/usage count (most used on top), then alphabetical
+    return matched.sort((a, b) => {
+      const countA = medUsageCounts[a.name.trim().toLowerCase()] || 0;
+      const countB = medUsageCounts[b.name.trim().toLowerCase()] || 0;
+      if (countB !== countA) return countB - countA;
+      return (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base" });
+    });
+  }, [medicinesMaster, medSearch, medUsageCounts]);
 
   const visibleReferenceColumns = formularyColumns.filter((col) => col.showInRxReference);
 
@@ -1647,29 +1680,28 @@ export function PrescriptionsPage() {
             </div>
 
             <div className={`space-y-3 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
-              {/* ULTRA-COMPACT 1-LINE PATIENT & CASE STRIP */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs text-xs">
-                {/* Left: Patient Details */}
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] font-extrabold uppercase text-slate-500">Patient:</span>
+              {/* 🌟 PERFECTLY DISTRIBUTED 3-SECTION STRIP (PATIENT, CHANGE PATIENT, EPISODE) */}
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/90 p-2.5 grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center shadow-2xs text-xs">
+                {/* 1. Patient Details (4.5 Cols) */}
+                <div className="md:col-span-5 flex items-center gap-2 min-w-0 bg-white p-2 rounded-xl border border-slate-200 shadow-2xs">
+                  <span className="text-[10px] font-black uppercase text-slate-500 shrink-0">Patient:</span>
                   {activePatient ? (
-                    <>
-                      <span className="font-extrabold text-slate-900 text-xs">{activePatient.name}</span>
-                      <span className="font-mono text-[10px] font-bold text-blue-700 bg-white px-2 py-0.5 rounded border border-slate-200">
+                    <div className="flex items-center gap-1.5 min-w-0 truncate">
+                      <span className="font-extrabold text-slate-900 text-xs truncate">{activePatient.name}</span>
+                      <span className="font-mono text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200 shrink-0">
                         {activePatient.registrationId}
                       </span>
-                      <span className="text-slate-600 font-semibold text-[11px]">
-                        · {activePatient.age}y · {activePatient.gender}
-                        {activePatientWeight ? ` · ${activePatientWeight}kg` : ""}
+                      <span className="text-slate-600 font-semibold text-[11px] shrink-0">
+                        ({activePatient.age}y · {activePatient.gender}{activePatientWeight ? ` · ${activePatientWeight}kg` : ""})
                       </span>
-                    </>
+                    </div>
                   ) : (
-                    <span className="text-rose-600 font-bold">No patient selected</span>
+                    <span className="text-rose-600 font-bold text-xs">No patient selected</span>
                   )}
                 </div>
 
-                {/* Right: Quick Switchers */}
-                <div className="flex items-center gap-2 flex-wrap">
+                {/* 2. Change Patient Dropdown (3.5 Cols) */}
+                <div className="md:col-span-3">
                   <select
                     value={selectedPatientId}
                     onChange={(e) => {
@@ -1689,7 +1721,7 @@ export function PrescriptionsPage() {
                         setActiveEpisodeId(null);
                       }
                     }}
-                    className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold outline-none focus:border-blue-600 shadow-2xs pointer-events-auto max-w-[190px] truncate"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs cursor-pointer truncate"
                   >
                     <option value="">-- Change Patient --</option>
                     {patients.map((p) => (
@@ -1698,27 +1730,28 @@ export function PrescriptionsPage() {
                       </option>
                     ))}
                   </select>
+                </div>
 
-                  {selectedPatientId && (
-                    <select
-                      value={currentEpisodeId || ""}
-                      onChange={(e) => {
-                        setCurrentEpisodeId(e.target.value);
-                        setActiveEpisodeId(e.target.value);
-                      }}
-                      className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-bold outline-none focus:border-amber-500 text-amber-900 shadow-2xs pointer-events-auto max-w-[190px] truncate"
-                    >
-                      {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
-                        <option value="">🟢 ACTIVE: 1st Visit</option>
-                      )}
-                      {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => (
-                        <option key={ep.id} value={ep.id}>
-                          {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit").substring(0, 24)}
-                        </option>
-                      ))}
-                      <option value="">-- Legacy File --</option>
-                    </select>
-                  )}
+                {/* 3. Associated Case / Episode Dropdown (4 Cols) */}
+                <div className="md:col-span-4">
+                  <select
+                    value={currentEpisodeId || ""}
+                    onChange={(e) => {
+                      setCurrentEpisodeId(e.target.value);
+                      setActiveEpisodeId(e.target.value);
+                    }}
+                    className="w-full rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold outline-none focus:border-amber-500 text-amber-950 shadow-2xs cursor-pointer truncate"
+                  >
+                    {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
+                      <option value="">🟢 ACTIVE: 1st Visit - Initial Consultation</option>
+                    )}
+                    {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => (
+                      <option key={ep.id} value={ep.id}>
+                        {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit - Consultation")}
+                      </option>
+                    ))}
+                    <option value="">-- Legacy File --</option>
+                  </select>
                 </div>
               </div>
 
@@ -2492,18 +2525,39 @@ export function PrescriptionsPage() {
 
                 </div>
 
-                {/* २. खालचा भाग: संपूर्ण हॉरिजॉन्टल रुंदीमध्ये पसरलेले 1-Click Advice Tabs (No Empty Space) */}
-                <div className="pt-2 border-t border-slate-200/80 space-y-1.5">
+                {/* 🌟 1-CLICK QUICK ADVICE ADD (ADD, EDIT, DELETE WITH X ICON, SELECT/DESELECT) */}
+                <div className="pt-2 border-t border-slate-200/80 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
-                      ⚡ 1-Click Quick Advice Add (क्लिक करताच सूचना आपोआप जोडली जाईल):
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                      <Zap className="size-3.5 text-amber-500" />
+                      1-Click Quick Advice Add
                     </span>
-                    <span className="text-[9.5px] text-indigo-600 font-bold">Standard Dental Instructions</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const newAdvice = prompt("Enter new Advice / Instruction preset:");
+                        if (newAdvice && newAdvice.trim()) {
+                          const clean = newAdvice.trim();
+                          try {
+                            const raw = localStorage.getItem("clinic_quick_advice_presets");
+                            const list = raw ? JSON.parse(raw) : [];
+                            if (!list.includes(clean)) {
+                              const updated = [...list, clean];
+                              localStorage.setItem("clinic_quick_advice_presets", JSON.stringify(updated));
+                              window.dispatchEvent(new Event("storage"));
+                            }
+                          } catch {}
+                        }
+                      }}
+                      className="text-[10px] font-bold text-indigo-700 bg-white border border-indigo-200 px-2 py-0.5 rounded-lg hover:bg-indigo-50 cursor-pointer shadow-2xs"
+                    >
+                      + Add Advice Preset
+                    </button>
                   </div>
                   
-                  {/* सर्व महत्वाच्या टॅब्स एकाच आडव्या ग्रिड/फ्लेक्समध्ये */}
-                  <div className="flex flex-wrap gap-1.5">
-                    {[
+                  {/* Dynamic Interactive Pills with 1-Click Select/Deselect and Confirm Delete */}
+                  {(() => {
+                    const defaultAdviceList = [
                       "Soft & cool diet for 3 days",
                       "Warm saline rinses after 24 hrs (3-4 times daily)",
                       "Do not spit, rinse vigorously or use straw",
@@ -2516,21 +2570,78 @@ export function PrescriptionsPage() {
                       "Complete the full antibiotic course without skipping",
                       "Avoid tobacco, smoking, and betel nut completely",
                       "In case of unexpected bleeding or swelling, contact clinic immediately",
-                    ].map((tip) => (
-                      <button
-                        key={tip}
-                        type="button"
-                        onClick={() => {
-                          setSpecialInstructions((prev) =>
-                            prev ? (prev.includes(tip) ? prev : `${prev}, ${tip}`) : tip
+                    ];
+                    let activeAdviceList = defaultAdviceList;
+                    try {
+                      const raw = localStorage.getItem("clinic_quick_advice_presets");
+                      if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (Array.isArray(parsed) && parsed.length > 0) activeAdviceList = parsed;
+                      }
+                    } catch {}
+
+                    const toggleAdviceItem = (tip: string) => {
+                      if (!specialInstructions.trim()) {
+                        setSpecialInstructions(tip);
+                        return;
+                      }
+                      const parts = specialInstructions.split(", ").map(s => s.trim()).filter(Boolean);
+                      if (parts.includes(tip)) {
+                        setSpecialInstructions(parts.filter(p => p !== tip).join(", "));
+                      } else {
+                        setSpecialInstructions([...parts, tip].join(", "));
+                      }
+                    };
+
+                    const handleDeleteAdvice = (tip: string) => {
+                      if (!confirm(`Are you sure you want to delete the advice preset "${tip}"?`)) return;
+                      const updated = activeAdviceList.filter(item => item !== tip);
+                      try {
+                        localStorage.setItem("clinic_quick_advice_presets", JSON.stringify(updated));
+                        window.dispatchEvent(new Event("storage"));
+                      } catch {}
+                    };
+
+                    return (
+                      <div className="flex flex-wrap gap-1.5">
+                        {activeAdviceList.map((tip) => {
+                          const isSelected = specialInstructions.includes(tip);
+                          return (
+                            <span
+                              key={tip}
+                              className={`inline-flex items-center rounded-lg border transition shadow-2xs overflow-hidden ${
+                                isSelected
+                                  ? "bg-indigo-600 border-indigo-700 text-white font-bold"
+                                  : "bg-white border-slate-200 text-slate-700 hover:border-indigo-300"
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => toggleAdviceItem(tip)}
+                                className="px-2.5 py-1 text-[10px] cursor-pointer flex items-center gap-1 font-semibold"
+                              >
+                                <span>{isSelected ? "✓ " : "+ "}</span>
+                                <span>{tip}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteAdvice(tip);
+                                }}
+                                title="Delete preset"
+                                className={`px-1.5 py-1 text-[11px] font-black cursor-pointer border-l ${
+                                  isSelected ? "border-indigo-500 hover:bg-indigo-700 text-white/80" : "border-slate-100 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                                }`}
+                              >
+                                ×
+                              </button>
+                            </span>
                           );
-                        }}
-                        className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50 text-[10px] font-semibold text-slate-700 transition cursor-pointer shadow-2xs active:scale-95"
-                      >
-                        + {tip}
-                      </button>
-                    ))}
-                  </div>
+                        })}
+                      </div>
+                    );
+                  })()}
                 </div>
 
               </div>

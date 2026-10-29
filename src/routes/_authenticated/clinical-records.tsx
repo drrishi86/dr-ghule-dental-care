@@ -1853,13 +1853,13 @@ function ClinicalRecordsClientOnly() {
             </div>
 
             <div className={`flex-1 overflow-y-auto p-5 bg-slate-50/40 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
-              {/* 🌟 UNIVERSAL CENTRAL QUICK PILL MANAGER (ACCESSIBLE ACROSS ALL TABS) */}
+              {/* 🌟 UNIVERSAL CENTRAL QUICK PILL MANAGER */}
               {isManagingPills && (
                 <div className="mb-4 p-3.5 bg-gradient-to-r from-blue-50/90 via-indigo-50/90 to-purple-50/90 rounded-2xl border-2 border-indigo-300 shadow-md space-y-2.5 animate-in fade-in">
                   <div className="flex items-center justify-between">
                     <span className="font-black text-xs text-indigo-950 uppercase tracking-wider flex items-center gap-1.5">
-                      <Settings className="size-3.5 text-indigo-600 animate-spin" />
-                      Central Quick-Pill Manager (Manage All Clinical Presets)
+                      <Settings className="size-3.5 text-indigo-600" />
+                      CENTRAL QUICK-PILL MANAGER
                     </span>
                     <button
                       type="button"
@@ -2142,65 +2142,7 @@ function ClinicalRecordsClientOnly() {
                     </div>
                   </div>
 
-                  {/* 🌟 7-IN-1 ALL-IN-ONE CENTRAL QUICK-PILL MANAGER */}
-                  {isManagingPills && (
-                    <div className="p-3.5 bg-gradient-to-r from-blue-50/90 via-indigo-50/90 to-purple-50/90 rounded-2xl border-2 border-indigo-300 shadow-md space-y-2.5 animate-in fade-in">
-                      <div className="flex items-center justify-between">
-                        <span className="font-black text-xs text-indigo-950 uppercase tracking-wider flex items-center gap-1.5">
-                          <Settings className="size-3.5 text-indigo-600 animate-spin" />
-                          सेंट्रल क्विक-पिल मॅनेजर (सर्व ७ विभागांच्या पिल्स एकाच ठिकाणाहून व्यवस्थापित करा)
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setIsManagingPills(false)}
-                          className="text-slate-500 hover:text-slate-800 font-bold text-xs cursor-pointer"
-                        >
-                          ✕ बंद करा
-                        </button>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <div className="flex items-center gap-1">
-                          <span className="text-[10px] font-bold text-slate-600 uppercase">विभाग निवडा:</span>
-                          <select
-                            value={newPillType}
-                            onChange={(e) => setNewPillType(e.target.value as any)}
-                            className="rounded-xl border border-indigo-300 bg-white px-2.5 py-1.5 text-xs font-bold text-indigo-950 shadow-2xs outline-none cursor-pointer"
-                          >
-                            <option value="cc">1. Chief Complaint</option>
-                            <option value="hopi">2. History of Present Illness (HoPI)</option>
-                            <option value="pastDental">3. Past Dental History</option>
-                            <option value="extraoral">4. Extraoral Examination</option>
-                            <option value="softTissue">5. Soft Tissue Examination</option>
-                            <option value="habits">6. Habits Section</option>
-                            <option value="perio">7. Periodontal Status</option>
-                            <option value="occlusion">8. Occlusal Analysis</option>
-                            <option value="diagnosis">9. Definitive Diagnosis</option>
-                          </select>
-                        </div>
-                        <input
-                          type="text"
-                          placeholder="बटनचे नाव (Label)"
-                          value={newPillLabel}
-                          onChange={(e) => setNewPillLabel(e.target.value)}
-                          className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs w-48 font-bold outline-none focus:border-indigo-600 shadow-2xs"
-                        />
-                        <input
-                          type="text"
-                          placeholder="बॉक्समध्ये ॲड होणारा संपूर्ण मजकूर..."
-                          value={newPillText}
-                          onChange={(e) => setNewPillText(e.target.value)}
-                          className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs flex-1 min-w-[220px] font-medium outline-none focus:border-indigo-600 shadow-2xs"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleAddCustomPill}
-                          className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer transition"
-                        >
-                          + पिल सेव्ह करा ✓
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                  
 
                   {/* Past Medical History & Systemic Conditions */}
                   <div className="rounded-2xl border border-border bg-white p-4 space-y-3 shadow-xs">
