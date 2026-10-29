@@ -1656,23 +1656,25 @@ function TreatmentPlanClientOnly() {
                                     handleProcedureChange(row.id, e.target.value);
                                     setActiveDropdownRowId(row.id);
                                   }}
-                                  className="w-full rounded-xl border border-slate-300 bg-white pl-3 pr-8 py-1.5 text-xs outline-none focus:border-blue-600 font-semibold shadow-2xs text-slate-900"
+                                  className="w-full rounded-xl border border-slate-300 bg-white pl-3 pr-9 py-1.5 text-xs outline-none focus:border-blue-600 font-semibold shadow-2xs text-slate-900"
                                 />
-                                {row.procedure && (
-                                  <button
-                                    type="button"
-                                    onMouseDown={(e) => {
+                                {Boolean(row.procedure && row.procedure.trim().length > 0) && (
+                                  <span
+                                    onPointerDown={(e) => {
                                       e.preventDefault();
                                       e.stopPropagation();
-                                      handleProcedureChange(row.id, "");
-                                      handleCostChange(row.id, "0");
-                                      setActiveDropdownRowId(row.id);
+                                      setProcedureRows((prev) =>
+                                        prev.map((r) =>
+                                          r.id === row.id ? { ...r, procedure: "", cost: 0 } : r
+                                        )
+                                      );
+                                      setActiveDropdownRowId(null);
                                     }}
-                                    title="1-Click Clear Procedure & Fee"
-                                    className="absolute right-2.5 size-4.5 rounded-full bg-slate-200 hover:bg-rose-600 hover:text-white text-slate-600 text-[11px] font-black flex items-center justify-center cursor-pointer transition-colors z-20"
+                                    title="१-क्लिक संपूर्ण क्लिअर करा"
+                                    className="absolute right-2.5 size-5 rounded-full bg-slate-200 hover:bg-rose-600 hover:text-white text-slate-700 text-[11px] font-black flex items-center justify-center cursor-pointer transition-colors shadow-2xs select-none z-30"
                                   >
                                     ✕
-                                  </button>
+                                  </span>
                                 )}
                               </div>
 
@@ -1870,23 +1872,25 @@ function TreatmentPlanClientOnly() {
                                     handlePrefProcedureChange(row.id, e.target.value);
                                     setActivePrefDropdownRowId(row.id);
                                   }}
-                                  className="w-full rounded-xl border border-emerald-200 bg-white pl-3 pr-8 py-1.5 text-xs outline-none focus:border-emerald-600 font-bold shadow-2xs text-slate-900"
+                                  className="w-full rounded-xl border border-emerald-200 bg-white pl-3 pr-9 py-1.5 text-xs outline-none focus:border-emerald-600 font-bold shadow-2xs text-slate-900"
                                 />
-                                {row.procedure && (
-                                  <button
-                                    type="button"
-                                    onMouseDown={(e) => {
+                                {Boolean(row.procedure && row.procedure.trim().length > 0) && (
+                                  <span
+                                    onPointerDown={(e) => {
                                       e.preventDefault();
                                       e.stopPropagation();
-                                      handlePrefProcedureChange(row.id, "");
-                                      handlePrefCostChange(row.id, "0");
-                                      setActivePrefDropdownRowId(row.id);
+                                      setPatientPreferredRows((prev) =>
+                                        prev.map((r) =>
+                                          r.id === row.id ? { ...r, procedure: "", cost: 0 } : r
+                                        )
+                                      );
+                                      setActivePrefDropdownRowId(null);
                                     }}
-                                    title="1-Click Clear Procedure & Fee"
-                                    className="absolute right-2.5 size-4.5 rounded-full bg-slate-200 hover:bg-rose-600 hover:text-white text-slate-600 text-[11px] font-black flex items-center justify-center cursor-pointer transition-colors z-20"
+                                    title="१-क्लिक संपूर्ण क्लिअर करा"
+                                    className="absolute right-2.5 size-5 rounded-full bg-slate-200 hover:bg-rose-600 hover:text-white text-slate-700 text-[11px] font-black flex items-center justify-center cursor-pointer transition-colors shadow-2xs select-none z-30"
                                   >
                                     ✕
-                                  </button>
+                                  </span>
                                 )}
                                 {activePrefDropdownRowId === row.id && (
                                   <div className="absolute left-0 top-full z-50 mt-1 max-h-48 w-full overflow-y-auto rounded-2xl border border-emerald-200 bg-white shadow-2xl p-1.5">
