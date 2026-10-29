@@ -104,18 +104,22 @@ export const TIME_SLOTS_30MIN = [
 ];
 
 export const VISIT_TYPES = [
-  "Consultation / Check-up",
-  "Root Canal Treatment (RCT)",
-  "Re-RCT",
-  "Crown / Bridge Preparation",
-  "Crown / Bridge Cementation",
-  "Tooth Extraction",
-  "Surgical Extraction / Impaction",
-  "Composite / Aesthetic Restoration",
-  "Scaling & Ultrasonic Cleaning",
-  "Implant Consultation / Placement",
-  "Orthodontic Adjustment / Braces",
-  "Post-Op Follow-Up",
+  "Check Up",
+  "Post-Operative Follow-Up",
+  "Digital X-Ray",
+  "Crown & Bridge",
+  "Denture Procedure",
+  "Root Canal Treatment",
+  "Re-Root Canal Treatment",
+  "Post & Core Build-up",
+  "Routine Extraction",
+  "Surgical Extraction",
+  "Composite Filling",
+  "Scaling & Polishing",
+  "Orthodontic Braces / Aligner",
+  "Pediatric Root Canal Treatment",
+  "Dental Implant Placement & Prosthesis",
+  "Periodontal Flap Surgery / Curettage",
 ];
 
 export const DOCTOR_OPTIONS = [
@@ -1743,7 +1747,7 @@ export function AppointmentsPage() {
               <div className="flex items-center justify-between border-b border-border pb-2 mb-1">
                 <label className="font-bold text-foreground flex items-center gap-1.5 text-xs">
                   <Clock className="size-3.5 text-primary" />
-                  Select Time Slots (Strict Conflict Protection)
+                  Select Time Slots
                 </label>
                 {bookTimeSlots.length > 0 && (
                   <span className="font-mono font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-md text-[10px] shadow-2xs">
@@ -1848,7 +1852,7 @@ export function AppointmentsPage() {
               )}
             </div>
             <div>
-              <label className="block font-bold mb-1">Clinical Notes / Additional Details</label>
+              <label className="block font-bold mb-1">Clinical Notes</label>
               <input
                 type="text"
                 placeholder="e.g. Suture removal, Next RCT Sitting, Crown seating, Implant evaluation..."
