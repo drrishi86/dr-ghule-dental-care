@@ -5,7 +5,7 @@ import {
   Pill, Activity, HeartPulse, Printer, Sparkles, Columns, Check, Search,
   Settings2, ArrowDownAZ, ShieldCheck, Lock, Wrench, Layers, Scissors,
   Truck, Palette, Eye, RotateCcw, Tag, Calculator, AlertTriangle, RefreshCw,
-  UserCheck
+  UserCheck, AlertCircle
 } from "lucide-react";
 import {
   MASTER_PROCEDURES, MASTER_CONDITIONS, getClinicLetterheadConfig, setClinicLetterheadConfig,
