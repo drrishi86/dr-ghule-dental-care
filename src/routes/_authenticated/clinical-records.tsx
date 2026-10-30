@@ -1699,6 +1699,8 @@ function ClinicalRecordsClientOnly() {
                           }}
                           onShare={() => handleShareRecordWhatsApp(rec)}
                           onDelete={() => handleDeleteRecord(rec.id)}
+                          canDelete={currentSession?.role !== "receptionist"}
+                          deleteDisabledTooltip="Permission Denied: Only Owner Dentist can delete clinical records."
                           deleteDescription={`Deleting clinical examination for ${pat?.name || "Patient"} (${rec.date}) is restricted to the clinic owner. Please enter administrator password:`}
                         />
                       </td>

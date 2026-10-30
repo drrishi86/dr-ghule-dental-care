@@ -50,19 +50,23 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
       } else if (e.key === "ArrowRight") {
         if (activeTooth) {
           e.preventDefault();
-          const allAdultSequence = [...ADULT_Q1, ...ADULT_Q2, ...ADULT_Q3, ...ADULT_Q4];
-          const currIdx = allAdultSequence.indexOf(activeTooth);
-          if (currIdx !== -1 && currIdx < allAdultSequence.length - 1) {
-            onSelectTooth(allAdultSequence[currIdx + 1]);
+          const sequence = dentitionType === "Deciduous" 
+            ? [...DECIDUOUS_Q5, ...DECIDUOUS_Q6, ...DECIDUOUS_Q7, ...DECIDUOUS_Q8]
+            : [...ADULT_Q1, ...ADULT_Q2, ...ADULT_Q3, ...ADULT_Q4];
+          const currIdx = sequence.indexOf(activeTooth);
+          if (currIdx !== -1 && currIdx < sequence.length - 1) {
+            onSelectTooth(sequence[currIdx + 1]);
           }
         }
       } else if (e.key === "ArrowLeft") {
         if (activeTooth) {
           e.preventDefault();
-          const allAdultSequence = [...ADULT_Q1, ...ADULT_Q2, ...ADULT_Q3, ...ADULT_Q4];
-          const currIdx = allAdultSequence.indexOf(activeTooth);
+          const sequence = dentitionType === "Deciduous" 
+            ? [...DECIDUOUS_Q5, ...DECIDUOUS_Q6, ...DECIDUOUS_Q7, ...DECIDUOUS_Q8]
+            : [...ADULT_Q1, ...ADULT_Q2, ...ADULT_Q3, ...ADULT_Q4];
+          const currIdx = sequence.indexOf(activeTooth);
           if (currIdx > 0) {
-            onSelectTooth(allAdultSequence[currIdx - 1]);
+            onSelectTooth(sequence[currIdx - 1]);
           }
         }
       }

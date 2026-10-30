@@ -345,6 +345,10 @@ export function UniversalWhatsAppHub({
       return;
     }
     const cleanMobile = currentPatient.mobile.replace(/\D/g, "").slice(-10);
+    if (cleanMobile.length !== 10) {
+      alert("अवैध मोबाईल नंबर! कृपया रुग्णाचा १० अंकी मोबाईल नंबर तपासा.");
+      return;
+    }
     const encoded = encodeURIComponent(rawMessage.trim());
     const waUrl = `https://wa.me/91${cleanMobile}?text=${encoded}`;
     recordAutomaticDispatch(typeKey);
