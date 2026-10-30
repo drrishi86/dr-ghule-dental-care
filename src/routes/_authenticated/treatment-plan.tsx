@@ -1070,7 +1070,16 @@ function TreatmentPlanClientOnly() {
         notes: isConsultantCase ? `Consultant: ${consultantDoctorName}` : "",
       };
 
-      await supabase.from("treatment_plans").upsert(payload);
+      // 🌟 PHASE 3 AUDIT FIX: Prevent offline crash & silent ledger failure
+      try {
+        const { error: supaErr } = await supabase.from("treatment_plans").upsert(payload);
+        if (supaErr) throw supaErr;
+      } catch (err) {
+        const qRaw = localStorage.getItem("clinic_pending_sync_queue");
+        const queue = qRaw ? JSON.parse(qRaw) : [];
+        queue.push({ id: `q_${Date.now()}`, table: "treatment_plans", payload, timestamp: Date.now() });
+        localStorage.setItem("clinic_pending_sync_queue", JSON.stringify(queue));
+      }
 
       const effectiveTreatmentCharge = Number(preferredFinalCost > 0 ? preferredFinalCost : finalTreatmentCost) || 0;
       

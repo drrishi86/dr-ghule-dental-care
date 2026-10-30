@@ -657,21 +657,28 @@ export function ConsentsPage() {
       setConsents(updatedList);
       localStorage.setItem(CONSENTS_STORAGE_KEY, JSON.stringify(updatedList));
 
+      // 🌟 PHASE 3 AUDIT FIX: Queue legal consent records safely if offline
+      const consentPayload = {
+        id: newConsent.id,
+        episode_id: currentEpisodeId || null,
+        patient_id: pat.id,
+        patient_name: pat.name,
+        registration_id: pat.registrationId || "",
+        date: newConsent.date,
+        procedure_name: dynamicTitle,
+        pdf_file_name: "Electronic Multi-Consent",
+        signature_data: finalSignatures.patient,
+        custom_fields: { signatures: finalSignatures, treatmentItems: liveTreatmentItems, templateKeys: selectedTemplateKeys },
+      };
+      
       try {
-        await supabase.from("consents").upsert({
-          id: newConsent.id,
-          episode_id: currentEpisodeId || null,
-          patient_id: pat.id,
-          patient_name: pat.name,
-          registration_id: pat.registrationId || "",
-          date: newConsent.date,
-          procedure_name: dynamicTitle,
-          pdf_file_name: "Electronic Multi-Consent",
-          signature_data: finalSignatures.patient,
-          custom_fields: { signatures: finalSignatures, treatmentItems: liveTreatmentItems, templateKeys: selectedTemplateKeys },
-        });
+        const { error: supaErr } = await supabase.from("consents").upsert(consentPayload);
+        if (supaErr) throw supaErr;
       } catch (supaErr) {
-        console.warn("Supabase upsert warning:", supaErr);
+        const qRaw = localStorage.getItem("clinic_pending_sync_queue");
+        const queue = qRaw ? JSON.parse(qRaw) : [];
+        queue.push({ id: `q_${Date.now()}`, table: "consents", payload: consentPayload, timestamp: Date.now() });
+        localStorage.setItem("clinic_pending_sync_queue", JSON.stringify(queue));
       }
 
       setIsModalOpen(false);
