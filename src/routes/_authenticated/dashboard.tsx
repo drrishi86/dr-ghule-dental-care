@@ -52,6 +52,7 @@ import {
   getMasterConsultationFee,
   getMasterIopaFee,
   generateBillNo,
+  generateReceiptNo,
 } from "@/lib/clinicStore";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
