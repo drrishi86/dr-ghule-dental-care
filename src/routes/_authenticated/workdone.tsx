@@ -1520,23 +1520,23 @@ function WorkdoneClientOnly() {
       localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(currentLocalList));
 
       // 🌟 PHASE 4 AUDIT FIX: Safely queue workdone records if offline
-      try {
-        const cloudPayload: any = {
-          id: String(recordId),
-          episode_id: safeEpId || null,
-          patient_id: String(patId),
-          patient_name: pat.name || "",
-          registration_id: pat.registrationId || "",
-          date: newRecord.date || todayIso,
-          tooth_no: newRecord.toothNo || "General",
-          procedure_done: newRecord.procedureDone || "",
-          clinical_notes: newRecord.clinicalNotes || "",
-          next_appointment_date: newRecord.nextAppointmentDate || null,
-          next_appointment_slot: (newRecord as any).nextAppointmentSlot || (newRecord as any).nextAppointmentsSlot || null,
-          status: newRecord.status || "Completed",
-          performed_by: newRecord.performedBy || "Dr. Hrishikesh Ghule",
-        };
+      const cloudPayload: any = {
+        id: String(recordId),
+        episode_id: safeEpId || null,
+        patient_id: String(patId),
+        patient_name: pat.name || "",
+        registration_id: pat.registrationId || "",
+        date: newRecord.date || todayIso,
+        tooth_no: newRecord.toothNo || "General",
+        procedure_done: newRecord.procedureDone || "",
+        clinical_notes: newRecord.clinicalNotes || "",
+        next_appointment_date: newRecord.nextAppointmentDate || null,
+        next_appointment_slot: (newRecord as any).nextAppointmentSlot || (newRecord as any).nextAppointmentsSlot || null,
+        status: newRecord.status || "Completed",
+        performed_by: newRecord.performedBy || "Dr. Hrishikesh Ghule",
+      };
 
+      try {
         const { error: supaErr } = await supabase.from("workdone").upsert(cloudPayload);
         if (supaErr) throw supaErr;
       } catch (cloudErr) {

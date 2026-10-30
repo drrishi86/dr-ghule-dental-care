@@ -432,23 +432,28 @@ export function ExpensesView() {
       window.dispatchEvent(new Event("storage"));
     }
     setShowAddModal(false);
-    // २. क्लाउड सिंक
+    // २. क्लाउड सिंक आणि ऑफलाइन क्यू (🌟 PHASE 5 AUDIT FIX)
+    const expensePayload = {
+      id: recordId,
+      date: recDate,
+      description: title,
+      category,
+      recipient: expRecipient,
+      payment_mode: paymentMode,
+      amount: numAmount,
+      status,
+      month: (category === "Salary of staff" || category === "Salary Advance") ? salaryMonth : null,
+      advance_deducted: newRecord.advanceDeducted || 0,
+      base_salary: newRecord.baseSalary || 0,
+    };
     try {
-      await supabase.from("expenses").upsert({
-        id: recordId,
-        date: recDate,
-        description: title,
-        category,
-        recipient: expRecipient,
-        payment_mode: paymentMode,
-        amount: numAmount,
-        status,
-        month: (category === "Salary of staff" || category === "Salary Advance") ? salaryMonth : null,
-        advance_deducted: newRecord.advanceDeducted || 0,
-        base_salary: newRecord.baseSalary || 0,
-      });
+      const { error: supaErr } = await supabase.from("expenses").upsert(expensePayload);
+      if (supaErr) throw supaErr;
     } catch (err) {
-      console.warn("Cloud expense upsert notice:", err);
+      const qRaw = localStorage.getItem("clinic_pending_sync_queue");
+      const queue = qRaw ? JSON.parse(qRaw) : [];
+      queue.push({ id: `q_${Date.now()}`, table: "expenses", payload: expensePayload, timestamp: Date.now() });
+      localStorage.setItem("clinic_pending_sync_queue", JSON.stringify(queue));
     }
   };
 
