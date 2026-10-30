@@ -36,6 +36,7 @@ import {
   setActiveEpisodeId,
   syncEpisodesFromCloud,
   findPatientMatch,
+  uploadClinicAssetToStorage,
 } from "@/lib/clinicStore";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
@@ -365,10 +366,32 @@ export function ReportsPage() {
       .map(([type, txt]) => `[${type}]: ${txt.trim()}`)
       .join("\n");
 
-    if (uploadedFiles.length === 0 && !activeNotesCompiled.trim()) {
+    if (uploadedFiles.length === 0 && activeNotesCompiled.trim() === "") {
       alert("Please attach at least one diagnostic scan/file OR enter diagnostic observation notes.");
       return;
     }
+
+    setIsUploadModalOpen(false); 
+    setLoading(true);
+
+    const finalFileUrls: string[] = [];
+    for (const file of uploadedFiles) {
+      if (file.url.startsWith("data:image") || file.url.startsWith("data:application/pdf")) {
+        try {
+          const res = await fetch(file.url);
+          const blob = await res.blob();
+          const publicUrl = await uploadClinicAssetToStorage(blob, "iopa");
+          if (publicUrl) {
+            finalFileUrls.push(publicUrl);
+          }
+        } catch (err) {
+          console.error("File upload failed", err);
+        }
+      } else {
+        finalFileUrls.push(file.url);
+      }
+    }
+
     const reportId = editingReportId || `rep_${Date.now()}`;
     const safeDate = new Date().toISOString().split("T")[0] || "";
     const newReport: PatientReport = {
@@ -380,7 +403,7 @@ export function ReportsPage() {
       date: safeDate,
       reportType,
       notes: activeNotesCompiled.trim(),
-      fileUrls: uploadedFiles.map((f) => f.url),
+      fileUrls: finalFileUrls,
     };
 
     await upsertReportToCloud(newReport);

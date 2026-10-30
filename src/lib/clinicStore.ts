@@ -3170,10 +3170,22 @@ export async function processSyncQueue(): Promise<void> {
     try {
       const { error } = await supabase.from(item.table).upsert(item.payload);
       if (error) {
-        remainingQueue.push(item);
+        // 🌟 नवीन लॉजिक: जर नेटवर्क एरर किंवा 5xx सर्व्हर एरर असेल, तरच रांगेत पुन्हा टाका.
+        // जर 4xx एरर (उदा. व्हॅलिडेशन फेल, ड्युप्लिकेट की) असेल, तर डेटा रांगेतून काढून टाका (Discard).
+        const isNetworkOrServerError = 
+          error.code?.startsWith("5") || 
+          error.message.includes("fetch") || 
+          error.message.includes("network");
+
+        if (isNetworkOrServerError) {
+          remainingQueue.push(item); // पुन्हा प्रयत्न करण्यासाठी रांगेत ठेवा
+        } else {
+          console.error(`[SyncQueue] Hard DB Error discarded:`, error, item);
+          // इथे डेटा रांगेत टाकला जात नाही, म्हणजेच तो डिलीट होतो (Loop थांबतो)
+        }
       }
-    } catch {
-      remainingQueue.push(item);
+    } catch (err) {
+      remainingQueue.push(item); // अनपेक्षित नेटवर्क क्रॅश झाल्यास रांगेत ठेवा
     }
   }
 
