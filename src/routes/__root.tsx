@@ -418,12 +418,20 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const token = sessionStorage.getItem(CLINIC_ACCESS_TOKEN_KEY);
-      if (token === "true") {
-        setIsUnlocked(true);
-      } else {
-        setIsUnlocked(false);
-      }
+      const checkAccess = () => {
+        const token = sessionStorage.getItem(CLINIC_ACCESS_TOKEN_KEY);
+        if (token === "true") {
+          setIsUnlocked(true);
+        } else {
+          setIsUnlocked(false);
+        }
+      };
+      
+      checkAccess();
+      
+      // 🌟 SECURITY AUDIT FIX: Sync unlock state across multiple tabs
+      window.addEventListener("storage", checkAccess);
+      return () => window.removeEventListener("storage", checkAccess);
     }
   }, []);
 
