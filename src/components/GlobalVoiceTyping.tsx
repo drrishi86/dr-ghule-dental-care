@@ -83,7 +83,7 @@ export function GlobalVoiceTyping() {
       const target = e.target as HTMLElement;
       if (
         target &&
-        (target.tagName === "INPUT" || target.tagName === "TEXTAREA") &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT") &&
         !(target as HTMLInputElement).disabled &&
         !(target as HTMLInputElement).readOnly
       ) {
@@ -343,11 +343,11 @@ export function GlobalVoiceTyping() {
     let targetEl = lastFocusedInputRef.current;
     if (!targetEl || !document.body.contains(targetEl)) {
       targetEl = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
-        ".fixed textarea:focus, .fixed input:focus, .fixed textarea:not([disabled]), .fixed input:not([disabled]):not([readonly]), textarea:focus, input:focus"
+        ".fixed textarea:focus, .fixed input:focus, .fixed select:focus, .fixed textarea:not([disabled]), .fixed input:not([disabled]):not([readonly]), textarea:focus, input:focus, select:focus"
       );
     }
 
-    if (targetEl && (targetEl.tagName === "INPUT" || targetEl.tagName === "TEXTAREA")) {
+    if (targetEl && (targetEl.tagName === "INPUT" || targetEl.tagName === "TEXTAREA" || targetEl.tagName === "SELECT")) {
       const inputType = targetEl.getAttribute("type")?.toLowerCase() || "";
       const inputName = (targetEl.name || "").toLowerCase();
       const inputId = (targetEl.id || "").toLowerCase();

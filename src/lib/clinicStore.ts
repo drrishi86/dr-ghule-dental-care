@@ -1120,7 +1120,8 @@ export function generateRegistrationId(passedPatients?: Patient[]): string {
     }
   }
 
-  return `${prefix}${String(maxSeq + 1).padStart(4, "0")}`;
+  const randomSuffix = Math.random().toString(36).substring(2, 5).toUpperCase();
+  return `${prefix}${String(maxSeq + 1).padStart(4, "0")}-${randomSuffix}`;
 }
 
 // 🌟 १ ते ९९९९ अचूक सिक्वेन्शियल पावती नंबर (REC-XXXX-XX-XXXX)
@@ -1166,17 +1167,18 @@ export function generateBillNo(): string {
         list.forEach((b: any) => {
           const bNo = String(b?.billNo || b?.bill_no || "");
           if (bNo.startsWith(prefix)) {
-            const numStr = bNo.replace(prefix, "");
-            const num = parseInt(numStr, 10);
-            if (!isNaN(num) && num > max) max = num;
-          }
-        });
+        const numStr = bNo.replace(prefix, "");
+        const num = parseInt(numStr, 10);
+        if (!isNaN(num) && num > max) max = num;
       }
-    } catch (e) {
-      console.error("Bill number generator error:", e);
-    }
+    });
   }
-  return `${prefix}${String(max + 1).padStart(4, "0")}`;
+} catch (e) {
+  console.error("Bill number generator error:", e);
+}
+}
+const randomSuffix = Math.random().toString(36).substring(2, 5).toUpperCase();
+return `${prefix}${String(max + 1).padStart(4, "0")}-${randomSuffix}`;
 }
 
 export function generateLabSlipNo(): string {

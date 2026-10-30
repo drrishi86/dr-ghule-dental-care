@@ -114,7 +114,7 @@ ${livePassbookUrl}
       const discountVal = Number(extraData?.discount ?? (extraData as any)?.concession ?? 0);
       const treatmentsCost = Number(extraData?.treatmentCharges ?? (patient as any)?.treatmentCharges ?? 0);
 
-      const billNo = extraData?.billNo || "BILL-TODAY";
+      const billNo = extraData?.billNo || (patient as any)?.billNo || (patient as any)?.bill_no || "BILL-TODAY";
       const billDate = extraData?.date || new Date().toISOString().split("T")[0];
 
       // सर्व शुल्कांची गोळाबेरीज
