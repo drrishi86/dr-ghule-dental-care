@@ -687,7 +687,12 @@ export function RegistrationPage() {
       : generateRegistrationId(patients);
     const syncedCost = editingPatient ? fetchPatientTreatmentPlanCost(editingPatient.id) : 0;
     const treatCharges = waiveTreatment ? 0 : (editingPatient ? syncedCost : 0);
-    const totalCharges = consultFee + iopaTotal + treatCharges;
+    
+    // 🌟 PHASE 2 AUDIT FIX: Prevent wiping out historical financial ledger on profile edit
+    const totalCharges = editingPatient 
+      ? Number((editingPatient as any).totalCharges || 0) 
+      : (consultFee + iopaTotal + treatCharges);
+      
     let totalPaid = editingPatient ? Number((editingPatient as any).totalPaid || 0) : 0;
     if (!editingPatient && !waiveConsultation && collectConsultationNow && consultFee > 0) {
       totalPaid += consultFee;
