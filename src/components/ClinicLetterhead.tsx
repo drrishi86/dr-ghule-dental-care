@@ -102,21 +102,21 @@ export function ClinicLetterhead({
       {/* 3. OPTIONAL PATIENT STRIP (Classic Minimal Layout matching Prescription Slip) */}
       {!blankMode && patient && (
         <div className="grid grid-cols-2 gap-2 border-b border-slate-300 py-2 text-xs">
-          <div className="space-y-0.5">
+          <div className="space-y-1">
             <p>
-              <span className="text-slate-500 font-medium text-[11px]">Patient:</span>{" "}
-              <strong className="text-slate-900 font-extrabold text-xs">{patient.name || "—"}</strong>
+              <span className="text-slate-500 font-bold text-[11px] mr-1">Patient:</span>
+              <strong className="text-slate-900 font-black text-[13px]">{patient.name || "—"}</strong>
             </p>
             <p>
-              <span className="text-slate-500 font-medium text-[11px]">Reg ID:</span>{" "}
-              <span className="font-mono font-bold text-slate-800 bg-slate-50 px-1.5 py-0.2 rounded border border-slate-200 text-[10.5px]">
+              <span className="text-slate-500 font-bold text-[11px] mr-1">Reg ID:</span>
+              <span className="font-mono font-extrabold text-indigo-800 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100 text-[11px]">
                 {patient.registrationId || "—"}
               </span>
             </p>
             {episodeId && (
               <p>
-                <span className="text-slate-500 font-medium text-[10px]">Case ID:</span>{" "}
-                <span className="font-mono text-slate-700 text-[10px]">{episodeId}</span>
+                <span className="text-slate-500 font-bold text-[11px] mr-1">Case ID:</span>
+                <span className="font-mono text-slate-700 font-bold text-[11px]">{episodeId}</span>
               </p>
             )}
           </div>
