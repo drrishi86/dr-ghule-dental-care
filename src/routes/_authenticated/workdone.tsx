@@ -1519,7 +1519,7 @@ function WorkdoneClientOnly() {
       setWorkdoneRecords(currentLocalList);
       localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(currentLocalList));
 
-      // २. क्लाऊडला सुरक्षित पाठवणे
+      // 🌟 PHASE 4 AUDIT FIX: Safely queue workdone records if offline
       try {
         const cloudPayload: any = {
           id: String(recordId),
@@ -1538,11 +1538,12 @@ function WorkdoneClientOnly() {
         };
 
         const { error: supaErr } = await supabase.from("workdone").upsert(cloudPayload);
-        if (supaErr) {
-          console.error("Supabase direct upsert error:", supaErr);
-        }
+        if (supaErr) throw supaErr;
       } catch (cloudErr) {
-        console.warn("Cloud network fallback active, local storage preserved:", cloudErr);
+        const qRaw = localStorage.getItem("clinic_pending_sync_queue");
+        const queue = qRaw ? JSON.parse(qRaw) : [];
+        queue.push({ id: `q_${Date.now()}`, table: "workdone", payload: cloudPayload, timestamp: Date.now() });
+        localStorage.setItem("clinic_pending_sync_queue", JSON.stringify(queue));
       }
 
       const hasExtraction = rowsToSave.some((r) => {

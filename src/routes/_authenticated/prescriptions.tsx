@@ -1227,20 +1227,25 @@ export function PrescriptionsPage() {
     localStorage.setItem("clinic_prescriptions_data", JSON.stringify(currentLocalRxs));
     localStorage.setItem("clinic_prescriptions", JSON.stringify(currentLocalRxs));
 
-    // २. सुप्राबेस क्लाउडवर एकच अचूक पे-लोड पाठवणे
+    // 🌟 PHASE 4 AUDIT FIX: Safely queue prescriptions if offline
+    const rxCloudPayload = {
+      id: String(newRx.id),
+      episode_id: currentEpisodeId || null,
+      patient_id: String(patId),
+      patient_name: newRx.patientName || "",
+      date: todayIso,
+      items: newRx.items || [],
+      instructions: newRx.instructions || "",
+      next_visit: newRx.nextVisit || "",
+    };
     try {
-      await supabase.from("prescriptions").upsert({
-        id: String(newRx.id),
-        episode_id: currentEpisodeId || null,
-        patient_id: String(patId),
-        patient_name: newRx.patientName || "",
-        date: todayIso,
-        items: newRx.items || [],
-        instructions: newRx.instructions || "",
-        next_visit: newRx.nextVisit || "",
-      });
+      const { error: supaErr } = await supabase.from("prescriptions").upsert(rxCloudPayload);
+      if (supaErr) throw supaErr;
     } catch (e) {
-      console.warn("Cloud prescription sync fallback active, local storage preserved:", e);
+      const qRaw = localStorage.getItem("clinic_pending_sync_queue");
+      const queue = qRaw ? JSON.parse(qRaw) : [];
+      queue.push({ id: `q_${Date.now()}`, table: "prescriptions", payload: rxCloudPayload, timestamp: Date.now() });
+      localStorage.setItem("clinic_pending_sync_queue", JSON.stringify(queue));
     }
 
     setActivePatientId(patId);
