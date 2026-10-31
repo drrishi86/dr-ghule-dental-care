@@ -178,10 +178,20 @@ async function generateSignedPdfUrl(
   let embeddedPatImg: any = null;
   let embeddedGuardImg: any = null;
 
-  if (signatures.doctor && signatures.doctor.startsWith("data:image")) {
+  if (signatures.doctor) {
     try {
-      embeddedDocImg = await pdfDoc.embedPng(signatures.doctor);
-      annexPage.drawImage(embeddedDocImg, { x: 50, y: signY, width: 95, height: 32 });
+      if (signatures.doctor.startsWith("data:image")) {
+        embeddedDocImg = await pdfDoc.embedPng(signatures.doctor);
+      } else {
+        const signRes = await fetch(signatures.doctor);
+        if (signRes.ok) {
+          const signBuf = await signRes.arrayBuffer();
+          embeddedDocImg = await pdfDoc.embedPng(signBuf);
+        }
+      }
+      if (embeddedDocImg) {
+        annexPage.drawImage(embeddedDocImg, { x: 50, y: signY, width: 95, height: 32 });
+      }
     } catch (e) {}
   }
   annexPage.drawText("Doctor's Signature", { x: 50, y: 50, size: 8, font: fontBold, color: rgb(0.4, 0.4, 0.4) });
@@ -464,9 +474,10 @@ export function ConsentsPage() {
     if (!ctx) return;
 
     const sources = [
-      "/doctor_signature.png",
+      "/ClinicLogo/DoctorSignature.png",
+      "/ClinicLogo/doctor_signature.png",
       "/DoctorSignature.png",
-      "/doctor-signature.png",
+      "/doctor_signature.png",
     ];
 
     const tryLoadImage = (index: number) => {
