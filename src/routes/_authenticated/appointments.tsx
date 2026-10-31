@@ -1722,13 +1722,16 @@ export function AppointmentsPage() {
               </div>
               <div>
                 <label className="block font-bold mb-1">Purpose *</label>
-                <input
-                  list="visit-types-list"
+                <select
                   value={bookVisitType}
                   onChange={(e) => setBookVisitType(e.target.value)}
-                  placeholder="Select or type purpose..."
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-semibold text-slate-700"
-                />
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-semibold text-slate-700 shadow-2xs"
+                >
+                  <option value="Consultation / Check-up">Consultation / Check-up</option>
+                  {VISIT_TYPES.map((vt) => (
+                    <option key={vt} value={vt}>{vt}</option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="block font-bold mb-1">Assigned Doctor *</label>
@@ -1975,13 +1978,16 @@ export function AppointmentsPage() {
                   </div>
                   <div>
                     <label className="block font-bold mb-1">Purpose *</label>
-                    <input
-                      list="visit-types-list"
+                    <select
                       value={bookVisitType}
                       onChange={(e) => setBookVisitType(e.target.value)}
-                      placeholder="Select or type purpose..."
-                      className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-amber-500 font-semibold text-slate-700"
-                    />
+                      className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-amber-500 font-semibold text-slate-700 shadow-2xs"
+                    >
+                      <option value="Consultation / Check-up">Consultation / Check-up</option>
+                      {VISIT_TYPES.map((vt) => (
+                        <option key={vt} value={vt}>{vt}</option>
+                      ))}
+                    </select>
                   </div>
                   <div>
                     <label className="block font-bold mb-1">Assigned Doctor *</label>

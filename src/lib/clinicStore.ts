@@ -3030,6 +3030,7 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
         supabase.from("appointments").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
         supabase.from("consultant_payouts").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
         supabase.from("patient_self_checkins").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
+        supabase.from("staff").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
         // क्लाउड सेटिंग्स मधील लॅब ऑर्डर्स व ट्रॅश पूर्णपणे पुसणे
         supabase.from("clinic_settings").delete().eq("key", "lab_orders"),
         supabase.from("clinic_settings").delete().eq("key", "patient_weights"),

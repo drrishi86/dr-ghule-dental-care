@@ -68,24 +68,7 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December"
 ];
 
-const DEFAULT_STAFF: StaffMember[] = [
-  {
-    id: "staff-1",
-    name: "Pooja (Clinic Assistant)",
-    role: "Dental Assistant",
-    monthlySalary: 12000,
-    contactNumber: "9876543210",
-    joiningDate: "2025-01-15",
-  },
-  {
-    id: "staff-2",
-    name: "Sunita (Receptionist)",
-    role: "Front Desk & Billing",
-    monthlySalary: 10000,
-    contactNumber: "9876543211",
-    joiningDate: "2025-03-01",
-  },
-];
+const DEFAULT_STAFF: StaffMember[] = [];
 
 export function ExpensesView() {
   const [expenses, setExpenses] = useState<ExpenseEntry[]>(() => {
@@ -100,12 +83,12 @@ export function ExpensesView() {
   });
 
   const [staffList, setStaffList] = useState<StaffMember[]>(() => {
-    if (typeof window === "undefined") return DEFAULT_STAFF;
+    if (typeof window === "undefined") return [];
     try {
       const saved = localStorage.getItem(STAFF_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : DEFAULT_STAFF;
+      return saved ? JSON.parse(saved) : [];
     } catch {
-      return DEFAULT_STAFF;
+      return [];
     }
   });
 
