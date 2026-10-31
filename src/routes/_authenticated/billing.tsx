@@ -1228,7 +1228,7 @@ function BillingClientOnly() {
       const pat = Array.isArray(patients) ? patients.find((p) => p && String(p.id) === String(patId)) : undefined;
       if (patId && pat) {
         const safeBillsArray = Array.isArray(bills) ? bills.filter(Boolean) : [];
-        const patientExistingBill = safeBillsArray.find((b) => String(b.patientId || b.patient_id) === String(patId));
+        const patientExistingBill = safeBillsArray.find((b) => String(b.patientId || (b as any).patient_id) === String(patId));
         const actualBillNo = editingBillNo || patientExistingBill?.billNo || (patientExistingBill as any)?.bill_no || (pat as any)?.billNo || (pat as any)?.bill_no || generateBillNo();
         
         let finalBillId = activeBillId || patientExistingBill?.id;

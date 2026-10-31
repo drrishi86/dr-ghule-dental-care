@@ -783,7 +783,7 @@ function WorkdoneClientOnly() {
     });
   };
 
-  const applyWorkdoneProtocol = (protocol: typeof WORKDONE_PROTOCOLS[0]) => {
+  const applyWorkdoneProtocol = (protocol: { id: string; name: string; desc: string; endo?: any }) => {
     if (workLogRows.length === 0) return;
 
     // १. कर्सर असलेली ओळ शोधणे, किंवा पहिली रिकामी ओळ

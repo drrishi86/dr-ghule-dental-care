@@ -1605,7 +1605,7 @@ function TreatmentPlanClientOnly() {
                         <button
                           key={procItem.name}
                           type="button"
-                          onClick={() => applyProtocolPreset({ label: procItem.name, procedure: procItem.name, cost: procItem.cost })}
+                          onClick={() => applyProtocolPreset({ label: procItem.name, procedure: procItem.name })}
                           className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-bold text-xs shadow-2xs transition cursor-pointer border ${
                             usage > 0
                               ? "bg-white hover:bg-blue-100/80 border-blue-300 text-blue-950 font-extrabold"
