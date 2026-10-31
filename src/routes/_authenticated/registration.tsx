@@ -898,6 +898,11 @@ export function RegistrationPage() {
 
     if (targetRoute === "exam") {
       localStorage.setItem("clinic_auto_open_exam", "true");
+      // 🌟 किओस्कवरून आलेली तक्रार असल्यास ती तपासणी मोडलसाठी कायम ठेवणे
+      const pendingKioskCc = localStorage.getItem("clinic_pending_kiosk_chief_complaint");
+      if (pendingKioskCc) {
+        localStorage.setItem("clinic_pending_kiosk_chief_complaint", pendingKioskCc);
+      }
       navigate({ to: "/clinical-records" });
       setTimeout(() => {
         window.dispatchEvent(new Event("clinic_active_patient_changed"));

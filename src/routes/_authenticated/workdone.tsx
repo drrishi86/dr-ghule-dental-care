@@ -944,7 +944,8 @@ function WorkdoneClientOnly() {
       const consentRaw = localStorage.getItem("clinic_active_consent_treatment_items");
       if (consentRaw) {
         const parsed = JSON.parse(consentRaw);
-        if (String(parsed.patientId) === String(pId) && Array.isArray(parsed.items) && parsed.items.length > 0) {
+        // 🌟 कडक पडताळणी: चालू रुग्ण आणि बफरमधील रुग्ण अगदी एकच असेल तरच डेटा भरा, अन्यथा जुना कचरा नष्ट करा
+        if (String(parsed.patientId).trim() === String(pId).trim() && Array.isArray(parsed.items) && parsed.items.length > 0) {
           autoFilledRows = parsed.items.map((item: any, idx: number) => ({
             id: `wrow_${Date.now()}_${idx + 1}`,
             date: todayIso,
@@ -959,6 +960,10 @@ function WorkdoneClientOnly() {
             nextAppointmentSlot: "",
             postOpType: "shared",
           }));
+          // वापरून झाल्यावर ट्रान्सफर बफर रिकामे करा जेणेकरून पुढील रुग्णाला त्रास होणार नाही
+          localStorage.removeItem("clinic_active_consent_treatment_items");
+        } else if (String(parsed.patientId).trim() !== String(pId).trim()) {
+          localStorage.removeItem("clinic_active_consent_treatment_items");
         }
       }
     } catch (e) {
