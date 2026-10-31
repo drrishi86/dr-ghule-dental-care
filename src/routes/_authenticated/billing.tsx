@@ -379,7 +379,7 @@ function BillingClientOnly() {
 
     setConsultationFee(
       targetBill?.consultationFee ?? (targetBill as any)?.consultation_fee ??
-      (pat?.isComplimentary ? 0 : pat?.consultationFee ?? getMasterConsultationFee())
+      (pat ? (pat?.isComplimentary ? 0 : (pat?.consultationFee ?? getMasterConsultationFee())) : 0)
     );
     setIopaFee(
       targetBill?.iopaFee ?? (targetBill as any)?.iopa_fee ??
@@ -702,7 +702,7 @@ function BillingClientOnly() {
       setEditingBillNo(null);
       setActiveBillId(null);
       setCurrentEpisodeId(null);
-      setConsultationFee(getMasterConsultationFee());
+      setConsultationFee(0);
       setIopaFee(0);
       setBillDiscount(0);
       setTreatmentRows([]);
@@ -2050,7 +2050,7 @@ function BillingClientOnly() {
                 <div className="bg-white p-2 rounded-xl border border-slate-200 shadow-2xs">
                   <span className="text-[9px] font-bold text-slate-500 uppercase block">Consult Fee</span>
                   <span className="font-mono font-black text-xs text-slate-800">
-                    ₹{Number(consultationFee) || getMasterConsultationFee()}
+                    ₹{selectedPatientId ? (Number(consultationFee) || 0) : 0}
                   </span>
                 </div>
 

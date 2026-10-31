@@ -1120,8 +1120,7 @@ export function generateRegistrationId(passedPatients?: Patient[]): string {
     }
   }
 
-  const randomSuffix = Math.random().toString(36).substring(2, 5).toUpperCase();
-  return `${prefix}${String(maxSeq + 1).padStart(4, "0")}-${randomSuffix}`;
+  return `${prefix}${String(maxSeq + 1).padStart(4, "0")}`;
 }
 
 // 🌟 १ ते ९९९९ अचूक सिक्वेन्शियल पावती नंबर (REC-XXXX-XX-XXXX)
@@ -1177,8 +1176,7 @@ export function generateBillNo(): string {
   console.error("Bill number generator error:", e);
 }
 }
-const randomSuffix = Math.random().toString(36).substring(2, 5).toUpperCase();
-return `${prefix}${String(max + 1).padStart(4, "0")}-${randomSuffix}`;
+return `${prefix}${String(max + 1).padStart(4, "0")}`;
 }
 
 export function generateLabSlipNo(): string {
@@ -2990,6 +2988,14 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
       "clinic_consultant_overrides",
       "clinic_expenses_data",
       "clinic_expenses",
+      "clinic_staff_directory_data",
+      "clinic_staff_directory",
+      "clinic_staff_salaries_data",
+      "clinic_staff_salaries",
+      "clinic_staff_advances_data",
+      "clinic_staff_advances",
+      "clinic_payroll_records",
+      "clinic_payroll_data",
       
       // नंबर सिक्वेन्स आणि हिस्ट्री काउंटर्स
       "clinic_last_reg_seq",
@@ -3028,6 +3034,8 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
         supabase.from("clinic_settings").delete().eq("key", "lab_orders"),
         supabase.from("clinic_settings").delete().eq("key", "patient_weights"),
         supabase.from("clinic_settings").delete().eq("key", "consultant_overrides"),
+        supabase.from("clinic_settings").delete().eq("key", "staff_directory"),
+        supabase.from("clinic_settings").delete().eq("key", "staff_salaries"),
       ]);
     }
     return { success: true, message: "सर्व मॉड्यूल्स, ट्रीटमेंट प्लॅन्स, लॅब डॉकेट्स आणि प्रिस्क्रिप्शन्स पूर्णपणे १००% फॅक्टरी रिसेट झाले आहेत." };
