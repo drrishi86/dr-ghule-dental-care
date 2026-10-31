@@ -41,6 +41,7 @@ import {
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { IopaInterpretationWidget, IopaFindings } from "@/components/IopaInterpretationWidget";
 
 export const Route = createFileRoute("/_authenticated/reports")({
   component: ReportsPage,
@@ -839,30 +840,60 @@ export function ReportsPage() {
                 </div>
               </div>
 
-              {/* 🌟 3. INDEPENDENT NOTES BOX FOR ACTIVE REPORT TYPE */}
-              <div className="space-y-1.5 bg-blue-50/40 p-3.5 rounded-2xl border border-blue-200">
-                <div className="flex items-center justify-between">
-                  <label className="block font-extrabold text-blue-950 uppercase text-[10.5px] tracking-wider flex items-center gap-1.5">
-                    <FileText className="size-3.5 text-blue-600" />
-                    <span>Observation Notes for: <strong className="text-blue-700 underline">{reportType}</strong></span>
-                  </label>
-                  {reportNotesByType[reportType]?.trim() && (
-                    <span className="text-[9.5px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                      Saved for {reportType} ✓
-                    </span>
-                  )}
+              {/* 🌟 3. INDEPENDENT NOTES BOX / IOPA INTERPRETATION WIDGET FOR ACTIVE REPORT TYPE */}
+              {reportType === "IOPA" ? (
+                <div className="space-y-2">
+                  <IopaInterpretationWidget
+                    initialFindings={(() => {
+                      try {
+                        // Optional: parse back if needed, or leave fresh
+                        return undefined;
+                      } catch {
+                        return undefined;
+                      }
+                    })()}
+                    onChange={(findings: IopaFindings) => {
+                      const formattedSummary = [
+                        findings.crownStatus.length > 0 ? `Crown/Root Status: ${findings.crownStatus.join(", ")}` : "",
+                        findings.calcifications.length > 0 ? `Calcifications: ${findings.calcifications.join(", ")}` : "",
+                        findings.rootArchitecture.length > 0 ? `Root Canal Arch: ${findings.rootArchitecture.join(", ")}` : "",
+                        findings.proximityToStructures.length > 0 ? `Proximity: ${findings.proximityToStructures.join(", ")}` : "",
+                        `Lamina Dura: ${findings.laminaDura}`,
+                        findings.periapicalLesions.length > 0 ? `Periapical Lesions: ${findings.periapicalLesions.join(", ")}` : "",
+                        findings.customNotes ? `Radiographic Impressions: ${findings.customNotes}` : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" | ");
+
+                      setReportNotesByType((prev) => ({ ...prev, IOPA: formattedSummary }));
+                    }}
+                  />
                 </div>
-                <textarea
-                  rows={3}
-                  placeholder={`Type specific diagnostic findings, measurements, or observations for ${reportType}...`}
-                  value={reportNotesByType[reportType] || ""}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setReportNotesByType((prev) => ({ ...prev, [reportType]: val }));
-                  }}
-                  className="w-full rounded-xl border border-slate-300 bg-white p-2.5 outline-none focus:border-blue-600 font-medium text-slate-900 shadow-2xs resize-none text-xs leading-relaxed"
-                />
-              </div>
+              ) : (
+                <div className="space-y-1.5 bg-blue-50/40 p-3.5 rounded-2xl border border-blue-200">
+                  <div className="flex items-center justify-between">
+                    <label className="block font-extrabold text-blue-950 uppercase text-[10.5px] tracking-wider flex items-center gap-1.5">
+                      <FileText className="size-3.5 text-blue-600" />
+                      <span>Observation Notes for: <strong className="text-blue-700 underline">{reportType}</strong></span>
+                    </label>
+                    {reportNotesByType[reportType]?.trim() && (
+                      <span className="text-[9.5px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                        Saved for {reportType} ✓
+                      </span>
+                    )}
+                  </div>
+                  <textarea
+                    rows={3}
+                    placeholder={`Type specific diagnostic findings, measurements, or observations for ${reportType}...`}
+                    value={reportNotesByType[reportType] || ""}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setReportNotesByType((prev) => ({ ...prev, [reportType]: val }));
+                    }}
+                    className="w-full rounded-xl border border-slate-300 bg-white p-2.5 outline-none focus:border-blue-600 font-medium text-slate-900 shadow-2xs resize-none text-xs leading-relaxed"
+                  />
+                </div>
+              )}
 
               {/* File Upload Area */}
               <div className="space-y-1.5">
