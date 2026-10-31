@@ -376,13 +376,15 @@ export function GlobalVoiceTyping() {
         updatedValue = spokenText.replace(/[^0-9.]/g, "");
       } else {
         // औषधे, आजार व मराठी नावांचे शुद्धीकरण
+        // 🌟 BUG FIX: Standard <input> fields break with "\n". Only use newlines for <textarea>.
         const formattedSpoken = applyClinicalVocabulary(spokenText);
         const currentVal = targetEl.value ? targetEl.value.trim() : "";
         let combined = "";
         if (currentVal) {
-          combined = currentVal.endsWith("\n")
+          const separator = targetEl.tagName === "TEXTAREA" ? "\n" : " ";
+          combined = currentVal.endsWith(separator.trim())
             ? `${currentVal}${formattedSpoken}`
-            : `${currentVal}\n${formattedSpoken}`;
+            : `${currentVal}${separator}${formattedSpoken}`;
         } else {
           combined = formattedSpoken;
         }

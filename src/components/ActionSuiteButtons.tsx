@@ -100,7 +100,14 @@ export function ActionSuiteButtons({
   };
 
   const handleConfirmDelete = () => {
-    const expectedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
+    // 🌟 BUG FIX: Removed hardcoded "ADMIN123" fallback which compromises security on new devices.
+    const expectedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY);
+    if (!expectedPassword) {
+      alert("Admin password not configured on this device. Please set it securely in Master Settings.");
+      setShowDeleteModal(false);
+      return;
+    }
+    
     if (adminPasswordInput !== expectedPassword) {
       setPasswordError(true);
       // 🌟 Clean input on error to prevent confusion
