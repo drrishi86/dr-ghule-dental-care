@@ -28,7 +28,7 @@ export function resolveClinicalTreatmentOptions(
   // Ensure toothData is always an object even if passed as undefined
   const safeData = toothData || {};
   const surfs = Array.isArray(safeData.cariousSurfaces) ? safeData.cariousSurfaces : [];
-  const text = `${safeData.notes || ""} ${toothData.conditionTag || ""}`.toLowerCase();
+  const text = `${safeData.notes || ""} ${safeData.conditionTag || ""}`.toLowerCase();
   const isTender = Boolean(safeData.tender);
   const surfCount = surfs.length;
   const shortSurfs = surfs.map((s) => s[0]).join("");
@@ -331,20 +331,8 @@ export function resolveClinicalTreatmentOptions(
     ],
   };
 }
-// -------------------------------------------------------------------------
-  // 15. SAFE FALLBACK
-  // -------------------------------------------------------------------------
-  return {
-    provisionalDiagnosis: "Clinical Examination / Observation",
-    primary: { procedure: "Consultation", defaultCost: getLiveCost("Consultation"), category: "Conservative" },
-    alternatives: [
-      { procedure: "Scaling", defaultCost: getLiveCost("Scaling"), category: "Maintenance" },
-      { procedure: "IOPA Radiograph", defaultCost: getLiveCost("IOPA Radiograph"), category: "Conservative" },
-    ],
-  };
-} // <--- हे मुख्य 'resolveClinicalTreatmentOptions' फंक्शनचे शेवटचे कव्र्ली ब्रेस (}) आहे
 
-// 🌟 [इथे हा नवीन कोड पेस्ट करा]: IOPA Findings Integration Extension
+// 🌟 IOPA Findings Integration Extension
 export function resolveIopaEnhancedTreatmentOptions(
   toothNo: string,
   iopaFindings: {
@@ -355,7 +343,6 @@ export function resolveIopaEnhancedTreatmentOptions(
   masterCatalog: { name: string; cost: number }[] = []
 ): ClinicalRuleResult | null {
   const lesions = iopaFindings.periapicalLesions || [];
-  const arch = iopaFindings.rootArchitecture || [];
   const crown = iopaFindings.crownStatus || [];
 
   const getLiveCost = (procName: string): number => {
