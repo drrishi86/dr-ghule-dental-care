@@ -371,7 +371,6 @@ export function ReportsPage() {
       return;
     }
 
-    setIsUploadModalOpen(false); 
     setLoading(true);
 
     const finalFileUrls: string[] = [];
@@ -383,9 +382,13 @@ export function ReportsPage() {
           const publicUrl = await uploadClinicAssetToStorage(blob, "iopa");
           if (publicUrl) {
             finalFileUrls.push(publicUrl);
+          } else {
+            // नेटवर्क ऑफलाइन असल्यास किंवा स्टोरेज अपलोड न झाल्यास डेटा यूआरएल सुरक्षित ठेवणे
+            finalFileUrls.push(file.url);
           }
         } catch (err) {
-          console.error("File upload failed", err);
+          console.error("File upload failed, using fallback:", err);
+          finalFileUrls.push(file.url);
         }
       } else {
         finalFileUrls.push(file.url);

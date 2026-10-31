@@ -306,7 +306,7 @@ export function ConsentsPage() {
 
   const [activeSignRole, setActiveSignRole] = useState<"doctor" | "patient" | "guardian">("doctor");
   const [signatures, setSignatures] = useState<MultiSignatures>({
-    doctor: "",
+    doctor: "/DoctorSignature.png",
     patient: "",
     guardian: "",
   });
@@ -475,15 +475,12 @@ export function ConsentsPage() {
       setActivePatientId(lockedId);
       refreshActiveTreatmentItems(lockedId);
     }
-    setActiveSignRole("doctor");
-    setSignatures({ doctor: "", patient: "", guardian: "" });
+    setActiveSignRole("patient");
+    const defaultDocSign = "/DoctorSignature.png";
+    setSignatures({ doctor: defaultDocSign, patient: "", guardian: "" });
     setIsModalOpen(true);
     setTimeout(() => {
-      const canvas = canvasRef.current;
-      if (canvas) {
-        const ctx = canvas.getContext("2d");
-        if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
-      }
+      loadSignatureOnCanvas("");
     }, 100);
   };
 
