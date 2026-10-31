@@ -447,10 +447,42 @@ export function ConsentsPage() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (!dataUrl) return;
     const img = new Image();
+    img.crossOrigin = "anonymous";
     img.onload = () => {
-      ctx.drawImage(img, 0, 0);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     };
     img.src = dataUrl;
+  };
+
+  // 🌟 दोन्ही डॉक्टरांची सही स्वतंत्रपणे क्रॉप करून कॅनव्हासवर आणणे
+  const loadDoctorPresetSignature = (doctor: "dr_hrishikesh" | "dr_ashwini") => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // डॉक्टर सिग्नेचर इमेजच्या दोन बाजू (डावी: डॉ. हृषीकेश, उजवी: डॉ. अश्विनी)
+      const srcX = doctor === "dr_hrishikesh" ? 0 : img.width / 2;
+      const srcWidth = img.width / 2;
+      const srcHeight = img.height;
+
+      // कॅनव्हासच्या मध्यभागी व्यवस्थित स्केल करणे
+      const scale = Math.min((canvas.width * 0.7) / srcWidth, (canvas.height * 0.75) / srcHeight);
+      const drawW = srcWidth * scale;
+      const drawH = srcHeight * scale;
+      const destX = (canvas.width - drawW) / 2;
+      const destY = (canvas.height - drawH) / 2;
+
+      ctx.drawImage(img, srcX, 0, srcWidth, srcHeight, destX, destY, drawW, drawH);
+      const signatureDataUrl = canvas.toDataURL("image/png");
+      setSignatures((prev) => ({ ...prev, doctor: signatureDataUrl }));
+    };
+    img.src = "/DoctorSignature.png";
   };
 
   const isCanvasBlank = (canvas: HTMLCanvasElement): boolean => {
@@ -484,13 +516,12 @@ export function ConsentsPage() {
       setActivePatientId(lockedId);
       refreshActiveTreatmentItems(lockedId);
     }
-    setActiveSignRole("patient");
-    const defaultDocSign = "/DoctorSignature.png";
-    setSignatures({ doctor: defaultDocSign, patient: "", guardian: "" });
+    setActiveSignRole("doctor");
+    setSignatures({ doctor: "", patient: "", guardian: "" });
     setIsModalOpen(true);
     setTimeout(() => {
-      loadSignatureOnCanvas("");
-    }, 100);
+      loadDoctorPresetSignature("dr_hrishikesh");
+    }, 150);
   };
 
   const handleEditConsent = (consent: ConsentRecord) => {
@@ -1140,18 +1171,42 @@ export function ConsentsPage() {
                   <div className="flex items-center gap-1.5">
                     <span className="text-[11px] font-bold text-slate-700 uppercase">स्वाक्षरीकर्ता निवडा:</span>
                     <div className="inline-flex rounded-lg bg-slate-200/80 p-0.5">
+                      {/* 🌟 १. डॉ. हृषीकेश घुले - निवडताच त्यांची सही कॅनव्हासवर लोड होईल */}
                       <button
                         type="button"
-                        onClick={() => handleRoleChange("doctor")}
+                        onClick={() => {
+                          handleRoleChange("doctor");
+                          loadDoctorPresetSignature("dr_hrishikesh");
+                        }}
                         className={`px-3 py-1 rounded-md text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 ${
                           activeSignRole === "doctor"
-                            ? "bg-white text-slate-900 shadow-xs"
+                            ? "bg-white text-blue-900 shadow-xs ring-1 ring-blue-300"
                             : "text-slate-600 hover:text-slate-900"
                         }`}
+                        title="डॉ. हृषीकेश घुले यांची डिजिटल स्वाक्षरी निवडा"
                       >
                         <Stethoscope className="size-3.5 text-blue-600" />
-                        <span>१. डॉक्टर स्वाक्षरी</span>
+                        <span>१. डॉ. हृषीकेश घुले</span>
                         {signatures.doctor && <span className="size-1.5 rounded-full bg-blue-500" />}
+                      </button>
+
+                      {/* 🌟 १. डॉ. अश्विनी घुले - निवडताच त्यांची सही कॅनव्हासवर लोड होईल */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleRoleChange("doctor");
+                          loadDoctorPresetSignature("dr_ashwini");
+                        }}
+                        className={`px-3 py-1 rounded-md text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                          activeSignRole === "doctor"
+                            ? "bg-white text-indigo-900 shadow-xs ring-1 ring-indigo-300"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                        title="डॉ. अश्विनी घुले यांची डिजिटल स्वाक्षरी निवडा"
+                      >
+                        <Stethoscope className="size-3.5 text-indigo-600" />
+                        <span>१. डॉ. अश्विनी घुले</span>
+                        {signatures.doctor && <span className="size-1.5 rounded-full bg-indigo-500" />}
                       </button>
 
                       <button
@@ -1191,6 +1246,32 @@ export function ConsentsPage() {
                     सध्याची सही क्लिअर करा ({activeSignRole})
                   </button>
                 </div>
+
+                {/* 🌟 ज्या डॉक्टरांची सही हवी असेल त्यांची सही लोड करण्यासाठी क्विक बटन्स */}
+                {activeSignRole === "doctor" && (
+                  <div className="flex items-center justify-between p-2 rounded-xl bg-blue-50/80 border border-blue-200">
+                    <span className="text-[10.5px] font-extrabold text-blue-950 uppercase tracking-wider flex items-center gap-1.5">
+                      <Stethoscope className="size-3.5 text-blue-600" />
+                      स्वाक्षरी निवडा (Preloaded Signature):
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => loadDoctorPresetSignature("dr_hrishikesh")}
+                        className="px-2.5 py-1 bg-white hover:bg-blue-100 text-blue-900 rounded-lg text-xs font-bold border border-blue-300 shadow-2xs transition cursor-pointer flex items-center gap-1"
+                      >
+                        <span>✓ डॉ. हृषीकेश घुले</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => loadDoctorPresetSignature("dr_ashwini")}
+                        className="px-2.5 py-1 bg-white hover:bg-blue-100 text-blue-900 rounded-lg text-xs font-bold border border-blue-300 shadow-2xs transition cursor-pointer flex items-center gap-1"
+                      >
+                        <span>✓ डॉ. अश्विनी घुले</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Digital Signature Canvas */}
                 <div className="relative rounded-xl border-2 border-dashed border-indigo-300 bg-white overflow-hidden shadow-inner w-full flex justify-center">
