@@ -531,7 +531,7 @@ export function detectRequiredConsentForms(proceduresList: { procedure: string }
     if (text.includes("denture") || text.includes("rpd") || text.includes("bps") || text.includes("कवळी")) {
       detectedKeys.add("denture");
     }
-    if (text.includes("extraction") || text.includes("surgical") || text.includes("disimpaction")) {
+    if (text.includes("extraction") || (text.includes("surgical") && !text.includes("surgical endo")) || text.includes("disimpaction") || text.includes("impaction")) {
       detectedKeys.add("extraction");
     }
     if (text.includes("implant")) {

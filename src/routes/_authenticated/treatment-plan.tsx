@@ -1082,6 +1082,37 @@ function TreatmentPlanClientOnly() {
       }
 
       const effectiveTreatmentCharge = Number(preferredFinalCost > 0 ? preferredFinalCost : finalTreatmentCost) || 0;
+
+      // 🌟 कन्सल्टंट केस असल्यास थेट Payout लेजरमध्ये अचूक नोंद करणे
+      if (isConsultantCase && patId) {
+        try {
+          const cleanDocName = consultantDoctorName.split(" (")[0];
+          const matchedC = consultantsList.find((c: any) => c.name === cleanDocName || `${c.name} (${c.specialty})` === consultantDoctorName);
+          const pType = matchedC?.payoutType || (matchedC?.fixedFee ? "fixed" : "percentage");
+          const rate = pType === "percentage" ? (matchedC?.defaultSharePercent || 35) : 0;
+          const fixed = pType === "fixed" ? (matchedC?.fixedFee || 0) : 0;
+          const fee = pType === "percentage" 
+            ? Math.round((effectiveTreatmentCharge * rate) / 100)
+            : fixed;
+          const retained = Math.max(0, effectiveTreatmentCharge - fee);
+
+          await supabase.from("consultant_payouts").upsert({
+            id: `payout_tp_${planId}`,
+            episode_id: currentEpisodeId || null,
+            patient_id: patId,
+            consultant_name: cleanDocName,
+            total_treatment_fee: effectiveTreatmentCharge,
+            payout_type: pType,
+            payout_rate: rate,
+            consultant_fee: fee,
+            clinic_retained_amount: retained,
+            payment_status: "pending",
+            updated_at: new Date().toISOString(),
+          });
+        } catch (cErr) {
+          console.warn("Consultant payout sync warning:", cErr);
+        }
+      }
       
       const updatedPatients = patients.map((p) => {
         if (String(p.id) === String(patId)) {
@@ -2218,11 +2249,11 @@ function TreatmentPlanClientOnly() {
                               ₹{viewingPlan.patientPreferredEstimatedTotal ?? viewingPlan.estimatedTotal}
                             </span>
                           </div>
-                          {(viewingPlan.patientPreferredDiscount ?? viewingPlan.discount) > 0 && (
+                          {Number(viewingPlan.patientPreferredDiscount || viewingPlan.discount || 0) > 0 && (
                             <div className="flex justify-between p-1.5 border-b border-slate-300 text-rose-700 font-bold">
                               <span>Special Concession / Discount:</span>
                               <span className="font-mono">
-                                -₹{viewingPlan.patientPreferredDiscount ?? viewingPlan.discount}
+                                -₹{viewingPlan.patientPreferredDiscount || viewingPlan.discount}
                               </span>
                             </div>
                           )}
