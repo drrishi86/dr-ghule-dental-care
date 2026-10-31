@@ -45,10 +45,16 @@ export function FollowUpModal({
     () => defaultPatient || null
   );
   const [searchTerm, setSearchTerm] = useState("");
+  // 🌟 BUG FIX: Prevent UTC Timezone Date-Shift for India (IST)
+  const getLocalIsoDate = (dateObj: Date): string => {
+    const offset = dateObj.getTimezoneOffset() * 60000;
+    return new Date(dateObj.getTime() - offset).toISOString().slice(0, 10);
+  };
+
   const [followUpDate, setFollowUpDate] = useState<string>(() => {
     const d = new Date();
     d.setDate(d.getDate() + 7);
-    return d.toISOString().slice(0, 10);
+    return getLocalIsoDate(d);
   });
   const [followUpTimeSlot, setFollowUpTimeSlot] = useState("10:30 AM");
   const [followUpNotes, setFollowUpNotes] = useState(
@@ -68,17 +74,17 @@ export function FollowUpModal({
   const addDays = (days: number): string => {
     const d = new Date();
     d.setDate(d.getDate() + days);
-    return d.toISOString().slice(0, 10);
+    return getLocalIsoDate(d);
   };
   const addMonths = (months: number): string => {
     const d = new Date();
     d.setMonth(d.getMonth() + months);
-    return d.toISOString().slice(0, 10);
+    return getLocalIsoDate(d);
   };
-  const addYears = (years: number): string => {
-    const d = new Date();
+  const addYears = (years: number, baseDate?: string): string => {
+    const d = baseDate ? new Date(baseDate) : new Date();
     d.setFullYear(d.getFullYear() + years);
-    return d.toISOString().slice(0, 10);
+    return getLocalIsoDate(d);
   };
 
   const shortTermPresets: RecallPreset[] = [
@@ -418,9 +424,10 @@ export function FollowUpModal({
                 value={repeatYears}
                 onChange={(e) => {
                   const yrs = Number(e.target.value);
-                  setRepeatYears(yrs);
-                  setFollowUpDate(addYears(yrs));
-                }}
+                setRepeatYears(yrs);
+                // 🌟 BUG FIX: Calculate repeat years strictly from the currently chosen date, not today!
+                setFollowUpDate(addYears(yrs, followUpDate));
+              }}
                 className="rounded-lg border border-indigo-300 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-bold text-indigo-700 outline-none focus:border-indigo-500"
               >
                 <option value={1}>1 Year</option>
