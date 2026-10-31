@@ -378,14 +378,18 @@ export function PrescriptionsPage() {
   };
 
   const calculateTargetRecallDate = (): string => {
-    if (specificRecallDate) return specificRecallDate;
+    if (specificRecallDate && specificRecallDate.trim()) return specificRecallDate.trim();
     if (recallPeriodPreset === "No strict recall") return "No strict recall";
     const d = new Date();
-    if (recallPeriodPreset === "1 week") d.setDate(d.getDate() + 7);
-    else if (recallPeriodPreset === "2 weeks") d.setDate(d.getDate() + 14);
-    else if (recallPeriodPreset === "1 month") d.setMonth(d.getMonth() + 1);
-    else if (recallPeriodPreset === "3 months") d.setMonth(d.getMonth() + 3);
-    else if (recallPeriodPreset === "6 months") d.setMonth(d.getMonth() + 6);
+    const presetLower = (recallPeriodPreset || "").toLowerCase();
+    if (presetLower.includes("3 day")) d.setDate(d.getDate() + 3);
+    else if (presetLower.includes("5 day")) d.setDate(d.getDate() + 5);
+    else if (presetLower.includes("1 week") || presetLower.includes("7 day")) d.setDate(d.getDate() + 7);
+    else if (presetLower.includes("2 week") || presetLower.includes("14 day")) d.setDate(d.getDate() + 14);
+    else if (presetLower.includes("1 month") || presetLower.includes("30 day")) d.setMonth(d.getMonth() + 1);
+    else if (presetLower.includes("3 month")) d.setMonth(d.getMonth() + 3);
+    else if (presetLower.includes("6 month")) d.setMonth(d.getMonth() + 6);
+    else d.setDate(d.getDate() + 7);
     return d.toISOString().split("T")[0];
   };
 

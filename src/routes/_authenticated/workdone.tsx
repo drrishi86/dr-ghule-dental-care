@@ -1279,7 +1279,7 @@ function WorkdoneClientOnly() {
         registrationId: activePatient.registrationId,
         toothNo: row.toothNo || "General",
         labName: row.selectedLabName || labListMaster[0] || "Commercial Lab",
-        prosthesisType: row.selectedProsthesis || prosthListMaster[0] || "Dental Prosthesis",
+        prosthesisType: row.selectedProsthesis || (row as any).prosthesisType || (row as any).prosthesis || prosthListMaster[0] || "Dental Prosthesis",
         shade: row.selectedShade || "A2",
         dispatchDate: row.labDispatchDate,
         expectedDate: row.labExpectedDate,
@@ -1563,8 +1563,11 @@ function WorkdoneClientOnly() {
       });
       if (hasExtraction) {
         try {
-          const extDate = new Date(newRecord.date || todayIso);
-          const recallDateObj = new Date(extDate);
+          const rawDate = newRecord.date || todayIso;
+          const parsedParts = String(rawDate).includes("/") ? rawDate.split("/").reverse().join("-") : rawDate;
+          const extDate = new Date(parsedParts);
+          const validDate = isNaN(extDate.getTime()) ? new Date() : extDate;
+          const recallDateObj = new Date(validDate);
           recallDateObj.setDate(recallDateObj.getDate() + 75);
           const autoRecallDate = recallDateObj.toISOString().split("T")[0];
           const autoApptId = `appt_rehab_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
