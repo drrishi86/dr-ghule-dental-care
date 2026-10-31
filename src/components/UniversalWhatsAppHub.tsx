@@ -373,7 +373,8 @@ export function UniversalWhatsAppHub({
       alert("रुग्णाचा मोबाईल नंबर उपलब्ध नाही.");
       return;
     }
-    const cleanMobile = currentPatient.mobile.replace(/\D/g, "").slice(-10);
+    // 🌟 BUG FIX: Cast mobile to String to prevent React Tree Crash (WSOD) if the database ever returns a numeric type
+    const cleanMobile = String(currentPatient.mobile).replace(/\D/g, "").slice(-10);
     if (cleanMobile.length !== 10) {
       alert("अवैध मोबाईल नंबर! कृपया रुग्णाचा १० अंकी मोबाईल नंबर तपासा.");
       return;

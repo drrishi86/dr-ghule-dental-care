@@ -56,10 +56,14 @@ export function LiveSessionSecurity() {
     // Whitelist rules:
     // 1. Receptionist - PC
     if (r.includes("reception") && devType === "PC") return true;
-    // 2. Dr. Hrishikesh - PC or Mobile
+    
+    // 🌟 BUG FIX: RBAC Logic Flaw. Explicitly check specific restrictions BEFORE generic roles to prevent authorization bypass.
+    if (n.includes("ashwini")) {
+      return devType === "Mobile"; 
+    }
+    
+    // 2. Dr. Hrishikesh / Other Dentists
     if (n.includes("hrishikesh") || r.includes("dentist")) return true;
-    // 3. Dr. Ashwini - Mobile
-    if (n.includes("ashwini") && devType === "Mobile") return true;
 
     return false;
   };
