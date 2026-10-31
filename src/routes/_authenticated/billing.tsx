@@ -1155,17 +1155,26 @@ function BillingClientOnly() {
 
       const activePat = patients.find(p => String(p.id) === String(fastCollectBill.patientId));
       if (activePat) {
+        // 🌟 BUG FIX: Recalculate exact balance strictly from all updated bills to prevent overpayment bleeding across unrelated bills
+        const patAllBills = updatedBills.filter(b => String(b.patientId) === String(activePat.id));
+        const exactTotalCharges = patAllBills.reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0);
+        const exactTotalPaid = patAllBills.reduce((sum, b) => sum + (Number(b.paidAmount) || 0), 0);
+        const safeOutstanding = Math.max(0, exactTotalCharges - exactTotalPaid);
+
         const updatedPat = {
           ...activePat,
-          totalPaid: (Number(activePat.totalPaid) || 0) + collectNum,
-          outstandingBalance: Math.max(0, (Number(activePat.outstandingBalance) || 0) - collectNum)
+          totalCharges: exactTotalCharges,
+          totalPaid: exactTotalPaid,
+          outstandingBalance: safeOutstanding
         };
+        
         const updatedPts = patients.map(p => String(p.id) === String(updatedPat.id) ? updatedPat : p);
         setPatients(updatedPts as any);
         try { localStorage.setItem("clinic_patients_data", JSON.stringify(updatedPts)); } catch {}
         supabase.from("patients").update({
-          total_paid: updatedPat.totalPaid,
-          outstanding_balance: updatedPat.outstandingBalance
+          total_charges: exactTotalCharges,
+          total_paid: exactTotalPaid,
+          outstanding_balance: safeOutstanding
         }).eq("id", updatedPat.id).then();
         window.dispatchEvent(new Event("clinic_active_patient_changed"));
       }

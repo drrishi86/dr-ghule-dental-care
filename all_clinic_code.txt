@@ -108,13 +108,19 @@ export function ActionSuiteButtons({
     const expectedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
     if (adminPasswordInput !== expectedPassword) {
       setPasswordError(true);
+      // ðŸŒŸ Clean input on error to prevent confusion
+      setAdminPasswordInput(""); 
       return;
     }
+    
+    // ðŸŒŸ Ensure complete state reset before firing delete action
     setShowDeleteModal(false);
     setAdminPasswordInput("");
     setPasswordError(false);
+    
     if (onDelete) {
-      onDelete();
+      // Use setTimeout to ensure modal unmounts cleanly before heavy delete operations
+      setTimeout(() => onDelete(), 50);
     }
   };
 
@@ -1074,9 +1080,10 @@ import {
 const WORD_TO_DIGIT_MAP: Record<string, string> = {
   zero: "0", oh: "0", one: "1", won: "1", two: "2", to: "2", too: "2",
   three: "3", four: "4", for: "4", five: "5", six: "6", seven: "7",
-  eight: "8", ate: "8", nine: "9",
+  eight: "8", ate: "8", nine: "9", ten: "10", twenty: "20", thirty: "30", forty: "40", fifty: "50", sixty: "60",
   à¤¶à¥‚à¤¨à¥à¤¯: "0", à¤à¤•: "1", à¤¦à¥‹à¤¨: "2", à¤¤à¥€à¤¨: "3", à¤šà¤¾à¤°: "4", à¤ªà¤¾à¤š: "5",
-  à¤¸à¤¹à¤¾: "6", à¤¸à¤¾à¤¤: "7", à¤†à¤ : "8", à¤¨à¤Š: "9", à¤¦à¤¹à¤¾: "10"
+  à¤¸à¤¹à¤¾: "6", à¤¸à¤¾à¤¤: "7", à¤†à¤ : "8", à¤¨à¤Š: "9", à¤¦à¤¹à¤¾: "10",
+  à¤µà¥€à¤¸: "20", à¤¤à¥€à¤¸: "30", à¤šà¤¾à¤³à¥€à¤¸: "40", à¤ªà¤¨à¥à¤¨à¤¾à¤¸: "50", à¤¸à¤¾à¤ : "60", à¤¸à¤¤à¥à¤¤à¤°: "70", à¤à¤‚à¤¶à¥€: "80", à¤¨à¤µà¥à¤µà¤¦: "90", à¤¶à¤‚à¤­à¤°: "100"
 };
 
 function parseToothNotation(text: string): string {
@@ -2690,8 +2697,11 @@ export const generateClinicWhatsAppMessage = (
   extraData?: ClinicalDispatchExtraData
 ): string => {
   if (!patient) return "";
-  const name = patient.name;
-  const regId = (patient as any).reg_number || patient.registrationId || "REG-PATIENT";
+  
+  // ðŸŒŸ BUG FIX: Safe Fallbacks to prevent Null Rendering Crashes
+  const name = patient.name || "Patient";
+  const rawRegId = (patient as any).reg_number || patient.registrationId;
+  const regId = rawRegId ? String(rawRegId).trim() : "REG-PENDING";
   const balance = Number((patient as any).outstandingBalance || 0);
 
   switch (typeKey) {
@@ -9127,15 +9137,21 @@ export function AnalysisPage() {
   const netClinicMargin = totalRevenueCollected - totalClinicExpenses;
 
   const dayEndStats = useMemo(() => {
+    // ðŸŒŸ BUG FIX: Timezone-safe local ISO string generation for exact matching
+    const getLocalIsoString = (dateObj: Date) => {
+      const offset = dateObj.getTimezoneOffset() * 60000;
+      return new Date(dateObj.getTime() - offset).toISOString().split("T")[0];
+    };
+
     const matchedReceipts = receipts.filter((r) => {
       const rDate = parseClinicDate(r.date, r.isoDate || r.created_at);
       if (!rDate) return false;
-      return rDate.toISOString().split("T")[0] === cashCloseDate;
+      return getLocalIsoString(rDate) === cashCloseDate;
     });
     const matchedExpenses = expenses.filter((e) => {
       const eDate = parseClinicDate(e.date, e.isoDate || e.created_at);
       if (!eDate) return false;
-      return eDate.toISOString().split("T")[0] === cashCloseDate;
+      return getLocalIsoString(eDate) === cashCloseDate;
     });
     let cashTotal = 0;
     let upiTotal = 0;
@@ -13953,6 +13969,22 @@ function BillingClientOnly() {
           setTreatmentPlans(safePlans);
           try { localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(safePlans)); } catch { }
         }
+
+        // ðŸŒŸ BUG FIX: Fetch Procedures Master to prevent blank dropdowns on new devices
+        const { data: procData } = await supabase
+          .from("clinic_settings")
+          .select("value")
+          .eq("key", "procedures")
+          .maybeSingle();
+        
+        if (procData?.value && Array.isArray(procData.value)) {
+          const validProcs = procData.value.map((p: any) => ({
+            name: typeof p === "string" ? p : p.name,
+            cost: typeof p === "object" ? Number(p.cost ?? p.defaultCost ?? 1000) : 1000
+          }));
+          try { localStorage.setItem("clinic_procedures_master", JSON.stringify(validProcs)); } catch { }
+        }
+
       } catch (e) {
         console.error("Cloud billing sync error:", e);
       } finally {
@@ -39254,7 +39286,10 @@ function TreatmentPlanClientOnly() {
   const estimatedTotalCost = procedureRows.reduce((sum, item) => sum + (Number(item.cost) || 0), 0);
   const finalTreatmentCost = Math.max(0, estimatedTotalCost - (Number(discountAmount) || 0));
   const preferredEstimatedTotal = patientPreferredRows.reduce((sum, item) => sum + (Number(item.cost) || 0), 0);
-  const preferredFinalCost = Math.max(0, preferredEstimatedTotal - (Number(discountAmount) || 0));
+  
+  // ðŸŒŸ BUG FIX: Use patientPreferredDiscount if explicitly set in historical data, else fallback to standard discount
+  const effectivePrefDiscount = patientPreferredDiscount > 0 ? patientPreferredDiscount : discountAmount;
+  const preferredFinalCost = Math.max(0, preferredEstimatedTotal - (Number(effectivePrefDiscount) || 0));
 
   const handleSaveTreatmentPlan = async (proceedToConsent: boolean = false) => {
     const patId = selectedPatientId || (typeof getActivePatientId === "function" ? getActivePatientId() : "") || (patients.length > 0 ? patients[0].id : "");
