@@ -706,11 +706,13 @@ export function RegistrationPage() {
       finalReferredBy = "Friend";
     }
 
-    // जर रुग्णाचा DOB नसेल तर भरलेल्या वयावरून अंदाजे जन्मतारीख तयार करणे
+    // जर रुग्णाचा DOB नसेल तर भरलेल्या वयावरून अंदाजे जन्मतारीख तयार करणे (Safe Calculation)
     let finalDob = dob;
-    if (!finalDob && age !== "") {
+    if (!finalDob && age !== "" && Number(age) > 0) {
       const birthYear = new Date().getFullYear() - Number(age);
       finalDob = `${birthYear}-01-01`;
+    } else if (age === "" || Number(age) <= 0) {
+      finalDob = "";
     }
 
     const patientRecord: any = {

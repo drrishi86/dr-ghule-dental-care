@@ -165,8 +165,22 @@ _Thank you for choosing Dr. Ghule Dental Care!_
 📍 Tathagat Chowk, Ambajogai · 📞 ${CLINIC_PHONE}`;
     }
 
-    case "due_reminder":
-      return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nThis is a gentle statement regarding your pending balance:\n\n💰 *Due Amount:* ₹${balance.toLocaleString("en-IN")}\n\n📲 *Direct UPI Payment Link:*\nupi://pay?pa=${UPI_ID}&pn=DrGhuleDental&am=${balance}&tn=${regId}\n\nAlternatively, you can transfer to 9067801333. Thank you!`;
+    case "due_reminder": {
+      // 🌟 Live Check: Fetch exact balance from master bills to avoid cached zeroes
+      let exactDue = balance;
+      try {
+        const billsRaw = localStorage.getItem("clinic_bills_data");
+        if (billsRaw) {
+          const allBills = JSON.parse(billsRaw);
+          const patBills = allBills.filter((b: any) => String(b.patientId) === String(patient.id));
+          if (patBills.length > 0) {
+            exactDue = patBills.reduce((sum: number, b: any) => sum + (Number(b.balanceDue) || 0), 0);
+          }
+        }
+      } catch (e) {}
+
+      return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nThis is a gentle statement regarding your pending balance:\n\nðŸ’° *Due Amount:* â‚¹${exactDue.toLocaleString("en-IN")}\n\nðŸ“² *Direct UPI Payment Link:*\nupi://pay?pa=${UPI_ID}&pn=DrGhuleDental&am=${exactDue}&cu=INR&tn=${regId}\n\nAlternatively, you can transfer to 9067801333. Thank you!`;
+    }
 
     case "cleared_receipt":
       return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nYour treatment payment has been successfully recorded.\n\n✅ *Status:* Nil Balance (All Dues Cleared)\n🧾 *GST Note:* Healthcare services exempt under SAC 999312.\n\nThank you! Dr. Ghule Dental Care, Ambajogai.`;

@@ -772,14 +772,22 @@ function ClinicalRecordsClientOnly() {
       const key = toothNo.toString();
       const existing = odontogramData[key];
 
+      // जर तोच दात पुन्हा क्लिक केला (Deselect / Unfocus)
       if (activeTooth === toothNo) {
         const hasSurfaces = existing?.cariousSurfaces && existing.cariousSurfaces.length > 0;
         const hasNotes = Boolean(existing?.notes?.trim());
         const isTender = Boolean(existing?.tender);
 
+        // जर दातावर कोणतीही माहिती नसेल, तर तो डेटाबेसमधून कायमचा डिलीट करा
         if (!hasSurfaces && !hasNotes && !isTender) {
           const copy = { ...odontogramData };
           delete copy[key];
+          setOdontogramData(copy);
+          broadcastChartedTeeth(copy);
+        } else {
+          // माहिती असेल पण अन-फोकस करायचे असेल
+          const copy = { ...odontogramData };
+          copy[key] = { ...existing, selected: true }; // Keep it strictly selected if data exists
           setOdontogramData(copy);
           broadcastChartedTeeth(copy);
         }
