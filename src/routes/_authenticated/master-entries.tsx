@@ -727,10 +727,11 @@ export function MasterEntriesPage() {
     setTimeout(() => setWaSaveSuccess(false), 3000);
   };
 
-  const handleResetCurrentWaTemplate = () => {
+  const handleResetCurrentWaTemplate = async () => {
     if (confirm(`Reset "${currentWaTemplate.title}" to standard clinic default?`)) {
       const updated = { ...whatsappTemplates, [editingWaKey]: DEFAULT_WHATSAPP_TEMPLATES[editingWaKey] };
       setWhatsappTemplates(updated);
+      await upsertWhatsAppTemplatesToCloud(updated);
     }
   };
 

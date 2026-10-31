@@ -306,8 +306,15 @@ export function UniversalWhatsAppHub({
   useEffect(() => {
     if (initialPatient?.id) {
       setSelectedPatientId(initialPatient.id);
+      setCustomMessages({});
+      setOpenEditorKey(null);
     }
   }, [initialPatient]);
+
+  useEffect(() => {
+    setCustomMessages({});
+    setOpenEditorKey(null);
+  }, [selectedPatientId]);
 
   useEffect(() => {
     if (defaultTab) {

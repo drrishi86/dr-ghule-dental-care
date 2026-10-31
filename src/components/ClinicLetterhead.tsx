@@ -53,7 +53,7 @@ export function ClinicLetterhead({
   return (
     <div
       id="printable-slip-wrapper"
-      className={`font-sans text-slate-900 bg-white mx-auto w-full max-w-[780px] p-6 space-y-4 print:p-0 print:max-w-none print:w-full ${className}`}
+      className={`font-sans text-slate-900 bg-white mx-auto w-full max-w-[780px] p-6 space-y-4 print:p-0 print:m-0 print:w-full print:max-w-[190mm] print:overflow-visible ${className}`}
     >
 {/* 1. TOP: Clinic Name & Professional Subtitle (Original Classic Font & Title Case) */}
       <div className="text-center space-y-1 border-b border-slate-900 pb-2">
