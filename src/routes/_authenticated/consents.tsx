@@ -635,7 +635,10 @@ export function ConsentsPage() {
   };
 
   const startDrawing = (e: any) => {
-    if ("touches" in e) e.stopPropagation();
+    if ("touches" in e) {
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+    }
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -652,7 +655,10 @@ export function ConsentsPage() {
 
   const draw = (e: any) => {
     if (!isDrawing) return;
-    if ("touches" in e) e.stopPropagation();
+    if ("touches" in e) {
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+    }
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");

@@ -2111,8 +2111,9 @@ function TreatmentPlanClientOnly() {
                               cost: Number(r.cost) || 0,
                             }));
 
+                          const effectivePatientId = patId || selectedPatientId || pat.id;
                           const consentData = {
-                            patientId: selectedPatientId,
+                            patientId: String(effectivePatientId),
                             date: new Date().toISOString().split("T")[0],
                             items: activeItems,
                             totalCost: preferredFinalCost || finalTreatmentCost || 0,
@@ -2120,6 +2121,7 @@ function TreatmentPlanClientOnly() {
 
                           try {
                             localStorage.setItem("clinic_active_consent_treatment_items", JSON.stringify(consentData));
+                            localStorage.setItem("clinic_active_patient_id", String(effectivePatientId));
                           } catch (e) {}
 
                           // मुख्य ट्रीटमेंट प्लॅन सेव्ह करून कन्सेंट पेजवर जाणे
