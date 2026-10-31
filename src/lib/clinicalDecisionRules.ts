@@ -331,3 +331,69 @@ export function resolveClinicalTreatmentOptions(
     ],
   };
 }
+// -------------------------------------------------------------------------
+  // 15. SAFE FALLBACK
+  // -------------------------------------------------------------------------
+  return {
+    provisionalDiagnosis: "Clinical Examination / Observation",
+    primary: { procedure: "Consultation", defaultCost: getLiveCost("Consultation"), category: "Conservative" },
+    alternatives: [
+      { procedure: "Scaling", defaultCost: getLiveCost("Scaling"), category: "Maintenance" },
+      { procedure: "IOPA Radiograph", defaultCost: getLiveCost("IOPA Radiograph"), category: "Conservative" },
+    ],
+  };
+} // <--- हे मुख्य 'resolveClinicalTreatmentOptions' फंक्शनचे शेवटचे कव्र्ली ब्रेस (}) आहे
+
+// 🌟 [इथे हा नवीन कोड पेस्ट करा]: IOPA Findings Integration Extension
+export function resolveIopaEnhancedTreatmentOptions(
+  toothNo: string,
+  iopaFindings: {
+    periapicalLesions?: string[];
+    rootArchitecture?: string[];
+    crownStatus?: string[];
+  },
+  masterCatalog: { name: string; cost: number }[] = []
+): ClinicalRuleResult | null {
+  const lesions = iopaFindings.periapicalLesions || [];
+  const arch = iopaFindings.rootArchitecture || [];
+  const crown = iopaFindings.crownStatus || [];
+
+  const getLiveCost = (procName: string): number => {
+    const found = masterCatalog.find((m) => m.name.toLowerCase() === procName.toLowerCase());
+    return found ? found.cost : 0;
+  };
+
+  if (lesions.some(l => l.toLowerCase().includes("fracture"))) {
+    return {
+      provisionalDiagnosis: "Vertical / Horizontal Root Fracture (Unrestorable)",
+      primary: { procedure: "Extraction", defaultCost: getLiveCost("Extraction"), category: "Surgical" },
+      alternatives: [
+        { procedure: "Extraction Surgical", defaultCost: getLiveCost("Extraction Surgical"), category: "Surgical" },
+        { procedure: "Extraction F/b Immediate Implant", defaultCost: getLiveCost("Implant Supported Zirconia Crown"), category: "Advanced" }
+      ]
+    };
+  }
+
+  if (lesions.some(l => l.toLowerCase().includes("cyst") || l.toLowerCase().includes("abscess") || l.toLowerCase().includes("j-shaped"))) {
+    return {
+      provisionalDiagnosis: "Refractory Periapical Lesion / Cyst / J-shaped Radiolucency",
+      primary: { procedure: "Surgical Endodontics (Apicoectomy)", defaultCost: getLiveCost("Surgical Endodontics"), category: "Advanced" },
+      alternatives: [
+        { procedure: "RE-RCT F/b Zirconia Crown", defaultCost: getLiveCost("RE-RCT F/b Zirconia Crown"), category: "Ideal" },
+        { procedure: "Extraction", defaultCost: getLiveCost("Extraction"), category: "Surgical" }
+      ]
+    };
+  }
+
+  if (crown.some(c => c.toLowerCase().includes("root stumps"))) {
+    return {
+      provisionalDiagnosis: "Retained Root Stumps",
+      primary: { procedure: "Extraction", defaultCost: getLiveCost("Extraction"), category: "Surgical" },
+      alternatives: [
+        { procedure: "Extraction Surgical", defaultCost: getLiveCost("Extraction Surgical"), category: "Surgical" }
+      ]
+    };
+  }
+
+  return null;
+}
