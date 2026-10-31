@@ -175,7 +175,8 @@ _Thank you for choosing Dr. Ghule Dental Care!_
         const billsRaw = localStorage.getItem("clinic_bills_data");
         if (billsRaw) {
           const allBills = JSON.parse(billsRaw);
-          const patBills = allBills.filter((b: any) => String(b.patientId) === String(patient.id));
+          // 🌟 BUG FIX: Financial Boundary Issue. Strictly EXCLUDE "Cancelled" bills from outstanding ledger sum to prevent inflating WhatsApp payment requests.
+          const patBills = allBills.filter((b: any) => String(b.patientId) === String(patient.id) && b.status !== "Cancelled");
           if (patBills.length > 0) {
             exactDue = patBills.reduce((sum: number, b: any) => sum + (Number(b.balanceDue) || 0), 0);
           }

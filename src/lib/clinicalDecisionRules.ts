@@ -22,12 +22,14 @@ export function resolveClinicalTreatmentOptions(
     cariousSurfaces?: string[];
     notes?: string;
     conditionTag?: string;
-  },
+  } = {}, // 🌟 BUG FIX: Added default empty object {} to prevent TypeError (White Screen of Death) when querying uncharted teeth
   masterCatalog: { name: string; cost: number }[] = []
 ): ClinicalRuleResult {
-  const surfs = Array.isArray(toothData.cariousSurfaces) ? toothData.cariousSurfaces : [];
-  const text = `${toothData.notes || ""} ${toothData.conditionTag || ""}`.toLowerCase();
-  const isTender = Boolean(toothData.tender);
+  // Ensure toothData is always an object even if passed as undefined
+  const safeData = toothData || {};
+  const surfs = Array.isArray(safeData.cariousSurfaces) ? safeData.cariousSurfaces : [];
+  const text = `${safeData.notes || ""} ${toothData.conditionTag || ""}`.toLowerCase();
+  const isTender = Boolean(safeData.tender);
   const surfCount = surfs.length;
   const shortSurfs = surfs.map((s) => s[0]).join("");
   const tNum = parseInt(toothNo.replace(/\D/g, ""), 10);
