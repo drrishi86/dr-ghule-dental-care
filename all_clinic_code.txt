@@ -418,7 +418,11 @@ export function ClinicLetterhead({
   }, [effectiveProp]);
 
   const activeConfig = effectiveProp || config;
-  const currentDate = issueDate || new Date().toISOString().split("T")[0];
+  const currentDate = issueDate || (() => {
+    const d = new Date();
+    const offset = d.getTimezoneOffset() * 60000;
+    return new Date(d.getTime() - offset).toISOString().split("T")[0];
+  })();
 
   return (
     <div
@@ -570,10 +574,16 @@ export function FollowUpModal({
     () => defaultPatient || null
   );
   const [searchTerm, setSearchTerm] = useState("");
+  // ðŸŒŸ BUG FIX: Prevent UTC Timezone Date-Shift for India (IST)
+  const getLocalIsoDate = (dateObj: Date): string => {
+    const offset = dateObj.getTimezoneOffset() * 60000;
+    return new Date(dateObj.getTime() - offset).toISOString().slice(0, 10);
+  };
+
   const [followUpDate, setFollowUpDate] = useState<string>(() => {
     const d = new Date();
     d.setDate(d.getDate() + 7);
-    return d.toISOString().slice(0, 10);
+    return getLocalIsoDate(d);
   });
   const [followUpTimeSlot, setFollowUpTimeSlot] = useState("10:30 AM");
   const [followUpNotes, setFollowUpNotes] = useState(
@@ -593,17 +603,17 @@ export function FollowUpModal({
   const addDays = (days: number): string => {
     const d = new Date();
     d.setDate(d.getDate() + days);
-    return d.toISOString().slice(0, 10);
+    return getLocalIsoDate(d);
   };
   const addMonths = (months: number): string => {
     const d = new Date();
     d.setMonth(d.getMonth() + months);
-    return d.toISOString().slice(0, 10);
+    return getLocalIsoDate(d);
   };
-  const addYears = (years: number): string => {
-    const d = new Date();
+  const addYears = (years: number, baseDate?: string): string => {
+    const d = baseDate ? new Date(baseDate) : new Date();
     d.setFullYear(d.getFullYear() + years);
-    return d.toISOString().slice(0, 10);
+    return getLocalIsoDate(d);
   };
 
   const shortTermPresets: RecallPreset[] = [
@@ -943,9 +953,10 @@ export function FollowUpModal({
                 value={repeatYears}
                 onChange={(e) => {
                   const yrs = Number(e.target.value);
-                  setRepeatYears(yrs);
-                  setFollowUpDate(addYears(yrs));
-                }}
+                setRepeatYears(yrs);
+                // ðŸŒŸ BUG FIX: Calculate repeat years strictly from the currently chosen date, not today!
+                setFollowUpDate(addYears(yrs, followUpDate));
+              }}
                 className="rounded-lg border border-indigo-300 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-bold text-indigo-700 outline-none focus:border-indigo-500"
               >
                 <option value={1}>1 Year</option>
@@ -2786,8 +2797,22 @@ _Thank you for choosing Dr. Ghule Dental Care!_
 ðŸ“ Tathagat Chowk, Ambajogai Â· ðŸ“ž ${CLINIC_PHONE}`;
     }
 
-    case "due_reminder":
-      return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nThis is a gentle statement regarding your pending balance:\n\nðŸ’° *Due Amount:* â‚¹${balance.toLocaleString("en-IN")}\n\nðŸ“² *Direct UPI Payment Link:*\nupi://pay?pa=${UPI_ID}&pn=DrGhuleDental&am=${balance}&tn=${regId}\n\nAlternatively, you can transfer to 9067801333. Thank you!`;
+    case "due_reminder": {
+      // ðŸŒŸ Live Check: Fetch exact balance from master bills to avoid cached zeroes
+      let exactDue = balance;
+      try {
+        const billsRaw = localStorage.getItem("clinic_bills_data");
+        if (billsRaw) {
+          const allBills = JSON.parse(billsRaw);
+          const patBills = allBills.filter((b: any) => String(b.patientId) === String(patient.id));
+          if (patBills.length > 0) {
+            exactDue = patBills.reduce((sum: number, b: any) => sum + (Number(b.balanceDue) || 0), 0);
+          }
+        }
+      } catch (e) {}
+
+      return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nThis is a gentle statement regarding your pending balance:\n\nÃ°Å¸â€™Â° *Due Amount:* Ã¢â€šÂ¹${exactDue.toLocaleString("en-IN")}\n\nÃ°Å¸â€œÂ² *Direct UPI Payment Link:*\nupi://pay?pa=${UPI_ID}&pn=DrGhuleDental&am=${exactDue}&cu=INR&tn=${regId}\n\nAlternatively, you can transfer to 9067801333. Thank you!`;
+    }
 
     case "cleared_receipt":
       return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nYour treatment payment has been successfully recorded.\n\nâœ… *Status:* Nil Balance (All Dues Cleared)\nðŸ§¾ *GST Note:* Healthcare services exempt under SAC 999312.\n\nThank you! Dr. Ghule Dental Care, Ambajogai.`;
@@ -16647,14 +16672,22 @@ function ClinicalRecordsClientOnly() {
       const key = toothNo.toString();
       const existing = odontogramData[key];
 
+      // à¤œà¤° à¤¤à¥‹à¤š à¤¦à¤¾à¤¤ à¤ªà¥à¤¨à¥à¤¹à¤¾ à¤•à¥à¤²à¤¿à¤• à¤•à¥‡à¤²à¤¾ (Deselect / Unfocus)
       if (activeTooth === toothNo) {
         const hasSurfaces = existing?.cariousSurfaces && existing.cariousSurfaces.length > 0;
         const hasNotes = Boolean(existing?.notes?.trim());
         const isTender = Boolean(existing?.tender);
 
+        // à¤œà¤° à¤¦à¤¾à¤¤à¤¾à¤µà¤° à¤•à¥‹à¤£à¤¤à¥€à¤¹à¥€ à¤®à¤¾à¤¹à¤¿à¤¤à¥€ à¤¨à¤¸à¥‡à¤², à¤¤à¤° à¤¤à¥‹ à¤¡à¥‡à¤Ÿà¤¾à¤¬à¥‡à¤¸à¤®à¤§à¥‚à¤¨ à¤•à¤¾à¤¯à¤®à¤šà¤¾ à¤¡à¤¿à¤²à¥€à¤Ÿ à¤•à¤°à¤¾
         if (!hasSurfaces && !hasNotes && !isTender) {
           const copy = { ...odontogramData };
           delete copy[key];
+          setOdontogramData(copy);
+          broadcastChartedTeeth(copy);
+        } else {
+          // à¤®à¤¾à¤¹à¤¿à¤¤à¥€ à¤…à¤¸à¥‡à¤² à¤ªà¤£ à¤…à¤¨-à¤«à¥‹à¤•à¤¸ à¤•à¤°à¤¾à¤¯à¤šà¥‡ à¤…à¤¸à¥‡à¤²
+          const copy = { ...odontogramData };
+          copy[key] = { ...existing, selected: true }; // Keep it strictly selected if data exists
           setOdontogramData(copy);
           broadcastChartedTeeth(copy);
         }
@@ -34400,11 +34433,13 @@ export function RegistrationPage() {
       finalReferredBy = "Friend";
     }
 
-    // à¤œà¤° à¤°à¥à¤—à¥à¤£à¤¾à¤šà¤¾ DOB à¤¨à¤¸à¥‡à¤² à¤¤à¤° à¤­à¤°à¤²à¥‡à¤²à¥à¤¯à¤¾ à¤µà¤¯à¤¾à¤µà¤°à¥‚à¤¨ à¤…à¤‚à¤¦à¤¾à¤œà¥‡ à¤œà¤¨à¥à¤®à¤¤à¤¾à¤°à¥€à¤– à¤¤à¤¯à¤¾à¤° à¤•à¤°à¤£à¥‡
+    // à¤œà¤° à¤°à¥à¤—à¥à¤£à¤¾à¤šà¤¾ DOB à¤¨à¤¸à¥‡à¤² à¤¤à¤° à¤­à¤°à¤²à¥‡à¤²à¥à¤¯à¤¾ à¤µà¤¯à¤¾à¤µà¤°à¥‚à¤¨ à¤…à¤‚à¤¦à¤¾à¤œà¥‡ à¤œà¤¨à¥à¤®à¤¤à¤¾à¤°à¥€à¤– à¤¤à¤¯à¤¾à¤° à¤•à¤°à¤£à¥‡ (Safe Calculation)
     let finalDob = dob;
-    if (!finalDob && age !== "") {
+    if (!finalDob && age !== "" && Number(age) > 0) {
       const birthYear = new Date().getFullYear() - Number(age);
       finalDob = `${birthYear}-01-01`;
+    } else if (age === "" || Number(age) <= 0) {
+      finalDob = "";
     }
 
     const patientRecord: any = {

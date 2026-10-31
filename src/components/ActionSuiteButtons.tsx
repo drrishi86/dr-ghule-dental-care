@@ -103,13 +103,19 @@ export function ActionSuiteButtons({
     const expectedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
     if (adminPasswordInput !== expectedPassword) {
       setPasswordError(true);
+      // 🌟 Clean input on error to prevent confusion
+      setAdminPasswordInput(""); 
       return;
     }
+    
+    // 🌟 Ensure complete state reset before firing delete action
     setShowDeleteModal(false);
     setAdminPasswordInput("");
     setPasswordError(false);
+    
     if (onDelete) {
-      onDelete();
+      // Use setTimeout to ensure modal unmounts cleanly before heavy delete operations
+      setTimeout(() => onDelete(), 50);
     }
   };
 

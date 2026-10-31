@@ -12,9 +12,10 @@ import {
 const WORD_TO_DIGIT_MAP: Record<string, string> = {
   zero: "0", oh: "0", one: "1", won: "1", two: "2", to: "2", too: "2",
   three: "3", four: "4", for: "4", five: "5", six: "6", seven: "7",
-  eight: "8", ate: "8", nine: "9",
+  eight: "8", ate: "8", nine: "9", ten: "10", twenty: "20", thirty: "30", forty: "40", fifty: "50", sixty: "60",
   शून्य: "0", एक: "1", दोन: "2", तीन: "3", चार: "4", पाच: "5",
-  सहा: "6", सात: "7", आठ: "8", नऊ: "9", दहा: "10"
+  सहा: "6", सात: "7", आठ: "8", नऊ: "9", दहा: "10",
+  वीस: "20", तीस: "30", चाळीस: "40", पन्नास: "50", साठ: "60", सत्तर: "70", ऐंशी: "80", नव्वद: "90", शंभर: "100"
 };
 
 function parseToothNotation(text: string): string {

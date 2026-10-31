@@ -58,8 +58,11 @@ export const generateClinicWhatsAppMessage = (
   extraData?: ClinicalDispatchExtraData
 ): string => {
   if (!patient) return "";
-  const name = patient.name;
-  const regId = (patient as any).reg_number || patient.registrationId || "REG-PATIENT";
+  
+  // 🌟 BUG FIX: Safe Fallbacks to prevent Null Rendering Crashes
+  const name = patient.name || "Patient";
+  const rawRegId = (patient as any).reg_number || patient.registrationId;
+  const regId = rawRegId ? String(rawRegId).trim() : "REG-PENDING";
   const balance = Number((patient as any).outstandingBalance || 0);
 
   switch (typeKey) {
