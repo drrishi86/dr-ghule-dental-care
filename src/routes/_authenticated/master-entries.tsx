@@ -166,8 +166,8 @@ export function MasterEntriesPage() {
 
   const handleExecuteFactoryReset = async () => {
     setResetErrorMsg("");
-    const storedAdminPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || actualAdminPassword || "ADMIN123";
-    if (resetPasswordInput !== storedAdminPassword) {
+    const storedAdminPassword = (localStorage.getItem(ADMIN_PASSWORD_KEY) || actualAdminPassword || "ADMIN123").trim();
+    if (resetPasswordInput.trim() !== storedAdminPassword) {
       setResetErrorMsg("चुकीचा ॲडमिन पासवर्ड! ॲक्सेस नाकारण्यात आला.");
       return;
     }
