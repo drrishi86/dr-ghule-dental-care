@@ -781,6 +781,22 @@ function BillingClientOnly() {
           setTreatmentPlans(safePlans);
           try { localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(safePlans)); } catch { }
         }
+
+        // 🌟 BUG FIX: Fetch Procedures Master to prevent blank dropdowns on new devices
+        const { data: procData } = await supabase
+          .from("clinic_settings")
+          .select("value")
+          .eq("key", "procedures")
+          .maybeSingle();
+        
+        if (procData?.value && Array.isArray(procData.value)) {
+          const validProcs = procData.value.map((p: any) => ({
+            name: typeof p === "string" ? p : p.name,
+            cost: typeof p === "object" ? Number(p.cost ?? p.defaultCost ?? 1000) : 1000
+          }));
+          try { localStorage.setItem("clinic_procedures_master", JSON.stringify(validProcs)); } catch { }
+        }
+
       } catch (e) {
         console.error("Cloud billing sync error:", e);
       } finally {

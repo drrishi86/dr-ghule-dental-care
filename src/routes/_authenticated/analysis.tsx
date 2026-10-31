@@ -554,15 +554,21 @@ export function AnalysisPage() {
   const netClinicMargin = totalRevenueCollected - totalClinicExpenses;
 
   const dayEndStats = useMemo(() => {
+    // 🌟 BUG FIX: Timezone-safe local ISO string generation for exact matching
+    const getLocalIsoString = (dateObj: Date) => {
+      const offset = dateObj.getTimezoneOffset() * 60000;
+      return new Date(dateObj.getTime() - offset).toISOString().split("T")[0];
+    };
+
     const matchedReceipts = receipts.filter((r) => {
       const rDate = parseClinicDate(r.date, r.isoDate || r.created_at);
       if (!rDate) return false;
-      return rDate.toISOString().split("T")[0] === cashCloseDate;
+      return getLocalIsoString(rDate) === cashCloseDate;
     });
     const matchedExpenses = expenses.filter((e) => {
       const eDate = parseClinicDate(e.date, e.isoDate || e.created_at);
       if (!eDate) return false;
-      return eDate.toISOString().split("T")[0] === cashCloseDate;
+      return getLocalIsoString(eDate) === cashCloseDate;
     });
     let cashTotal = 0;
     let upiTotal = 0;

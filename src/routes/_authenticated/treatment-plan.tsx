@@ -988,7 +988,10 @@ function TreatmentPlanClientOnly() {
   const estimatedTotalCost = procedureRows.reduce((sum, item) => sum + (Number(item.cost) || 0), 0);
   const finalTreatmentCost = Math.max(0, estimatedTotalCost - (Number(discountAmount) || 0));
   const preferredEstimatedTotal = patientPreferredRows.reduce((sum, item) => sum + (Number(item.cost) || 0), 0);
-  const preferredFinalCost = Math.max(0, preferredEstimatedTotal - (Number(discountAmount) || 0));
+  
+  // 🌟 BUG FIX: Use patientPreferredDiscount if explicitly set in historical data, else fallback to standard discount
+  const effectivePrefDiscount = patientPreferredDiscount > 0 ? patientPreferredDiscount : discountAmount;
+  const preferredFinalCost = Math.max(0, preferredEstimatedTotal - (Number(effectivePrefDiscount) || 0));
 
   const handleSaveTreatmentPlan = async (proceedToConsent: boolean = false) => {
     const patId = selectedPatientId || (typeof getActivePatientId === "function" ? getActivePatientId() : "") || (patients.length > 0 ? patients[0].id : "");
