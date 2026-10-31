@@ -1156,6 +1156,12 @@ function BillingClientOnly() {
 
       setFastCollectBill(null);
       syncCentralWhatsAppDispatch(fastCollectBill.patientId, newBalDue === 0 ? "cleared_receipt" : "due_reminder");
+
+      // 🌟 सर्व आर्थिक मॉड्यूल्स (Dashboard, Analysis, Ledger) त्वरित अपडेट होण्यासाठी इव्हेंट्स
+      window.dispatchEvent(new Event("clinic_receipts_updated"));
+      window.dispatchEvent(new Event("clinic_bills_updated"));
+      window.dispatchEvent(new Event("clinic_expenses_changed"));
+      window.dispatchEvent(new Event("storage"));
     } catch (e) {
       console.error(e);
       alert("Failed to process payment.");
