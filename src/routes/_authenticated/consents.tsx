@@ -455,34 +455,59 @@ export function ConsentsPage() {
   };
 
   // 🌟 दोन्ही डॉक्टरांची सही स्वतंत्रपणे क्रॉप करून कॅनव्हासवर आणणे
+  // 🌟 दोन्ही डॉक्टरांची सही अचूक अलाईन करून कॅनव्हासवर आणणे (दोन्ही फाईल नावांची खात्री)
   const loadDoctorPresetSignature = (doctor: "dr_hrishikesh" | "dr_ashwini") => {
+    setActiveSignRole("doctor");
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const sources = [
+      "/doctor_signature.png",
+      "/DoctorSignature.png",
+      "/doctor-signature.png",
+    ];
 
-      // डॉक्टर सिग्नेचर इमेजच्या दोन बाजू (डावी: डॉ. हृषीकेश, उजवी: डॉ. अश्विनी)
-      const srcX = doctor === "dr_hrishikesh" ? 0 : img.width / 2;
-      const srcWidth = img.width / 2;
-      const srcHeight = img.height;
+    const tryLoadImage = (index: number) => {
+      if (index >= sources.length) {
+        console.error("Doctor signature image not found in public/ folder.");
+        return;
+      }
 
-      // कॅनव्हासच्या मध्यभागी व्यवस्थित स्केल करणे
-      const scale = Math.min((canvas.width * 0.7) / srcWidth, (canvas.height * 0.75) / srcHeight);
-      const drawW = srcWidth * scale;
-      const drawH = srcHeight * scale;
-      const destX = (canvas.width - drawW) / 2;
-      const destY = (canvas.height - drawH) / 2;
+      const img = new Image();
+      img.onload = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      ctx.drawImage(img, srcX, 0, srcWidth, srcHeight, destX, destY, drawW, drawH);
-      const signatureDataUrl = canvas.toDataURL("image/png");
-      setSignatures((prev) => ({ ...prev, doctor: signatureDataUrl }));
+        // डावी बाजू: डॉ. हृषीकेश घुले, उजवी बाजू: डॉ. अश्विनी घुले
+        const isHrishi = doctor === "dr_hrishikesh";
+        const srcX = isHrishi ? 0 : img.width * 0.48;
+        const srcWidth = isHrishi ? img.width * 0.52 : img.width * 0.52;
+        const srcHeight = img.height;
+
+        // कॅनव्हासवर मध्यभागी स्पष्ट अलाईनमेंट (Proportional Scale & Center)
+        const scale = Math.min(
+          (canvas.width * 0.45) / srcWidth,
+          (canvas.height * 0.82) / srcHeight
+        );
+        const drawW = srcWidth * scale;
+        const drawH = srcHeight * scale;
+        const destX = (canvas.width - drawW) / 2;
+        const destY = (canvas.height - drawH) / 2;
+
+        ctx.drawImage(img, srcX, 0, srcWidth, srcHeight, destX, destY, drawW, drawH);
+        const signatureDataUrl = canvas.toDataURL("image/png");
+        setSignatures((prev) => ({ ...prev, doctor: signatureDataUrl }));
+      };
+
+      img.onerror = () => {
+        tryLoadImage(index + 1);
+      };
+
+      img.src = sources[index];
     };
-    img.src = "/DoctorSignature.png";
+
+    tryLoadImage(0);
   };
 
   const isCanvasBlank = (canvas: HTMLCanvasElement): boolean => {
@@ -1171,38 +1196,32 @@ export function ConsentsPage() {
                   <div className="flex items-center gap-1.5">
                     <span className="text-[11px] font-bold text-slate-700 uppercase">स्वाक्षरीकर्ता निवडा:</span>
                     <div className="inline-flex rounded-lg bg-slate-200/80 p-0.5">
-                      {/* 🌟 १. डॉ. हृषीकेश घुले - निवडताच त्यांची सही कॅनव्हासवर लोड होईल */}
+                      {/* 🌟 १. डॉ. हृषीकेश घुले */}
                       <button
                         type="button"
-                        onClick={() => {
-                          handleRoleChange("doctor");
-                          loadDoctorPresetSignature("dr_hrishikesh");
-                        }}
+                        onClick={() => loadDoctorPresetSignature("dr_hrishikesh")}
                         className={`px-3 py-1 rounded-md text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 ${
                           activeSignRole === "doctor"
                             ? "bg-white text-blue-900 shadow-xs ring-1 ring-blue-300"
                             : "text-slate-600 hover:text-slate-900"
                         }`}
-                        title="डॉ. हृषीकेश घुले यांची डिजिटल स्वाक्षरी निवडा"
+                        title="डॉ. हृषीकेश घुले यांची डिजिटल स्वाक्षरी लोड करा"
                       >
                         <Stethoscope className="size-3.5 text-blue-600" />
                         <span>१. डॉ. हृषीकेश घुले</span>
                         {signatures.doctor && <span className="size-1.5 rounded-full bg-blue-500" />}
                       </button>
 
-                      {/* 🌟 १. डॉ. अश्विनी घुले - निवडताच त्यांची सही कॅनव्हासवर लोड होईल */}
+                      {/* 🌟 १. डॉ. अश्विनी घुले */}
                       <button
                         type="button"
-                        onClick={() => {
-                          handleRoleChange("doctor");
-                          loadDoctorPresetSignature("dr_ashwini");
-                        }}
+                        onClick={() => loadDoctorPresetSignature("dr_ashwini")}
                         className={`px-3 py-1 rounded-md text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 ${
                           activeSignRole === "doctor"
                             ? "bg-white text-indigo-900 shadow-xs ring-1 ring-indigo-300"
                             : "text-slate-600 hover:text-slate-900"
                         }`}
-                        title="डॉ. अश्विनी घुले यांची डिजिटल स्वाक्षरी निवडा"
+                        title="डॉ. अश्विनी घुले यांची डिजिटल स्वाक्षरी लोड करा"
                       >
                         <Stethoscope className="size-3.5 text-indigo-600" />
                         <span>१. डॉ. अश्विनी घुले</span>
