@@ -14,6 +14,7 @@ import {
   upsertPatientToCloud,
   syncPatientsFromCloud,
   setActivePatientId,
+  getLocalPatients,
 } from "@/lib/clinicStore";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
@@ -192,9 +193,13 @@ export function FollowUpModal({
         console.error("Local appointment store error:", err);
       }
 
+      // 🌟 BUG FIX: Prevent Stale State Overwrite (Race Condition). Fetch the absolute latest patient data from local cache before mutating, protecting parallel billing updates.
+      const latestPatients = getLocalPatients();
+      const freshPatient = latestPatients.find(p => p.id === selectedPatient.id) || selectedPatient;
+
       // Record follow-up metadata on patient object
       const updatedPatient: any = {
-        ...selectedPatient,
+        ...freshPatient,
         followUpDate,
         followUpNotes: followUpNotes.trim(),
         followUpStatus: "Scheduled",

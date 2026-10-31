@@ -27,9 +27,8 @@ async function fetchStaff(user: User): Promise<{ role: StaffRole; name: string |
     .select("role, full_name")
     .eq("email", user.email ?? "")
     .maybeSingle();
-  // No staff row yet: default to dentist so the clinic owner is never locked
-  // out of the catalogs. Once staff rows exist, the table role wins.
-  const role: StaffRole = data?.role === "receptionist" ? "receptionist" : "dentist";
+  // 🌟 BUG FIX: Enforce "Fail-Closed" security policy. Never default to 'dentist' (admin) on network failure or empty data.
+  const role: StaffRole = data?.role === "dentist" ? "dentist" : "receptionist";
   return { role, name: (data?.full_name as string | null) ?? null };
 }
 
