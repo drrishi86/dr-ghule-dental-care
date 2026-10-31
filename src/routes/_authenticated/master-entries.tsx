@@ -505,7 +505,7 @@ export function MasterEntriesPage() {
     referrerName: "Dr. Thorat", date: "12-Oct-2026", timeSlot: "10:30 AM", doctor: "Dr. Hrishikesh Ghule (M.D.S)",
     purpose: "Root Canal Treatment (#16)", billNo: "BILL-2026-0042", consultationFee: "200",
     iopaFee: "• IOPA Radiographs: ₹200\n", itemsList: "  • RCT Molar: ₹2000\n", totalAmount: "2400",
-    paidAmount: "1500", balanceDue: "900", upiLink: "upi://pay?pa=9067801333@upi&pn=Dr%20Ghule%20Dental%20Care&am=900&cu=INR", upiId: "9067801333@upi",
+    paidAmount: "1500", balanceDue: "900", upiLink: "upi://pay?pa=9067801333@okbizaxis&pn=Dr%20Ghule%20Dental%20Care&am=900&cu=INR", upiId: "9067801333@okbizaxis",
     toothNo: "36", daysPassed: "75"
   });
 

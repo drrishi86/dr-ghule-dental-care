@@ -89,7 +89,7 @@ ${livePassbookUrl}
 📞 २४x७ हेल्पलाइन: ${CLINIC_PHONE}`;
     case "referral_gratitude":
       const referrer = extraData?.doctorName || (patient as any).doctorName || (patient as any).referredBy || "Doctor";
-      return `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${referrer}*,\nThank you for referring patient *${name}* to our center for specialized dental care. Clinical evaluation and treatment protocols have been initiated.\n\nWarm Regards,\n*Dr. Hrishikesh Ghule* (B.D.S.)\nAmbajogai · 📞 ${CLINIC_PHONE}`;
+      return `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${referrer}*,\nThank you for referring patient *${name}* to our center for specialized dental care. Clinical evaluation and treatment protocols have been initiated.\n\nWarm Regards,\n*Dr. Hrishikesh Ghule* (M.D.S.)\nAmbajogai · 📞 ${CLINIC_PHONE}`;
 
     // २. अपॉइंटमेंट्स
     case "appt_booked":
@@ -183,7 +183,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
 
     case "exam_diagnosis":
       const complaint = extraData?.chiefComplaint ? `\n🔍 *Chief Complaint / Evaluation:*\n${extraData.chiefComplaint}\n` : "";
-      return `*${CLINIC_NAME}*\n*CLINICAL EXAMINATION & DIAGNOSIS SUMMARY*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${new Date().toLocaleDateString("en-IN")}\n${complaint}---------------------------------------\nComprehensive chairside oral & radiographic evaluation completed.\nDr. Hrishikesh Ghule (B.D.S.) · 📞 ${CLINIC_PHONE}`;
+      return `*${CLINIC_NAME}*\n*CLINICAL EXAMINATION & DIAGNOSIS SUMMARY*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${new Date().toLocaleDateString("en-IN")}\n${complaint}---------------------------------------\nComprehensive chairside oral & radiographic evaluation completed.\nDr. Hrishikesh Ghule (M.D.S.) · 📞 ${CLINIC_PHONE}`;
 
     case "workdone_summary":
       const workDetails = extraData?.treatmentName ? `\n🦷 *Procedure Performed:* ${extraData.treatmentName}\n` : "\n🦷 Dental clinical milestone recorded.\n";
@@ -296,11 +296,16 @@ export function UniversalWhatsAppHub({
   const [customMessages, setCustomMessages] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    setPatients(getLocalPatients());
-    try {
-      const saved = localStorage.getItem("clinic_wa_dispatch_records");
-      if (saved) setDispatchedHistory(JSON.parse(saved));
-    } catch { }
+    const refreshHistory = () => {
+      setPatients(getLocalPatients());
+      try {
+        const saved = localStorage.getItem("clinic_wa_dispatch_records");
+        if (saved) setDispatchedHistory(JSON.parse(saved));
+      } catch { }
+    };
+    refreshHistory();
+    window.addEventListener("clinic_wa_dispatched", refreshHistory);
+    return () => window.removeEventListener("clinic_wa_dispatched", refreshHistory);
   }, [isOpen]);
 
   useEffect(() => {
