@@ -1010,10 +1010,10 @@ function ClinicalRecordsClientOnly() {
       setPhysicianContact(rec.physicianContact || "");
       setPastDentalHistory(rec.pastDentalHistory || "");
       setExtraoralExam(rec.extraoralExamination || "");
-      const oData = rec.odontogramData || {};
+      const oData = typeof rec.odontogramData === "object" && rec.odontogramData !== null ? rec.odontogramData : {};
       setOdontogramData(oData);
       broadcastChartedTeeth(oData);
-      const keys = Object.keys(oData);
+      const keys = Object.keys(oData).filter(k => oData[k]?.selected);
       setActiveTooth(keys.length > 0 ? Number(keys[0]) : null);
       setBatchSelectedTeeth([]);
       setIsBatchMode(false);

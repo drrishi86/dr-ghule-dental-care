@@ -1288,10 +1288,20 @@ export async function upsertPatientToCloud(patient: Patient): Promise<void> {
 
   await syncGuard.runSafeSync(`patient_${patient.id}`, async () => {
     try {
-      // 🚨 Fix 409 Conflict: registration_id आधीपासून असल्यास एरर न देता अपडेट करणे
-      const { error } = await supabase.from("patients").upsert(payload, { onConflict: "registration_id" });
+      // 🌟 Audit Fix: Primary Key 'id' नुसार अचूक सेव्ह करणे, जेणेकरून दोन नवीन रुग्णांचा रजिस्ट्रेशन आयडी चुकून क्लॅश झाल्यास एकामेकांचा डेटा ओव्हरराईट होणार नाही
+      const { error } = await supabase.from("patients").upsert(payload, { onConflict: "id" });
       if (error) {
-        addToSyncQueue("patients", payload);
+        // जर रजिस्ट्रेशन आयडी युनिकनेसमुळे एरर आला (409 Conflict), तर नव्याने सिक्वेन्स नंबर काढून पुन्हा प्रयत्न करणे
+        if (error.code === "23505" && error.message.includes("registration_id")) {
+          const freshPts = await syncPatientsFromCloud();
+          const freshRegId = generateRegistrationId(freshPts);
+          payload.registration_id = freshRegId;
+          patient.registrationId = freshRegId;
+          saveLocalPatients(getLocalPatients().map(p => p.id === patient.id ? { ...p, registrationId: freshRegId } : p));
+          await supabase.from("patients").upsert(payload, { onConflict: "id" });
+        } else {
+          addToSyncQueue("patients", payload);
+        }
       }
     } catch (e) {
       console.error("Cloud upsert patient failed, queued locally:", e);
