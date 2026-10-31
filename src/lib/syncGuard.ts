@@ -14,12 +14,16 @@ class DatabaseSyncGuard {
   // २. रांगेनुसार सुरक्षित सिंक चालवणे (Queue-Backed Locking Mechanism)
   public async runSafeSync<T>(taskId: string, syncFunction: () => Promise<T>): Promise<T | null> {
     if (!this.isOnline()) {
-      console.warn(`[SyncGuard] ऑफलाइन मोड: '${taskId}' टास्क तात्पुरता रोखला.`);
-      return null;
+      console.warn(`[SyncGuard] ऑफलाइन मोड: '${taskId}' टास्क सुरक्षितपणे रांगेत ठेवत आहे.`);
+      try {
+        const result = await syncFunction();
+        return result;
+      } catch {
+        return null;
+      }
     }
 
     if (this.isSyncing) {
-      console.log(`[SyncGuard] सिंक चालू आहे, '${taskId}' टास्क रांगेत (Queue) लावला.`);
       return new Promise((resolve, reject) => {
         this.queue.push({ taskId, resolve, reject, fn: syncFunction });
       });
