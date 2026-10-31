@@ -1085,7 +1085,15 @@ function ClinicalRecordsClientOnly() {
       }
       setEditingRecordId(null);
       setExamActiveTab("history");
-      setChiefComplaint("");
+      let initialCc = "";
+      try {
+        const kioskCc = localStorage.getItem("clinic_pending_kiosk_chief_complaint");
+        if (kioskCc && kioskCc.trim()) {
+          initialCc = kioskCc.trim();
+          localStorage.removeItem("clinic_pending_kiosk_chief_complaint");
+        }
+      } catch {}
+      setChiefComplaint(initialCc);
       setHistoryOfPresentIllness("");
       const safePts = Array.isArray(patients) ? patients : [];
       const existingPat = safePts.find(p => String(p.id) === String(pId));

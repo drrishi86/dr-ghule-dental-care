@@ -1114,9 +1114,12 @@ function TreatmentPlanClientOnly() {
 
       // 🌟 Treatment Plan मधील Discount थेट Billing Module साठी सिंक करणे
       try {
+        const effectiveDiscount = Number(
+          patientPreferredDiscount > 0 ? patientPreferredDiscount : discountAmount
+        ) || 0;
         const transferPayload = {
           patientId: patId,
-          discount: Number(discountAmount) || 0,
+          discount: effectiveDiscount,
           items: prefRowsToSave,
           finalCost: preferredFinalCost,
           timestamp: Date.now(),

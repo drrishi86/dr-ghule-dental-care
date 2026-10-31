@@ -986,7 +986,13 @@ function WorkdoneClientOnly() {
       ]);
     }
     setTreatmentStatus("Pending");
-    if (pId) loadPlannedProceduresForPatient(pId);
+    if (pId) {
+      loadPlannedProceduresForPatient(pId);
+    } else {
+      try {
+        localStorage.removeItem("clinic_active_consent_treatment_items");
+      } catch {}
+    }
     setIsModalOpen(true);
   };
   const openFollowUp = (pat?: Patient) => {
