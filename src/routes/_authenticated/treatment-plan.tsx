@@ -2114,7 +2114,7 @@ function TreatmentPlanClientOnly() {
                               cost: Number(r.cost) || 0,
                             }));
 
-                          const effectivePatientId = patId || selectedPatientId || pat.id;
+                          const effectivePatientId = selectedPatientId || activePatient?.id || "";
                           const consentData = {
                             patientId: String(effectivePatientId),
                             date: new Date().toISOString().split("T")[0],
