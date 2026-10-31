@@ -1254,15 +1254,17 @@ function BillingClientOnly() {
               { mode: "Bank Transfer", amt: splitDetails.bank },
             ].filter((s) => s.amt > 0);
 
+            const baseRecNo = generateReceiptNo();
+            const parts = baseRecNo.split("-");
+            const currentNum = parseInt(parts[parts.length - 1], 10) || 1;
+            const prefix = parts.slice(0, -1).join("-");
+
             splitModes.forEach((s, index) => {
-              const baseRecNo = generateReceiptNo();
-              const parts = baseRecNo.split("-");
-              const currentNum = parseInt(parts[parts.length - 1], 10);
-              const newRecNo = `${parts.slice(0, -1).join("-")}-${String(currentNum + index).padStart(4, "0")}`;
+              const uniqueSequentialRecNo = `${prefix}-${String(currentNum + index).padStart(4, "0")}`;
               
               const newReceipt = {
-                id: `rec_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-                receiptNo: newRecNo,
+                id: `rec_${Date.now()}_${index}_${Math.random().toString(36).substring(2, 7)}`,
+                receiptNo: uniqueSequentialRecNo,
                 billNo: actualBillNo,
                 episodeId: currentEpisodeId || undefined,
                 patientId: patId,

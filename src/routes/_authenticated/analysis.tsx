@@ -592,9 +592,9 @@ export function AnalysisPage() {
       const mode = String(e.payment_mode || e.paymentMode || "Cash").trim().toLowerCase();
       const isPaid = (e.status || "Paid").toLowerCase() === "paid";
 
-      // 🌟 अचूक कॅश पडताळणी: डिजिटल मोड्स वगळून केवळ प्रत्यक्ष रोख खर्च गल्ल्यातून वजा करणे
-      const isDigitalMode = mode.includes("upi") || mode.includes("bank") || mode.includes("card") || mode.includes("cheque") || mode.includes("transfer") || mode.includes("neft") || mode.includes("rtgs");
-      if (isPaid && !isDigitalMode) {
+      // 🌟 अचूक कॅश पडताळणी: डिजिटल मोड्स वगळून केवळ प्रत्यक्ष आणि 'Paid' रोख खर्च गल्ल्यातून वजा करणे
+      const isCashMode = mode === "cash";
+      if (isPaid && isCashMode) {
         cashExpensesToday += amt;
       }
     });

@@ -300,9 +300,29 @@ export function ExpensesView() {
     .filter((e) => e.status !== "Due")
     .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
-  // Billing ➔ Expenses Day-End Cash Draw Calculator
-  const todaySlash = new Date().toLocaleDateString("en-IN");
-  const todayHyphen = new Date().toLocaleDateString("en-GB");
+  // 🌟 AUDIT FIX: Robust Day-End Cash Drawer Date Normalizer (Supports YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY)
+  const isMatchingTodayCalendar = (rawDateStr?: string): boolean => {
+    if (!rawDateStr) return false;
+    const trimmed = String(rawDateStr).trim();
+    const today = new Date();
+    const tYear = today.getFullYear();
+    const tMonth = today.getMonth() + 1;
+    const tDay = today.getDate();
+
+    // Check ISO: YYYY-MM-DD
+    const isoMatch = trimmed.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if (isoMatch) {
+      return Number(isoMatch[1]) === tYear && Number(isoMatch[2]) === tMonth && Number(isoMatch[3]) === tDay;
+    }
+
+    // Check Indian/British: DD/MM/YYYY or DD-MM-YYYY
+    const dmyMatch = trimmed.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+    if (dmyMatch) {
+      return Number(dmyMatch[3]) === tYear && Number(dmyMatch[2]) === tMonth && Number(dmyMatch[1]) === tDay;
+    }
+
+    return false;
+  };
 
   const todayCashCollected = (() => {
     try {
@@ -310,8 +330,7 @@ export function ExpensesView() {
       const recs: any[] = rawRecs ? JSON.parse(rawRecs) : [];
       return recs
         .filter((r) => {
-          const rDate = String(r.date || "").trim();
-          const isToday = rDate === todaySlash || rDate === todayHyphen;
+          const isToday = isMatchingTodayCalendar(r.date || r.isoDate || r.created_at);
           const isCash = String(r.modeOfPayment || r.mode_of_payment || r.paymentMode || "").toLowerCase() === "cash";
           return isToday && isCash;
         })
@@ -323,9 +342,8 @@ export function ExpensesView() {
 
   const todayCashSpent = expenses
     .filter((e) => {
-      const eDate = String(e.date || "").trim();
-      const isToday = eDate === todaySlash || eDate === todayHyphen;
-      const isCash = String(e.paymentMode || "").toLowerCase() === "cash";
+      const isToday = isMatchingTodayCalendar(e.date);
+      const isCash = String(e.paymentMode || (e as any).payment_mode || "").toLowerCase() === "cash";
       return isToday && isCash && e.status !== "Due";
     })
     .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
