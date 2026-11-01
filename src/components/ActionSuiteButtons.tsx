@@ -345,8 +345,15 @@ export function ActionSuiteButtons({
 
       {/* Centralized Password Confirmation Modal */}
       {showDeleteModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-lg rounded-3xl bg-white p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans">
+        <div 
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+          onClick={() => setShowDeleteModal(false)}
+        >
+          <div 
+            // 🛡️ SQA TOUCH-HIJACK FIX: Enforced strictly bound onClick and stopPropagation logic alongside native overflow hiding
+            className="w-full max-w-lg rounded-3xl bg-white p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans overscroll-contain"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center gap-2.5 text-rose-600 font-extrabold text-sm">
               <div className="p-1.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-100">
                 <Lock className="size-4" />

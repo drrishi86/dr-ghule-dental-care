@@ -118,7 +118,8 @@ export function ToothSelectorModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl max-h-[95vh] flex flex-col rounded-2xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4"
+        // 🛡️ SQA TOUCH-HIJACK FIX: Added overscroll-contain to prevent mobile scroll-bleed and Z-index freezing
+        className="w-full max-w-2xl max-h-[95vh] flex flex-col rounded-2xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4 overscroll-contain"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   X,
   Search,
@@ -46,6 +46,12 @@ export function FollowUpModal({
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(
     () => defaultPatient || null
   );
+
+  // 🛡️ SQA CROSS-CONTAMINATION FIX: Enforce strict modal re-binding. If parent forces a context switch while modal is mounted, instantly sync the active patient to prevent charting data to the wrong ledger.
+  useEffect(() => {
+    setSelectedPatient(defaultPatient || null);
+  }, [defaultPatient]);
+
   const [searchTerm, setSearchTerm] = useState("");
   
   // 🛡️ SQA TIMEZONE FIX: Eliminating manual offset math. Relying on strict local parts extraction to prevent midnight edge-case desync.
@@ -240,8 +246,15 @@ export function FollowUpModal({
   });
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
-      <div className="w-full max-w-lg rounded-2xl bg-card p-5 shadow-2xl border border-indigo-200 dark:border-indigo-900 space-y-4 text-xs font-sans max-h-[94vh] overflow-y-auto">
+    // 🛡️ SQA TOUCH-HIJACK FIX: Enforced strictly bound onClick and stopPropagation logic alongside native overflow hiding to prevent mobile scroll-bleed and Z-index freezing.
+    <div 
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3"
+      onClick={onClose}
+    >
+      <div 
+        className="w-full max-w-lg rounded-2xl bg-card p-5 shadow-2xl border border-indigo-200 dark:border-indigo-900 space-y-4 text-xs font-sans max-h-[94vh] overflow-y-auto overscroll-contain"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border pb-3">
           <div className="flex items-center gap-2">

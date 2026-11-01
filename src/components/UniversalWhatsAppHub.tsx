@@ -307,7 +307,13 @@ export const directLaunchClinicWhatsApp = async (
     rawMessage = `*${CLINIC_NAME}*\n\nNamaste ${patient.name},\nYour clinical details and treatment updates have been recorded. Thank you!\n📞 ${CLINIC_PHONE}`;
   }
 
-  const encoded = encodeURIComponent(rawMessage.trim());
+  // 🛡️ SQA BOUNDARY VALUE FIX: Protect against URI Length exceptions (414 errors). Truncate excessively long clinical notes before URL encoding to guarantee delivery success.
+  let safeMessage = rawMessage.trim();
+  if (safeMessage.length > 1800) {
+    safeMessage = safeMessage.substring(0, 1800) + "...\n\n[Note truncated due to length. Contact clinic for full report]";
+  }
+
+  const encoded = encodeURIComponent(safeMessage);
   const waUrl = `https://wa.me/91${cleanMobile}?text=${encoded}`;
 
   // १. हब आणि प्रिस्क्रिप्शन लेजरमध्ये तात्काळ ऑटो-नोंद करणे

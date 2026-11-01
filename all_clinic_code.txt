@@ -3,7 +3,7 @@
 
 
 === FILE: ActionSuiteButtons.tsx ===
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Eye,
   Edit,
@@ -95,6 +95,12 @@ export function ActionSuiteButtons({
   const [adminPasswordInput, setAdminPasswordInput] = useState("");
   const [passwordError, setPasswordError] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
+  const isMounted = useRef(true);
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => { isMounted.current = false; };
+  }, []);
 
   const handleDeleteTrigger = () => {
     if (!canDelete) {
@@ -115,6 +121,8 @@ export function ActionSuiteButtons({
         .select("value")
         .eq("key", "admin_password")
         .maybeSingle();
+
+      if (!isMounted.current) return; // ðŸ›¡ï¸ SQA NETWORK MEMORY LEAK FIX: Prevent state updates on unmounted component if user closes modal during DB fetch
 
       // ðŸ›¡ï¸ SQA SECURITY FIX: Strictly enforce Live Cloud validation. Removed local storage fallback to prevent DOM manipulation hacks.
       const secureExpectedPassword = data?.value;
@@ -438,10 +446,11 @@ interface BloodReportWidgetProps {
 export function BloodReportWidget({ initialValues = {}, onChange }: BloodReportWidgetProps) {
   const [values, setValues] = useState<Record<string, string>>(initialValues);
 
-  // ðŸ›¡ï¸ SQA CROSS-PATIENT LEAK FIX: Force UI state to sync if parent passes new patient data without remounting
+  // ðŸ›¡ï¸ SQA REFERENTIAL STABILITY FIX: Object reference deep-compare (stringify) prevents mid-typing keystroke wipeouts if parent implicitly re-renders
+  const initialValuesStr = JSON.stringify(initialValues);
   useEffect(() => {
     setValues(initialValues);
-  }, [initialValues]);
+  }, [initialValuesStr]);
 
   const handleValChange = (key: string, val: string) => {
     // ðŸ›¡ï¸ SQA INJECTION FIX: Sanitize the pipe "|" character to prevent downstream parsing corruption in the master ledger
@@ -593,7 +602,8 @@ export function CbctInterpretationWidget({ initialFindings, onChange }: CbctWidg
   const [endoPathologies3D, setEndoPathologies3D] = useState<string[]>(initialFindings?.endoPathologies3D || []);
   const [cbctNotes, setCbctNotes] = useState<string>(initialFindings?.cbctNotes || "");
 
-  // ðŸ›¡ï¸ SQA CROSS-CONTAMINATION FIX: Enforce real-time state synchronization when parent rapidly switches patient profiles without unmounting the component.
+  // ðŸ›¡ï¸ SQA REFERENTIAL STABILITY FIX: Object reference deep-compare (stringify) prevents mid-typing keystroke wipeouts
+  const initialFindingsStr = JSON.stringify(initialFindings);
   React.useEffect(() => {
     if (initialFindings) {
       setSacClassification(initialFindings.sacClassification || "ITI: Straightforward");
@@ -605,7 +615,7 @@ export function CbctInterpretationWidget({ initialFindings, onChange }: CbctWidg
       setEndoPathologies3D(initialFindings.endoPathologies3D || []);
       setCbctNotes(initialFindings.cbctNotes || "");
     }
-  }, [initialFindings]);
+  }, [initialFindingsStr]);
 
   const emit = (updates: Partial<CompleteCbctFindings> = {}) => {
     const raw: CompleteCbctFindings = {
@@ -1651,7 +1661,7 @@ export function GlobalVoiceTyping() {
       const target = e.target as HTMLElement;
       if (
         target &&
-        // ðŸ›¡ï¸ SQA DOM FIX: Strictly removed "SELECT" from targetable elements. Forcing string injection into a <select> tag causes silent React state corruption.
+        // ðŸ›¡ï¸ SQA DOM FIX: Strictly removed "SELECT" from targetable elements. Forcing arbitrary string injection into a <select> tag causes silent Virtual DOM corruption.
         (target.tagName === "INPUT" || target.tagName === "TEXTAREA") &&
         !(target as HTMLInputElement).disabled &&
         !(target as HTMLInputElement).readOnly
@@ -2313,7 +2323,8 @@ export function IopaInterpretationWidget({ initialFindings, onChange }: IopaWidg
   const [hasSecondaryCaries, setHasSecondaryCaries] = useState<boolean>(initialFindings?.hasSecondaryCaries || false);
   const [priorTreatmentNotes, setPriorTreatmentNotes] = useState<string>(initialFindings?.priorTreatmentNotes || "");
 
-  // ðŸ›¡ï¸ SQA CROSS-CONTAMINATION FIX: Enforce real-time state synchronization when parent rapidly switches patient profiles
+  // ðŸ›¡ï¸ SQA REFERENTIAL STABILITY FIX: Object reference deep-compare (stringify) prevents mid-typing keystroke wipeouts
+  const initialFindingsStr = JSON.stringify(initialFindings);
   React.useEffect(() => {
     if (initialFindings) {
       setCariesSurfaces(initialFindings.cariesSurfaces || []);
@@ -2343,7 +2354,7 @@ export function IopaInterpretationWidget({ initialFindings, onChange }: IopaWidg
       setHasSecondaryCaries(initialFindings.hasSecondaryCaries || false);
       setPriorTreatmentNotes(initialFindings.priorTreatmentNotes || "");
     }
-  }, [initialFindings]);
+  }, [initialFindingsStr]);
 
   const emit = (updates: Partial<CompleteIopaFindings> = {}) => {
     const raw: CompleteIopaFindings = {
@@ -3520,7 +3531,8 @@ export function OpgInterpretationWidget({ initialFindings, onChange }: OpgWidget
   const [implantSiteAssessment, setImplantSiteAssessment] = useState<string[]>(initialFindings?.implantSiteAssessment || []);
   const [opgNotes, setOpgNotes] = useState<string>(initialFindings?.opgNotes || "");
 
-  // ðŸ›¡ï¸ SQA CROSS-CONTAMINATION FIX: Enforce real-time state synchronization when parent rapidly switches patient profiles
+  // ðŸ›¡ï¸ SQA REFERENTIAL STABILITY FIX: Object reference deep-compare (stringify) prevents mid-typing keystroke wipeouts
+  const initialFindingsStr = JSON.stringify(initialFindings);
   React.useEffect(() => {
     if (initialFindings) {
       setGeneralDentition(initialFindings.generalDentition || ["Full Complement"]);
@@ -3531,7 +3543,7 @@ export function OpgInterpretationWidget({ initialFindings, onChange }: OpgWidget
       setImplantSiteAssessment(initialFindings.implantSiteAssessment || []);
       setOpgNotes(initialFindings.opgNotes || "");
     }
-  }, [initialFindings]);
+  }, [initialFindingsStr]);
 
   const emit = (updates: Partial<CompleteOpgFindings> = {}) => {
     const raw: CompleteOpgFindings = {
@@ -3776,7 +3788,7 @@ export function ToothSelectorModal({
 
   const [dentitionType, setDentitionType] = useState<"permanent" | "primary">(() => {
     if (!initialValue) return "permanent";
-    // ðŸ›¡ï¸ SQA DATA-LOSS FIX: Bi-directional parsing ensures Universal letters (A-T) are correctly identified as Primary teeth, preventing silent data destruction on edit.
+    // ðŸ›¡ï¸ SQA DATA-LOSS FIX: Bi-directional parsing ensures Universal letters (A-T) are correctly identified as Primary teeth, preventing silent charting destruction on edit.
     const hasPrimary = initialValue.split(/[,;\s]+/).some((t) => {
       const cleanT = t.trim().toUpperCase();
       const fdiEntry = Object.entries(FDI_TO_UNIVERSAL).find(([_, univ]) => String(univ) === cleanT);
@@ -4380,7 +4392,7 @@ export const directLaunchClinicWhatsApp = async (
         .neq("status", "Cancelled");
 
       if (!error && bills && bills.length > 0) {
-        // ðŸ›¡ï¸ SQA FINANCIAL FIX: Mitigated IEEE 754 JavaScript floating-point arithmetic corruption by enforcing strict 2-decimal rounding. Prevents UPI link parsing failures.
+        // ðŸ›¡ï¸ SQA FINANCIAL FIX: Enforced strict 2-decimal rounding to prevent IEEE 754 float precision corruption causing UPI gateway rejections
         const liveDue = bills.reduce((sum, b) => sum + (Number(b.balanceDue) || 0), 0);
         secureExtraData.balanceDue = Number(liveDue.toFixed(2));
       }
@@ -4407,7 +4419,10 @@ export const directLaunchClinicWhatsApp = async (
     const key = `${patient.id}_${typeKey}`;
     const timestamp = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
 
-    // ðŸ›¡ï¸ SQA SCALABILITY FIX: Prevent LocalStorage Time-Bomb by capping history size to 200 records (FIFO strategy)
+    // ðŸ›¡ï¸ SQA CACHE ALGORITHM FIX: Force key deletion before re-insertion to guarantee strict ES6 insertion-order LRU eviction. Prevents active patients from being falsely evicted.
+    if (history[key]) delete history[key];
+    history[key] = timestamp;
+
     const keys = Object.keys(history);
     if (keys.length > 200) {
       const newHistory: Record<string, string> = {};
@@ -4415,10 +4430,9 @@ export const directLaunchClinicWhatsApp = async (
       history = newHistory;
     }
 
-    history[key] = timestamp;
     localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(history));
     window.dispatchEvent(new Event("clinic_wa_dispatched"));
-    window.dispatchEvent(new Event("storage"));
+    // ðŸ›¡ï¸ SQA SYSTEM INTEGRATION FIX: Removed reckless global "storage" event dispatch that forcefully unmounted sibling components causing silent clinical data loss
   } catch { }
 
   // à¥¨. à¤²à¥‹à¤¡ à¤¹à¥‹à¤¤ à¤…à¤¸à¤²à¥‡à¤²à¥à¤¯à¤¾ à¤Ÿà¥…à¤¬à¤®à¤§à¥à¤¯à¥‡ à¤¸à¥à¤°à¤•à¥à¤·à¤¿à¤¤à¤ªà¤£à¥‡ WhatsApp URL à¤Ÿà¤¾à¤•à¤£à¥‡
