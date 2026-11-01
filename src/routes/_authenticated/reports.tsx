@@ -845,95 +845,97 @@ export function ReportsPage() {
                 </div>
               </div>
 
-              {/* 🌟 3. INDEPENDENT NOTES BOX FOR ACTIVE REPORT TYPE */}
-              {reportType === "IOPA" && (
-                <div className="w-full">
-                  <IopaInterpretationWidget
-                    onChange={(findings: CompleteIopaFindings) => {
-                      const summary = [
-                        findings.cariesSurfaces.length > 0 ? `Caries: ${findings.cariesSurfaces.join(", ")}` : "",
-                        findings.cariesDepth.length > 0 ? `Involving: ${findings.cariesDepth.join(", ")}` : "",
-                        findings.cariesNotes ? `Caries Notes: ${findings.cariesNotes}` : "",
-                        findings.canalCount ? `Canals: ${findings.canalCount}` : "",
-                        findings.calcifications.length > 0 ? `Calcification: ${findings.calcifications.join(", ")}` : "",
-                        findings.canalSpace ? `Canal Space: ${findings.canalSpace}` : "",
-                        findings.canalCurvature.length > 0 ? `Curvature: ${findings.canalCurvature.join(", ")}` : "",
-                        findings.pulpCanalNotes ? `Pulp Notes: ${findings.pulpCanalNotes}` : "",
-                        findings.rootAnatomy.length > 0 ? `Root Arch: ${findings.rootAnatomy.join(", ")}` : "",
-                        findings.apicalClosure ? `Apical Closure: ${findings.apicalClosure}` : "",
-                        findings.rootArchNotes ? `Root Notes: ${findings.rootArchNotes}` : "",
-                        findings.boneLevel.length > 0 ? `Bone Support: ${findings.boneLevel.join(", ")} (${findings.boneAdequacy || "Unspecified"})` : "",
-                        findings.boneSupportNotes ? `Bone Notes: ${findings.boneSupportNotes}` : "",
-                        findings.impaction.length > 0 ? `Impaction: ${findings.impaction.join(", ")}` : "",
-                        findings.impactionNotes ? `Impaction Notes: ${findings.impactionNotes}` : "",
-                        findings.laminaDura ? `Lamina Dura: ${findings.laminaDura}` : "",
-                        findings.laminaDuraNotes ? `Lamina Dura Notes: ${findings.laminaDuraNotes}` : "",
-                        findings.proximity.length > 0 ? `Proximity: ${findings.proximity.join(", ")}` : "",
-                        findings.proximityNotes ? `Proximity Notes: ${findings.proximityNotes}` : "",
-                        findings.periapicalPathology.length > 0 ? `Periapical: ${findings.periapicalPathology.join(", ")}` : "",
-                        findings.periapicalNotes ? `Periapical Notes: ${findings.periapicalNotes}` : "",
-                        findings.priorTreatment.length > 0 ? `Prior Treatment: ${findings.priorTreatment.join(", ")} (Status: ${findings.treatmentQuality || "N/A"}${findings.hasSecondaryCaries ? ", Secondary Caries Present" : ""})` : "",
-                        findings.priorTreatmentNotes ? `Prior Work Notes: ${findings.priorTreatmentNotes}` : "",
-                      ]
-                        .filter(Boolean)
-                        .join(" | ");
+              {/* 🌟 3. INDEPENDENT NOTES BOX (FIXED HEIGHT CONTAINER - ZERO DISPLACEMENT) */}
+              <div className="w-full min-h-[460px] max-h-[62vh] overflow-y-auto pr-0.5">
+                {reportType === "IOPA" && (
+                  <div className="w-full">
+                    <IopaInterpretationWidget
+                      onChange={(findings: CompleteIopaFindings) => {
+                        const summary = [
+                          findings.cariesSurfaces.length > 0 ? `Caries: ${findings.cariesSurfaces.join(", ")}` : "",
+                          findings.cariesDepth.length > 0 ? `Involving: ${findings.cariesDepth.join(", ")}` : "",
+                          findings.cariesNotes ? `Caries Notes: ${findings.cariesNotes}` : "",
+                          findings.canalCount ? `Canals: ${findings.canalCount}` : "",
+                          findings.calcifications.length > 0 ? `Calcification: ${findings.calcifications.join(", ")}` : "",
+                          findings.canalSpace ? `Canal Space: ${findings.canalSpace}` : "",
+                          findings.canalCurvature.length > 0 ? `Curvature: ${findings.canalCurvature.join(", ")}` : "",
+                          findings.pulpCanalNotes ? `Pulp Notes: ${findings.pulpCanalNotes}` : "",
+                          findings.rootAnatomy.length > 0 ? `Root Arch: ${findings.rootAnatomy.join(", ")}` : "",
+                          findings.apicalClosure ? `Apical Closure: ${findings.apicalClosure}` : "",
+                          findings.rootArchNotes ? `Root Notes: ${findings.rootArchNotes}` : "",
+                          findings.boneLevel.length > 0 ? `Bone Support: ${findings.boneLevel.join(", ")} (${findings.boneAdequacy || "Unspecified"})` : "",
+                          findings.boneSupportNotes ? `Bone Notes: ${findings.boneSupportNotes}` : "",
+                          findings.impaction.length > 0 ? `Impaction: ${findings.impaction.join(", ")}` : "",
+                          findings.impactionNotes ? `Impaction Notes: ${findings.impactionNotes}` : "",
+                          findings.laminaDura ? `Lamina Dura: ${findings.laminaDura}` : "",
+                          findings.laminaDuraNotes ? `Lamina Dura Notes: ${findings.laminaDuraNotes}` : "",
+                          findings.proximity.length > 0 ? `Proximity: ${findings.proximity.join(", ")}` : "",
+                          findings.proximityNotes ? `Proximity Notes: ${findings.proximityNotes}` : "",
+                          findings.periapicalPathology.length > 0 ? `Periapical: ${findings.periapicalPathology.join(", ")}` : "",
+                          findings.periapicalNotes ? `Periapical Notes: ${findings.periapicalNotes}` : "",
+                          findings.priorTreatment.length > 0 ? `Prior Treatment: ${findings.priorTreatment.join(", ")} (Status: ${findings.treatmentQuality || "N/A"}${findings.hasSecondaryCaries ? ", Secondary Caries Present" : ""})` : "",
+                          findings.priorTreatmentNotes ? `Prior Work Notes: ${findings.priorTreatmentNotes}` : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" | ");
 
-                      setReportNotesByType((prev) => ({ ...prev, IOPA: summary }));
-                    }}
-                  />
-                </div>
-              )}
-
-              {reportType === "Blood Report" && (
-                <div className="w-full">
-                  <BloodReportWidget
-                    onChange={(compiledSummary) => {
-                      setReportNotesByType((prev) => ({ ...prev, "Blood Report": compiledSummary }));
-                    }}
-                  />
-                </div>
-              )}
-
-              {reportType === "OPG" && (
-                <div className="w-full">
-                  <OpgInterpretationWidget
-                    onChange={(compiledSummary) => {
-                      setReportNotesByType((prev) => ({ ...prev, OPG: compiledSummary }));
-                    }}
-                  />
-                </div>
-              )}
-
-              {reportType === "CBCT" && (
-                <div className="w-full">
-                  <CbctInterpretationWidget
-                    onChange={(compiledSummary) => {
-                      setReportNotesByType((prev) => ({ ...prev, CBCT: compiledSummary }));
-                    }}
-                  />
-                </div>
-              )}
-
-              {reportType === "Other" && (
-                <div className="space-y-1 bg-blue-50/40 p-2 rounded-xl border border-blue-200">
-                  <div className="flex items-center justify-between">
-                    <label className="block font-extrabold text-blue-950 uppercase text-[10.5px] tracking-wider flex items-center gap-1.5">
-                      <FileText className="size-3.5 text-blue-600" />
-                      <span>Observation Notes for: <strong className="text-blue-700 underline">Other Investigations</strong></span>
-                    </label>
+                        setReportNotesByType((prev) => ({ ...prev, IOPA: summary }));
+                      }}
+                    />
                   </div>
-                  <textarea
-                    rows={2}
-                    placeholder="Type specific pathology, biopsy or other diagnostic findings..."
-                    value={reportNotesByType.Other || ""}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setReportNotesByType((prev) => ({ ...prev, Other: val }));
-                    }}
-                    className="w-full rounded-lg border border-slate-300 bg-white p-2 text-xs font-medium text-slate-900 outline-none focus:border-blue-600"
-                  />
-                </div>
-              )}
+                )}
+
+                {reportType === "OPG" && (
+                  <div className="w-full">
+                    <OpgInterpretationWidget
+                      onChange={(compiledSummary) => {
+                        setReportNotesByType((prev) => ({ ...prev, OPG: compiledSummary }));
+                      }}
+                    />
+                  </div>
+                )}
+
+                {reportType === "CBCT" && (
+                  <div className="w-full">
+                    <CbctInterpretationWidget
+                      onChange={(compiledSummary) => {
+                        setReportNotesByType((prev) => ({ ...prev, CBCT: compiledSummary }));
+                      }}
+                    />
+                  </div>
+                )}
+
+                {reportType === "Blood Report" && (
+                  <div className="w-full">
+                    <BloodReportWidget
+                      onChange={(compiledSummary) => {
+                        setReportNotesByType((prev) => ({ ...prev, "Blood Report": compiledSummary }));
+                      }}
+                    />
+                  </div>
+                )}
+
+                {reportType === "Other" && (
+                  <div className="space-y-1.5 bg-blue-50/40 p-3 rounded-xl border border-blue-200">
+                    <div className="flex items-center justify-between">
+                      <label className="block font-extrabold text-blue-950 uppercase text-[10.5px] tracking-wider flex items-center gap-1.5">
+                        <FileText className="size-3.5 text-blue-600" />
+                        <span>Observation Notes for: <strong className="text-blue-700 underline">Other Investigations</strong></span>
+                      </label>
+                    </div>
+                    <textarea
+                      rows={4}
+                      placeholder="Type specific pathology, biopsy, photography or other specialized findings..."
+                      value={reportNotesByType.Other || ""}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setReportNotesByType((prev) => ({ ...prev, Other: val }));
+                      }}
+                      className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-medium text-slate-900 outline-none focus:border-blue-600 shadow-inner"
+                    />
+                  </div>
+                )}
+              </div>
 
               {/* File Upload Area */}
               <div className="space-y-1.5">

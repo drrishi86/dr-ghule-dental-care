@@ -1,14 +1,15 @@
 import React, { useState } from "react";
-import { Sparkles, Activity } from "lucide-react";
+import { Sparkles, ShieldCheck } from "lucide-react";
 
 export interface CompleteCbctFindings {
-  fovSelection: string[];
-  boneDimensions: string[];
+  sacClassification: string;
+  ridgeMorphologySeibert: string[];
   boneDensityMisch: string;
-  nerveSinusProximity: string[];
-  implantPlanning3D: string[];
+  crestDimensions: string[];
+  subAntralSinusClass: string[];
+  nerveSafetyClearance: string[];
+  implantSurgicalProtocol: string[];
   endoPathologies3D: string[];
-  cystsTumors3D: string[];
   cbctNotes: string;
 }
 
@@ -17,59 +18,103 @@ interface CbctWidgetProps {
   onChange: (compiledSummary: string, rawFindings: CompleteCbctFindings) => void;
 }
 
-const FOV_OPTIONS = ["Single Tooth (Endo FOV)", "Segmental / Quadrant", "Full Maxilla", "Full Mandible", "Dual Arch (Bimaxillary)", "Bilateral TMJ"];
-const BONE_DIMENSIONS = [">10mm Vertical Height", "<8mm Reduced Height", ">6mm Wide Ridge", "<4mm Knife-edge Ridge", "Hourglass / Concave Ridge", "Lingual Undercut Present"];
-const BONE_DENSITY_MISCH = ["D1 (>1250 HU Dense Cortical)", "D2 (850-1250 HU Thick Porous)", "D3 (350-850 HU Thin Porous)", "D4 (150-350 HU Fine Trabecular)"];
-const NERVE_SINUS_PROXIMITY = [">2mm Safety from IAN", "<1mm Critical to IAN", "Mental Loop Anterior Ext (>3mm)", "Sinus Septum Present", "Pneumatization to Crest", "Incisive Canal Enlarged"];
-const IMPLANT_PLANNING_3D = [
-  "Immediate Implant Feasible", "Delayed Protocol Post-GBR", "Ridge Split Indicated",
-  "Direct Sinus Floor Elevation Needed", "Indirect Sinus Elevation (Osteotome)",
-  "Custom Surgical Guide Indicated", "Zygomatic / Pterygoid Feasible"
+// 🌐 International Standards (ITI, ABOI/ID, ICOI, ESE)
+const ITI_SAC_CLASSIFICATION = [
+  "ITI: Straightforward",
+  "ITI: Advanced",
+  "ITI: Complex (High Risk)"
 ];
-const ENDO_PATHOLOGIES_3D = [
-  "Missed MB2 Canal", "Missed Middle Mesial (MM)", "Missed Lingual Canal",
-  "Vertical Root Fracture (VRF)", "Horizontal Root Fracture", "Mid-Root Perforation",
-  "Furcation Perforation", "Strip Perforation", "Separated Instrument (Apical/Mid)",
-  "Under-extended Gutta-Percha (>2mm)", "Over-extended Extrusion", "Internal Resorption 3D",
-  "External Invasive Resorption", "Periapical Cortical Fenestration", "Apical Resorption with Open Apex"
+
+const SEIBERT_CAWOOD_DEFECTS = [
+  "Class I: Horizontal / Width Defect (<4mm)",
+  "Class II: Vertical Height Defect (<8mm)",
+  "Class III: Combined Horizontal & Vertical Defect",
+  "Intact Alveolar Architecture (Width ≥6mm, Height ≥10mm)",
+  "Severe Knife-Edge Crest",
+  "Concave / Lingual Undercut Risk"
 ];
-const CYSTS_TUMORS_3D = [
-  "No 3D Cortical Expansion", "Buccal Cortical Plate Expansion", "Lingual Plate Perforation",
-  "Unilocular Radiolucency with Well-defined Border", "Multilocular Soap-Bubble Appearance",
-  "Tooth Displacement Observed", "Root Resorption of Adjacent Teeth", "Impacted Canine / Molar Proximity"
+
+const MISCH_DENSITY = [
+  "D1: Dense Cortical (>1250 HU)",
+  "D2: Thick Porous (850-1250 HU)",
+  "D3: Thin Porous (350-850 HU)",
+  "D4: Fine Trabecular (150-350 HU)"
+];
+
+const SUBANTRAL_SINUS_SA = [
+  "SA-1: ≥10mm (Standard Implant)",
+  "SA-2: 7-9mm (Indirect Osteotome Lift)",
+  "SA-3: 4-6mm (Direct Lateral Lift + Immediate)",
+  "SA-4: <4mm (Direct Lateral Lift Staged)",
+  "Septum Present (Risk of Tear)",
+  "Schneiderian Membrane Thickened (>2mm)"
+];
+
+const NERVE_SAFETY_ZONE = [
+  "IAN Clearance ≥2mm (ITI Safe)",
+  "IAN Proximity <1mm (High Neuro Risk)",
+  "Mental Loop Anterior Ext (>3mm)",
+  "Incisive Canal / Nasopalatine Foramen Large",
+  "Adjacent Root Proximity ≥1.5mm (Safe)",
+  "Inter-Implant Clearance ≥3mm Available"
+];
+
+const IMPLANT_SURGICAL_PROTOCOL = [
+  "Type 1: Immediate Post-Extraction",
+  "Type 2: Early Healing (4-8 Wks)",
+  "Type 3: Late Healing (12-16 Wks)",
+  "Type 4: Mature Bone Site",
+  "GBR + Resorbable Membrane Mandatory",
+  "Titanium Mesh / Non-Resorbable GBR",
+  "Ridge Split / Expansion Indicated",
+  "Computer Guided Static Surgical Template"
+];
+
+const ENDO_PATHOLOGY_3D = [
+  "Missed MB2 Canal",
+  "Missed Middle Mesial (MM)",
+  "Missed Lingual Canal",
+  "Vertical Root Fracture (VRF)",
+  "Horizontal Root Fracture",
+  "Mid-Root / Strip Perforation",
+  "Furcation Perforation",
+  "Separated Instrument in Canal",
+  "Cortical Plate Fenestration",
+  "Apical Resorption / Open Apex"
 ];
 
 export function CbctInterpretationWidget({ initialFindings, onChange }: CbctWidgetProps) {
-  const [fovSelection, setFovSelection] = useState<string[]>(initialFindings?.fovSelection || ["Single Tooth (Endo FOV)"]);
-  const [boneDimensions, setBoneDimensions] = useState<string[]>(initialFindings?.boneDimensions || []);
-  const [boneDensityMisch, setBoneDensityMisch] = useState<string>(initialFindings?.boneDensityMisch || "D2 (850-1250 HU Thick Porous)");
-  const [nerveSinusProximity, setNerveSinusProximity] = useState<string[]>(initialFindings?.nerveSinusProximity || [">2mm Safety from IAN"]);
-  const [implantPlanning3D, setImplantPlanning3D] = useState<string[]>(initialFindings?.implantPlanning3D || []);
+  const [sacClassification, setSacClassification] = useState<string>(initialFindings?.sacClassification || "ITI: Straightforward");
+  const [ridgeMorphologySeibert, setRidgeMorphologySeibert] = useState<string[]>(initialFindings?.ridgeMorphologySeibert || []);
+  const [boneDensityMisch, setBoneDensityMisch] = useState<string>(initialFindings?.boneDensityMisch || "D2: Thick Porous (850-1250 HU)");
+  const [subAntralSinusClass, setSubAntralSinusClass] = useState<string[]>(initialFindings?.subAntralSinusClass || []);
+  const [nerveSafetyClearance, setNerveSafetyClearance] = useState<string[]>(initialFindings?.nerveSafetyClearance || ["IAN Clearance ≥2mm (ITI Safe)"]);
+  const [implantSurgicalProtocol, setImplantSurgicalProtocol] = useState<string[]>(initialFindings?.implantSurgicalProtocol || []);
   const [endoPathologies3D, setEndoPathologies3D] = useState<string[]>(initialFindings?.endoPathologies3D || []);
-  const [cystsTumors3D, setCystsTumors3D] = useState<string[]>(initialFindings?.cystsTumors3D || ["No 3D Cortical Expansion"]);
   const [cbctNotes, setCbctNotes] = useState<string>(initialFindings?.cbctNotes || "");
 
   const emit = (updates: Partial<CompleteCbctFindings> = {}) => {
     const raw: CompleteCbctFindings = {
-      fovSelection,
-      boneDimensions,
+      sacClassification,
+      ridgeMorphologySeibert,
       boneDensityMisch,
-      nerveSinusProximity,
-      implantPlanning3D,
+      crestDimensions: [],
+      subAntralSinusClass,
+      nerveSafetyClearance,
+      implantSurgicalProtocol,
       endoPathologies3D,
-      cystsTumors3D,
       cbctNotes,
       ...updates,
     };
 
     const summary = [
-      raw.fovSelection.length > 0 ? `FOV: ${raw.fovSelection.join(", ")}` : "",
-      raw.boneDimensions.length > 0 ? `Bone Dim: ${raw.boneDimensions.join(", ")}` : "",
+      raw.sacClassification ? `SAC: ${raw.sacClassification}` : "",
       raw.boneDensityMisch ? `Density: ${raw.boneDensityMisch}` : "",
-      raw.nerveSinusProximity.length > 0 ? `Nerve/Sinus: ${raw.nerveSinusProximity.join(", ")}` : "",
-      raw.implantPlanning3D.length > 0 ? `Implant 3D: ${raw.implantPlanning3D.join(", ")}` : "",
-      raw.endoPathologies3D.length > 0 ? `Endodontic 3D: ${raw.endoPathologies3D.join(", ")}` : "",
-      raw.cystsTumors3D.length > 0 ? `Cortical/Pathology: ${raw.cystsTumors3D.join(", ")}` : "",
+      raw.ridgeMorphologySeibert.length > 0 ? `Ridge Defect: ${raw.ridgeMorphologySeibert.join(", ")}` : "",
+      raw.subAntralSinusClass.length > 0 ? `Sinus Floor: ${raw.subAntralSinusClass.join(", ")}` : "",
+      raw.nerveSafetyClearance.length > 0 ? `Safety Zone: ${raw.nerveSafetyClearance.join(", ")}` : "",
+      raw.implantSurgicalProtocol.length > 0 ? `Protocol: ${raw.implantSurgicalProtocol.join(", ")}` : "",
+      raw.endoPathologies3D.length > 0 ? `Endo 3D: ${raw.endoPathologies3D.join(", ")}` : "",
       raw.cbctNotes ? `Notes: ${raw.cbctNotes}` : "",
     ]
       .filter(Boolean)
@@ -88,154 +133,165 @@ export function CbctInterpretationWidget({ initialFindings, onChange }: CbctWidg
     <div className="w-full rounded-2xl border border-sky-300 bg-white p-2.5 text-[10.5px] font-sans shadow-xs space-y-1.5">
       <div className="flex items-center justify-between border-b border-sky-100 pb-1">
         <span className="font-black text-sky-950 text-xs flex items-center gap-1.5">
-          <Activity className="size-3.5 text-sky-600" />
-          CBCT 3D Multi-Planar Evaluation Suite (Endodontic, Bone Volume &amp; Implantology)
+          <ShieldCheck className="size-4 text-sky-600" />
+          Advanced 3D CBCT Implantology &amp; Endodontic Matrix (ITI / ABOI / ICOI Standards)
         </span>
         <span className="text-[10px] text-sky-800 font-bold bg-sky-50 px-2 py-0.2 rounded border border-sky-200">
-          Cross-Sectional &amp; Axial Matrix
+          Precision Cross-Sectional Analysis
         </span>
       </div>
 
+      {/* 6-Column High-Density Grid (Fits seamlessly without jumping) */}
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-1.5">
-        {/* 1. FOV & Density */}
-        <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-          <span className="font-black text-[10.5px] uppercase tracking-wider text-sky-900 block border-b border-slate-200 pb-0.5">
-            1. FOV &amp; Misch Density
-          </span>
-          <div className="flex flex-wrap gap-0.5">
-            {FOV_OPTIONS.map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => toggleItem(fovSelection, item, setFovSelection, "fovSelection")}
-                className={`px-1.5 py-0.5 rounded text-[9px] font-bold border cursor-pointer ${
-                  fovSelection.includes(item) ? "bg-sky-600 text-white border-sky-700" : "bg-white text-slate-700 border-slate-200"
-                }`}
-              >
-                {item}
-              </button>
-            ))}
+        {/* COL 1: ITI SAC & MISCH DENSITY */}
+        <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1 flex flex-col justify-between">
+          <div>
+            <span className="font-black text-[10px] uppercase tracking-wider text-sky-950 block border-b border-slate-200 pb-0.5">
+              1. ITI SAC Classification
+            </span>
+            <div className="space-y-0.5 pt-0.5">
+              {ITI_SAC_CLASSIFICATION.map((sac) => (
+                <button
+                  key={sac}
+                  type="button"
+                  onClick={() => {
+                    setSacClassification(sac);
+                    emit({ sacClassification: sac });
+                  }}
+                  className={`w-full text-left px-1.5 py-0.5 rounded text-[8.5px] font-bold border cursor-pointer truncate ${
+                    sacClassification === sac ? "bg-sky-700 text-white border-sky-800 shadow-2xs" : "bg-white text-slate-700 border-slate-200"
+                  }`}
+                >
+                  {sac}
+                </button>
+              ))}
+            </div>
+            <div className="pt-1 border-t border-slate-200">
+              <span className="text-[9px] font-extrabold text-slate-600 block mb-0.5">Misch Bone Density:</span>
+              {MISCH_DENSITY.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => {
+                    setBoneDensityMisch(d);
+                    emit({ boneDensityMisch: d });
+                  }}
+                  className={`w-full text-left px-1.5 py-0.5 rounded text-[8.5px] font-bold border mb-0.5 cursor-pointer truncate ${
+                    boneDensityMisch === d ? "bg-sky-800 text-white border-sky-900" : "bg-white text-slate-700 border-slate-200"
+                  }`}
+                >
+                  {d}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="pt-1 border-t border-slate-200">
-            <span className="text-[9px] font-bold text-slate-500 block mb-0.5">Density:</span>
-            {BONE_DENSITY_MISCH.map((d) => (
+        </div>
+
+        {/* COL 2: RIDGE DEFECT & MORPHOLOGY */}
+        <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+          <span className="font-black text-[10px] uppercase tracking-wider text-indigo-900 block border-b border-slate-200 pb-0.5">
+            2. Seibert / Cawood Ridge Defect
+          </span>
+          <div className="space-y-0.5">
+            {SEIBERT_CAWOOD_DEFECTS.map((def) => (
               <button
-                key={d}
+                key={def}
                 type="button"
-                onClick={() => {
-                  setBoneDensityMisch(d);
-                  emit({ boneDensityMisch: d });
-                }}
-                className={`w-full text-left px-1.5 py-0.5 rounded text-[8.5px] font-bold border mb-0.5 cursor-pointer truncate ${
-                  boneDensityMisch === d ? "bg-sky-700 text-white border-sky-800" : "bg-white text-slate-700 border-slate-200"
+                onClick={() => toggleItem(ridgeMorphologySeibert, def, setRidgeMorphologySeibert, "ridgeMorphologySeibert")}
+                className={`w-full text-left px-1.5 py-0.5 rounded text-[8.5px] font-bold border cursor-pointer truncate ${
+                  ridgeMorphologySeibert.includes(def) ? "bg-indigo-600 text-white border-indigo-700" : "bg-white text-slate-700 border-slate-200"
                 }`}
+                title={def}
               >
-                {d}
+                {def}
               </button>
             ))}
           </div>
         </div>
 
-        {/* 2. Bone Dimensions */}
+        {/* COL 3: SUB-ANTRAL SINUS MORPHOLOGY */}
         <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-          <span className="font-black text-[10.5px] uppercase tracking-wider text-indigo-900 block border-b border-slate-200 pb-0.5">
-            2. Ridge Dimensions (3D)
+          <span className="font-black text-[10px] uppercase tracking-wider text-teal-900 block border-b border-slate-200 pb-0.5">
+            3. Maxillary Sinus Floor (SA)
           </span>
-          <div className="flex flex-wrap gap-0.5">
-            {BONE_DIMENSIONS.map((item) => (
+          <div className="space-y-0.5">
+            {SUBANTRAL_SINUS_SA.map((sa) => (
               <button
-                key={item}
+                key={sa}
                 type="button"
-                onClick={() => toggleItem(boneDimensions, item, setBoneDimensions, "boneDimensions")}
-                className={`px-1.5 py-0.5 rounded text-[9px] font-bold border cursor-pointer ${
-                  boneDimensions.includes(item) ? "bg-indigo-600 text-white border-indigo-700" : "bg-white text-slate-700 border-slate-200"
+                onClick={() => toggleItem(subAntralSinusClass, sa, setSubAntralSinusClass, "subAntralSinusClass")}
+                className={`w-full text-left px-1.5 py-0.5 rounded text-[8.5px] font-bold border cursor-pointer truncate ${
+                  subAntralSinusClass.includes(sa) ? "bg-teal-700 text-white border-teal-800" : "bg-white text-slate-700 border-slate-200"
                 }`}
+                title={sa}
               >
-                {item}
+                {sa}
               </button>
             ))}
           </div>
         </div>
 
-        {/* 3. Nerve & Sinus */}
+        {/* COL 4: NERVE & ROOT SAFETY CLEARANCE */}
         <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-          <span className="font-black text-[10.5px] uppercase tracking-wider text-teal-900 block border-b border-slate-200 pb-0.5">
-            3. Nerve &amp; Sinus Proximity
+          <span className="font-black text-[10px] uppercase tracking-wider text-rose-900 block border-b border-slate-200 pb-0.5">
+            4. Safety Clearance (IAN &amp; Roots)
           </span>
-          <div className="flex flex-wrap gap-0.5">
-            {NERVE_SINUS_PROXIMITY.map((item) => (
+          <div className="space-y-0.5">
+            {NERVE_SAFETY_ZONE.map((nz) => (
               <button
-                key={item}
+                key={nz}
                 type="button"
-                onClick={() => toggleItem(nerveSinusProximity, item, setNerveSinusProximity, "nerveSinusProximity")}
-                className={`px-1.5 py-0.5 rounded text-[9px] font-bold border cursor-pointer ${
-                  nerveSinusProximity.includes(item) ? "bg-teal-700 text-white border-teal-800" : "bg-white text-slate-700 border-slate-200"
+                onClick={() => toggleItem(nerveSafetyClearance, nz, setNerveSafetyClearance, "nerveSafetyClearance")}
+                className={`w-full text-left px-1.5 py-0.5 rounded text-[8.5px] font-bold border cursor-pointer truncate ${
+                  nerveSafetyClearance.includes(nz) ? "bg-rose-700 text-white border-rose-800" : "bg-white text-slate-700 border-slate-200"
                 }`}
+                title={nz}
               >
-                {item}
+                {nz}
               </button>
             ))}
           </div>
         </div>
 
-        {/* 4. Implant Planning 3D */}
+        {/* COL 5: SURGICAL & GBR PROTOCOL */}
         <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-          <span className="font-black text-[10.5px] uppercase tracking-wider text-emerald-900 block border-b border-slate-200 pb-0.5">
-            4. Implant Protocol (3D)
+          <span className="font-black text-[10px] uppercase tracking-wider text-emerald-900 block border-b border-slate-200 pb-0.5">
+            5. ITI Implant Timing &amp; GBR
           </span>
-          <div className="flex flex-wrap gap-0.5">
-            {IMPLANT_PLANNING_3D.map((item) => (
+          <div className="space-y-0.5">
+            {IMPLANT_SURGICAL_PROTOCOL.map((prot) => (
               <button
-                key={item}
+                key={prot}
                 type="button"
-                onClick={() => toggleItem(implantPlanning3D, item, setImplantPlanning3D, "implantPlanning3D")}
-                className={`px-1.5 py-0.5 rounded text-[8.5px] font-bold border cursor-pointer ${
-                  implantPlanning3D.includes(item) ? "bg-emerald-700 text-white border-emerald-800" : "bg-white text-slate-700 border-slate-200"
+                onClick={() => toggleItem(implantSurgicalProtocol, prot, setImplantSurgicalProtocol, "implantSurgicalProtocol")}
+                className={`w-full text-left px-1.5 py-0.5 rounded text-[8.5px] font-bold border cursor-pointer truncate ${
+                  implantSurgicalProtocol.includes(prot) ? "bg-emerald-700 text-white border-emerald-800" : "bg-white text-slate-700 border-slate-200"
                 }`}
+                title={prot}
               >
-                {item}
+                {prot}
               </button>
             ))}
           </div>
         </div>
 
-        {/* 5. Endodontic Pathologies 3D */}
+        {/* COL 6: ENDODONTIC PATHOLOGY 3D */}
         <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-          <span className="font-black text-[10.5px] uppercase tracking-wider text-rose-900 block border-b border-slate-200 pb-0.5">
-            5. Endodontics 3D
+          <span className="font-black text-[10px] uppercase tracking-wider text-amber-900 block border-b border-slate-200 pb-0.5">
+            6. Endodontic 3D Pathology
           </span>
-          <div className="flex flex-wrap gap-0.5">
-            {ENDO_PATHOLOGIES_3D.map((item) => (
+          <div className="space-y-0.5">
+            {ENDO_PATHOLOGY_3D.map((endo) => (
               <button
-                key={item}
+                key={endo}
                 type="button"
-                onClick={() => toggleItem(endoPathologies3D, item, setEndoPathologies3D, "endoPathologies3D")}
-                className={`px-1.5 py-0.5 rounded text-[8.5px] font-bold border cursor-pointer ${
-                  endoPathologies3D.includes(item) ? "bg-rose-700 text-white border-rose-800" : "bg-white text-slate-700 border-slate-200"
+                onClick={() => toggleItem(endoPathologies3D, endo, setEndoPathologies3D, "endoPathologies3D")}
+                className={`w-full text-left px-1.5 py-0.5 rounded text-[8.5px] font-bold border cursor-pointer truncate ${
+                  endoPathologies3D.includes(endo) ? "bg-amber-700 text-white border-amber-800" : "bg-white text-slate-700 border-slate-200"
                 }`}
+                title={endo}
               >
-                {item}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* 6. Cortical Plates, Cysts & Tumors */}
-        <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-          <span className="font-black text-[10.5px] uppercase tracking-wider text-amber-900 block border-b border-slate-200 pb-0.5">
-            6. Cortical &amp; Pathology
-          </span>
-          <div className="flex flex-wrap gap-0.5">
-            {CYSTS_TUMORS_3D.map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => toggleItem(cystsTumors3D, item, setCystsTumors3D, "cystsTumors3D")}
-                className={`px-1.5 py-0.5 rounded text-[8.5px] font-bold border cursor-pointer ${
-                  cystsTumors3D.includes(item) ? "bg-amber-700 text-white border-amber-800" : "bg-white text-slate-700 border-slate-200"
-                }`}
-              >
-                {item}
+                {endo}
               </button>
             ))}
           </div>
@@ -244,13 +300,13 @@ export function CbctInterpretationWidget({ initialFindings, onChange }: CbctWidg
 
       <input
         type="text"
-        placeholder="Exact slice numbers, coronal/sagittal/axial measurements (e.g. #36 VRF confirmed on axial slice 42)..."
+        placeholder="Exact CBCT slice, bone measurements (e.g., #46 Site: Height 11.4mm, Width 6.2mm, D2 Bone, 3.2mm to IAN)..."
         value={cbctNotes}
         onChange={(e) => {
           setCbctNotes(e.target.value);
           emit({ cbctNotes: e.target.value });
         }}
-        className="w-full bg-slate-50 border border-slate-200 rounded px-2 py-1 text-[10px] outline-none focus:border-sky-600"
+        className="w-full bg-slate-50 border border-slate-200 rounded px-2 py-1 text-[10px] outline-none focus:border-sky-600 font-medium"
       />
     </div>
   );
