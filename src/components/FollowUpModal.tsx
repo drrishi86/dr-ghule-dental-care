@@ -234,7 +234,7 @@ export function FollowUpModal({
     if (!term) return true;
     return (
       (p.name || "").toLowerCase().includes(term) ||
-      (p.mobile || "").includes(term) ||
+      String(p.mobile || "").includes(term) || // 🛡️ SQA DATA-TYPE FIX: Enforced String casting to prevent catastrophic .includes() runtime crash if DB returns numeric mobile
       (p.registrationId || "").toLowerCase().includes(term)
     );
   });

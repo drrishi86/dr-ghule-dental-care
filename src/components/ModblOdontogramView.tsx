@@ -77,7 +77,7 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeTooth, onSelectTooth]);
+  }, [activeTooth, onSelectTooth, dentitionType]); // 🛡️ SQA LATENT BUG FIX: Added dentitionType to prevent stale closure navigation
 
   const handleSurfaceClick = (t: number, surface: string, e: React.MouseEvent | React.TouchEvent) => {
     // 🛡️ UI/UX FIX: Prevent aggressive touch-hijacking on mobile where the parent container fires before the child button

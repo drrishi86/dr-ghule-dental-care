@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Sparkles, Activity } from "lucide-react";
 
 export interface BloodTestItem {
@@ -37,6 +37,11 @@ interface BloodReportWidgetProps {
 
 export function BloodReportWidget({ initialValues = {}, onChange }: BloodReportWidgetProps) {
   const [values, setValues] = useState<Record<string, string>>(initialValues);
+
+  // 🛡️ SQA CROSS-PATIENT LEAK FIX: Force UI state to sync if parent passes new patient data without remounting
+  useEffect(() => {
+    setValues(initialValues);
+  }, [initialValues]);
 
   const handleValChange = (key: string, val: string) => {
     const updated = { ...values, [key]: val };
