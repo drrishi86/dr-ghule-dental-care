@@ -845,8 +845,8 @@ export function ReportsPage() {
                 </div>
               </div>
 
-              {/* 🌟 3. INDEPENDENT NOTES BOX (FIXED HEIGHT CONTAINER - ZERO DISPLACEMENT) */}
-              <div className="w-full min-h-[460px] max-h-[62vh] overflow-y-auto pr-0.5">
+              {/* 🌟 3. INDEPENDENT NOTES BOX (COMPACT ZERO-WASTE CONTAINER) */}
+              <div className="w-full">
                 {reportType === "IOPA" && (
                   <div className="w-full">
                     <IopaInterpretationWidget
@@ -937,9 +937,9 @@ export function ReportsPage() {
                 )}
               </div>
 
-              {/* File Upload Area */}
-              <div className="space-y-1.5">
-                <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
+              {/* File Upload Area - Slim & Ultra-Compact */}
+              <div className="space-y-1">
+                <label className="block font-bold text-slate-700 uppercase text-[9.5px] tracking-wider">
                   Attach Diagnostic Scans / Image Files
                 </label>
                 <label
@@ -961,11 +961,11 @@ export function ReportsPage() {
                       handleFileUpload(pseudoEvent);
                     }
                   }}
-                  className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-5 text-center hover:bg-blue-50/40 hover:border-blue-400 cursor-pointer transition-all"
+                  className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/80 py-2 px-3 text-center hover:bg-blue-50/40 hover:border-blue-400 cursor-pointer transition-all"
                 >
-                  <Upload className="size-6 text-blue-600 mb-1.5" />
-                  <span className="font-bold text-slate-800 text-xs">Click to browse or drag and drop investigation files</span>
-                  <span className="text-[10px] text-slate-500 font-medium mt-0.5">Attach digital X-rays, RVG scans, CBCT slices, or PDF pathology reports</span>
+                  <Upload className="size-4 text-blue-600 shrink-0" />
+                  <span className="font-bold text-slate-800 text-[11px]">Click to browse or drag &amp; drop files</span>
+                  <span className="text-[9.5px] text-slate-400 font-medium">(X-rays, RVG, CBCT slices, PDF)</span>
                   <input
                     type="file"
                     multiple
