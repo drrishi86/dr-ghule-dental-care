@@ -130,14 +130,15 @@ export function ActionSuiteButtons({
       setAdminPasswordInput("");
       setPasswordError(false);
       
-      if (onDelete) {
-        setTimeout(() => onDelete(), 50);
-      }
     } catch (err) {
       console.error("Auth error:", err);
       alert("Security verification failed. Check internet connection.");
     } finally {
       setIsVerifying(false);
+      // 🛡️ SQA MEMORY LEAK FIX: Execute the destructive onDelete callback ONLY after all local React states (setIsVerifying) have safely settled to prevent Unmounted Component DOM crashes.
+      if (onDelete) {
+        setTimeout(() => onDelete(), 10);
+      }
     }
   };
 

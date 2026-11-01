@@ -93,6 +93,20 @@ export function CbctInterpretationWidget({ initialFindings, onChange }: CbctWidg
   const [endoPathologies3D, setEndoPathologies3D] = useState<string[]>(initialFindings?.endoPathologies3D || []);
   const [cbctNotes, setCbctNotes] = useState<string>(initialFindings?.cbctNotes || "");
 
+  // 🛡️ SQA CROSS-CONTAMINATION FIX: Enforce real-time state synchronization when parent rapidly switches patient profiles without unmounting the component.
+  React.useEffect(() => {
+    if (initialFindings) {
+      setSacClassification(initialFindings.sacClassification || "ITI: Straightforward");
+      setRidgeMorphologySeibert(initialFindings.ridgeMorphologySeibert || []);
+      setBoneDensityMisch(initialFindings.boneDensityMisch || "D2: Thick Porous (850-1250 HU)");
+      setSubAntralSinusClass(initialFindings.subAntralSinusClass || []);
+      setNerveSafetyClearance(initialFindings.nerveSafetyClearance || ["IAN Clearance ≥2mm (ITI Safe)"]);
+      setImplantSurgicalProtocol(initialFindings.implantSurgicalProtocol || []);
+      setEndoPathologies3D(initialFindings.endoPathologies3D || []);
+      setCbctNotes(initialFindings.cbctNotes || "");
+    }
+  }, [initialFindings]);
+
   const emit = (updates: Partial<CompleteCbctFindings> = {}) => {
     const raw: CompleteCbctFindings = {
       sacClassification,

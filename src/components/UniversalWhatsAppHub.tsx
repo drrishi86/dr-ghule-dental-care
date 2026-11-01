@@ -290,8 +290,9 @@ export const directLaunchClinicWhatsApp = async (
         .neq("status", "Cancelled");
 
       if (!error && bills && bills.length > 0) {
+        // 🛡️ SQA FINANCIAL FIX: Mitigated IEEE 754 JavaScript floating-point arithmetic corruption by enforcing strict 2-decimal rounding. Prevents UPI link parsing failures.
         const liveDue = bills.reduce((sum, b) => sum + (Number(b.balanceDue) || 0), 0);
-        secureExtraData = { ...secureExtraData, balanceDue: liveDue }; // Override with live truth
+        secureExtraData.balanceDue = Number(liveDue.toFixed(2));
       }
     } catch (err) {
       console.error("Ledger sync error:", err);

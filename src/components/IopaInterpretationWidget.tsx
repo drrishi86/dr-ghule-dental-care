@@ -94,6 +94,38 @@ export function IopaInterpretationWidget({ initialFindings, onChange }: IopaWidg
   const [hasSecondaryCaries, setHasSecondaryCaries] = useState<boolean>(initialFindings?.hasSecondaryCaries || false);
   const [priorTreatmentNotes, setPriorTreatmentNotes] = useState<string>(initialFindings?.priorTreatmentNotes || "");
 
+  // 🛡️ SQA CROSS-CONTAMINATION FIX: Enforce real-time state synchronization when parent rapidly switches patient profiles
+  React.useEffect(() => {
+    if (initialFindings) {
+      setCariesSurfaces(initialFindings.cariesSurfaces || []);
+      setCariesDepth(initialFindings.cariesDepth || []);
+      setCariesNotes(initialFindings.cariesNotes || "");
+      setCalcifications(initialFindings.calcifications || []);
+      setCanalCount(initialFindings.canalCount || "");
+      setCanalSpace(initialFindings.canalSpace || "Normal");
+      setCanalCurvature(initialFindings.canalCurvature || []);
+      setPulpCanalNotes(initialFindings.pulpCanalNotes || "");
+      setRootAnatomy(initialFindings.rootAnatomy || []);
+      setApicalClosure(initialFindings.apicalClosure || "Complete");
+      setRootArchNotes(initialFindings.rootArchNotes || "");
+      setBoneLevel(initialFindings.boneLevel || []);
+      setBoneAdequacy(initialFindings.boneAdequacy || "");
+      setBoneSupportNotes(initialFindings.boneSupportNotes || "");
+      setImpaction(initialFindings.impaction || []);
+      setImpactionNotes(initialFindings.impactionNotes || "");
+      setLaminaDura(initialFindings.laminaDura || "Intact");
+      setLaminaDuraNotes(initialFindings.laminaDuraNotes || "");
+      setProximity(initialFindings.proximity || ["Safe Distance"]);
+      setProximityNotes(initialFindings.proximityNotes || "");
+      setPeriapical(initialFindings.periapicalPathology || []);
+      setPeriapicalNotes(initialFindings.periapicalNotes || "");
+      setPriorTreatment(initialFindings.priorTreatment || []);
+      setTreatmentQuality(initialFindings.treatmentQuality || "");
+      setHasSecondaryCaries(initialFindings.hasSecondaryCaries || false);
+      setPriorTreatmentNotes(initialFindings.priorTreatmentNotes || "");
+    }
+  }, [initialFindings]);
+
   const emit = (updates: Partial<CompleteIopaFindings> = {}) => {
     const raw: CompleteIopaFindings = {
       cariesSurfaces,

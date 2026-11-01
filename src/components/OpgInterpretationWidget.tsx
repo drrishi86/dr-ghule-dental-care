@@ -40,6 +40,19 @@ export function OpgInterpretationWidget({ initialFindings, onChange }: OpgWidget
   const [implantSiteAssessment, setImplantSiteAssessment] = useState<string[]>(initialFindings?.implantSiteAssessment || []);
   const [opgNotes, setOpgNotes] = useState<string>(initialFindings?.opgNotes || "");
 
+  // 🛡️ SQA CROSS-CONTAMINATION FIX: Enforce real-time state synchronization when parent rapidly switches patient profiles
+  React.useEffect(() => {
+    if (initialFindings) {
+      setGeneralDentition(initialFindings.generalDentition || ["Full Complement"]);
+      setMaxillaSinus(initialFindings.maxillaSinus || ["Sinus Clear Bilateral"]);
+      setMandibleAnatomy(initialFindings.mandibleAnatomy || ["Normal Canal Course"]);
+      setTmjStatus(initialFindings.tmjStatus || ["Condyles Normal & Smooth"]);
+      setBonePathologies(initialFindings.bonePathologies || ["No Gross Pathology"]);
+      setImplantSiteAssessment(initialFindings.implantSiteAssessment || []);
+      setOpgNotes(initialFindings.opgNotes || "");
+    }
+  }, [initialFindings]);
+
   const emit = (updates: Partial<CompleteOpgFindings> = {}) => {
     const raw: CompleteOpgFindings = {
       generalDentition,
