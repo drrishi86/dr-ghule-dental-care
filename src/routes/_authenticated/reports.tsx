@@ -43,6 +43,8 @@ import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { IopaInterpretationWidget, CompleteIopaFindings } from "@/components/IopaInterpretationWidget";
 import { BloodReportWidget } from "@/components/BloodReportWidget";
+import { OpgInterpretationWidget } from "@/components/OpgInterpretationWidget";
+import { CbctInterpretationWidget } from "@/components/CbctInterpretationWidget";
 
 
 
@@ -892,21 +894,41 @@ export function ReportsPage() {
                 </div>
               )}
 
-              {reportType !== "IOPA" && reportType !== "Blood Report" && (
+              {reportType === "OPG" && (
+                <div className="w-full">
+                  <OpgInterpretationWidget
+                    onChange={(compiledSummary) => {
+                      setReportNotesByType((prev) => ({ ...prev, OPG: compiledSummary }));
+                    }}
+                  />
+                </div>
+              )}
+
+              {reportType === "CBCT" && (
+                <div className="w-full">
+                  <CbctInterpretationWidget
+                    onChange={(compiledSummary) => {
+                      setReportNotesByType((prev) => ({ ...prev, CBCT: compiledSummary }));
+                    }}
+                  />
+                </div>
+              )}
+
+              {reportType === "Other" && (
                 <div className="space-y-1 bg-blue-50/40 p-2 rounded-xl border border-blue-200">
                   <div className="flex items-center justify-between">
                     <label className="block font-extrabold text-blue-950 uppercase text-[10.5px] tracking-wider flex items-center gap-1.5">
                       <FileText className="size-3.5 text-blue-600" />
-                      <span>Observation Notes for: <strong className="text-blue-700 underline">{reportType}</strong></span>
+                      <span>Observation Notes for: <strong className="text-blue-700 underline">Other Investigations</strong></span>
                     </label>
                   </div>
                   <textarea
                     rows={2}
-                    placeholder={`Type specific diagnostic findings for ${reportType}...`}
-                    value={reportNotesByType[reportType] || ""}
+                    placeholder="Type specific pathology, biopsy or other diagnostic findings..."
+                    value={reportNotesByType.Other || ""}
                     onChange={(e) => {
                       const val = e.target.value;
-                      setReportNotesByType((prev) => ({ ...prev, [reportType]: val }));
+                      setReportNotesByType((prev) => ({ ...prev, Other: val }));
                     }}
                     className="w-full rounded-lg border border-slate-300 bg-white p-2 text-xs font-medium text-slate-900 outline-none focus:border-blue-600"
                   />
