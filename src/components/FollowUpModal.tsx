@@ -433,8 +433,12 @@ export function FollowUpModal({
                 onChange={(e) => {
                   const yrs = Number(e.target.value);
                   setRepeatYears(yrs);
-                  // 🌟 BUG FIX: Always calculate relative to TODAY (base date). Otherwise, changing the dropdown repeatedly compounds the years exponentially!
-                  setFollowUpDate(addYears(yrs));
+                  // 🛡️ SQA DATA-MUTATION FIX: Strictly modify the year while preserving the EXACT month and day the doctor originally selected, instead of brutally overriding it with today's date + years.
+                  setFollowUpDate((prev) => {
+                    const [y, m, d] = prev.split("-");
+                    const originalYearObj = new Date();
+                    return `${originalYearObj.getFullYear() + yrs}-${m}-${d}`;
+                  });
                 }}
                 className="rounded-lg border border-indigo-300 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-bold text-indigo-700 outline-none focus:border-indigo-500"
               >

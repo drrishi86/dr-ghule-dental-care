@@ -255,7 +255,8 @@ export function GlobalVoiceTyping() {
       formData.append("language", lang);
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 12000);
+      // 🛡️ SQA TIMEOUT FIX: Increased critical abort limit from 12s to 45s. Complex Marathi clinical dictations require heavier LLM processing time. This prevents catastrophic silent failures.
+      const timeoutId = setTimeout(() => controller.abort(), 45000); 
 
       const res = await fetch("/api/transcribe", {
         method: "POST",

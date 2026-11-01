@@ -264,8 +264,11 @@ export const directLaunchClinicWhatsApp = async (
     return false;
   }
 
-  // 🛡️ POP-UP BLOCKER FIX: Open a blank tab synchronously immediately on click before any database fetch
+  // 🛡️ SQA UX/ASYNC FIX: Open tab synchronously to bypass blockers, BUT immediately inject a loading UI so the user isn't staring at a dead white screen during slow network fetches
   const waWindow = window.open("about:blank", "_blank", "noopener,noreferrer");
+  if (waWindow) {
+    waWindow.document.write("<div style='display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;color:#334155;background:#f8fafc;'><h2>Securely loading clinical ledger & WhatsApp... Please wait.</h2></div>");
+  }
 
   let secureExtraData = { ...extraData };
 

@@ -98,7 +98,8 @@ export function CbctInterpretationWidget({ initialFindings, onChange }: CbctWidg
       sacClassification,
       ridgeMorphologySeibert,
       boneDensityMisch,
-      crestDimensions: [],
+      // 🛡️ SQA DATA-LOSS FIX: Preserved hidden incoming data properties (crestDimensions) to prevent destructive silent overrides during UI edits
+      crestDimensions: initialFindings?.crestDimensions || [], 
       subAntralSinusClass,
       nerveSafetyClearance,
       implantSurgicalProtocol,
