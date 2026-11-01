@@ -317,7 +317,10 @@ export const directLaunchClinicWhatsApp = async (
     const key = `${patient.id}_${typeKey}`;
     const timestamp = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
 
-    // 🛡️ SQA SCALABILITY FIX: Prevent LocalStorage Time-Bomb by capping history size to 200 records (FIFO strategy)
+    // 🛡️ SQA CACHE ALGORITHM FIX: Force key deletion before re-insertion to guarantee strict ES6 insertion-order LRU eviction. Prevents active patients from being falsely evicted.
+    if (history[key]) delete history[key];
+    history[key] = timestamp;
+
     const keys = Object.keys(history);
     if (keys.length > 200) {
       const newHistory: Record<string, string> = {};
@@ -325,7 +328,6 @@ export const directLaunchClinicWhatsApp = async (
       history = newHistory;
     }
 
-    history[key] = timestamp;
     localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(history));
     window.dispatchEvent(new Event("clinic_wa_dispatched"));
     // 🛡️ SQA SYSTEM INTEGRATION FIX: Removed reckless global "storage" event dispatch that forcefully unmounted sibling components causing silent clinical data loss

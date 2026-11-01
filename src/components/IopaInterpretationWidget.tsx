@@ -94,7 +94,8 @@ export function IopaInterpretationWidget({ initialFindings, onChange }: IopaWidg
   const [hasSecondaryCaries, setHasSecondaryCaries] = useState<boolean>(initialFindings?.hasSecondaryCaries || false);
   const [priorTreatmentNotes, setPriorTreatmentNotes] = useState<string>(initialFindings?.priorTreatmentNotes || "");
 
-  // 🛡️ SQA CROSS-CONTAMINATION FIX: Enforce real-time state synchronization when parent rapidly switches patient profiles
+  // 🛡️ SQA REFERENTIAL STABILITY FIX: Object reference deep-compare (stringify) prevents mid-typing keystroke wipeouts
+  const initialFindingsStr = JSON.stringify(initialFindings);
   React.useEffect(() => {
     if (initialFindings) {
       setCariesSurfaces(initialFindings.cariesSurfaces || []);
@@ -124,7 +125,7 @@ export function IopaInterpretationWidget({ initialFindings, onChange }: IopaWidg
       setHasSecondaryCaries(initialFindings.hasSecondaryCaries || false);
       setPriorTreatmentNotes(initialFindings.priorTreatmentNotes || "");
     }
-  }, [initialFindings]);
+  }, [initialFindingsStr]);
 
   const emit = (updates: Partial<CompleteIopaFindings> = {}) => {
     const raw: CompleteIopaFindings = {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Eye,
   Edit,
@@ -90,6 +90,12 @@ export function ActionSuiteButtons({
   const [adminPasswordInput, setAdminPasswordInput] = useState("");
   const [passwordError, setPasswordError] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
+  const isMounted = useRef(true);
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => { isMounted.current = false; };
+  }, []);
 
   const handleDeleteTrigger = () => {
     if (!canDelete) {
@@ -110,6 +116,8 @@ export function ActionSuiteButtons({
         .select("value")
         .eq("key", "admin_password")
         .maybeSingle();
+
+      if (!isMounted.current) return; // 🛡️ SQA NETWORK MEMORY LEAK FIX: Prevent state updates on unmounted component if user closes modal during DB fetch
 
       // 🛡️ SQA SECURITY FIX: Strictly enforce Live Cloud validation. Removed local storage fallback to prevent DOM manipulation hacks.
       const secureExpectedPassword = data?.value;

@@ -38,10 +38,11 @@ interface BloodReportWidgetProps {
 export function BloodReportWidget({ initialValues = {}, onChange }: BloodReportWidgetProps) {
   const [values, setValues] = useState<Record<string, string>>(initialValues);
 
-  // 🛡️ SQA CROSS-PATIENT LEAK FIX: Force UI state to sync if parent passes new patient data without remounting
+  // 🛡️ SQA REFERENTIAL STABILITY FIX: Object reference deep-compare (stringify) prevents mid-typing keystroke wipeouts if parent implicitly re-renders
+  const initialValuesStr = JSON.stringify(initialValues);
   useEffect(() => {
     setValues(initialValues);
-  }, [initialValues]);
+  }, [initialValuesStr]);
 
   const handleValChange = (key: string, val: string) => {
     // 🛡️ SQA INJECTION FIX: Sanitize the pipe "|" character to prevent downstream parsing corruption in the master ledger

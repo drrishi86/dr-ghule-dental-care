@@ -93,7 +93,8 @@ export function CbctInterpretationWidget({ initialFindings, onChange }: CbctWidg
   const [endoPathologies3D, setEndoPathologies3D] = useState<string[]>(initialFindings?.endoPathologies3D || []);
   const [cbctNotes, setCbctNotes] = useState<string>(initialFindings?.cbctNotes || "");
 
-  // 🛡️ SQA CROSS-CONTAMINATION FIX: Enforce real-time state synchronization when parent rapidly switches patient profiles without unmounting the component.
+  // 🛡️ SQA REFERENTIAL STABILITY FIX: Object reference deep-compare (stringify) prevents mid-typing keystroke wipeouts
+  const initialFindingsStr = JSON.stringify(initialFindings);
   React.useEffect(() => {
     if (initialFindings) {
       setSacClassification(initialFindings.sacClassification || "ITI: Straightforward");
@@ -105,7 +106,7 @@ export function CbctInterpretationWidget({ initialFindings, onChange }: CbctWidg
       setEndoPathologies3D(initialFindings.endoPathologies3D || []);
       setCbctNotes(initialFindings.cbctNotes || "");
     }
-  }, [initialFindings]);
+  }, [initialFindingsStr]);
 
   const emit = (updates: Partial<CompleteCbctFindings> = {}) => {
     const raw: CompleteCbctFindings = {
