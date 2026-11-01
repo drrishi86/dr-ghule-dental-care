@@ -20,6 +20,7 @@ import {
   Edit3,
 } from "lucide-react";
 import { Patient, getLocalPatients, getCurrentUserSession } from "@/lib/clinicStore";
+import { supabase } from "@/lib/supabase"; // 💰 Added Supabase for live financial fetch
 
 const CLINIC_NAME = "Dr. Ghule Dental Care & Root Canal Centre";
 const CLINIC_ADDRESS = "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai";
@@ -169,21 +170,10 @@ _Thank you for choosing Dr. Ghule Dental Care!_
     }
 
     case "due_reminder": {
-      // 🌟 Live Check: Fetch exact balance from master bills to avoid cached zeroes
-      let exactDue = balance;
-      try {
-        const billsRaw = localStorage.getItem("clinic_bills_data");
-        if (billsRaw) {
-          const allBills = JSON.parse(billsRaw);
-          // 🌟 BUG FIX: Financial Boundary Issue. Strictly EXCLUDE "Cancelled" bills from outstanding ledger sum to prevent inflating WhatsApp payment requests.
-          const patBills = allBills.filter((b: any) => String(b.patientId) === String(patient.id) && b.status !== "Cancelled");
-          if (patBills.length > 0) {
-            exactDue = patBills.reduce((sum: number, b: any) => sum + (Number(b.balanceDue) || 0), 0);
-          }
-        }
-      } catch (e) {}
+      // 💸 FINANCIAL FIX: Use secure ExtraData injected from backend instead of stale localStorage
+      const exactDue = extraData?.balanceDue !== undefined ? extraData.balanceDue : balance;
 
-      return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nThis is a gentle statement regarding your pending balance:\n\nðŸ’° *Due Amount:* â‚¹${exactDue.toLocaleString("en-IN")}\n\nðŸ“² *Direct UPI Payment Link:*\nupi://pay?pa=${UPI_ID}&pn=DrGhuleDental&am=${exactDue}&cu=INR&tn=${regId}\n\nAlternatively, you can transfer to 9067801333. Thank you!`;
+      return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nThis is a gentle statement regarding your pending balance:\n\n💰 *Due Amount:* ₹${exactDue.toLocaleString("en-IN")}\n\n📱 *Direct UPI Payment Link:*\nupi://pay?pa=${UPI_ID}&pn=DrGhuleDental&am=${exactDue}&cu=INR&tn=${regId}\n\nAlternatively, you can transfer to 9067801333. Thank you!`;
     }
 
     case "cleared_receipt":
@@ -241,7 +231,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
 };
 
 // १-क्लिक डायरेक्ट डिस्पॅच हेल्पर फंक्शन
-export const directLaunchClinicWhatsApp = (
+export const directLaunchClinicWhatsApp = async (
   patient: Patient,
   typeKey: string,
   extraData?: ClinicalDispatchExtraData
@@ -260,8 +250,28 @@ export const directLaunchClinicWhatsApp = (
     return false;
   }
 
+  let secureExtraData = { ...extraData };
+
+  // 🛡️ FINANCIAL FIX: Live Fetch exact balance due directly from Supabase DB to prevent ledger desync
+  if (typeKey === "due_reminder") {
+    try {
+      const { data: bills, error } = await supabase
+        .from("clinic_bills")
+        .select("balanceDue")
+        .eq("patientId", patient.id)
+        .neq("status", "Cancelled");
+
+      if (!error && bills && bills.length > 0) {
+        const liveDue = bills.reduce((sum, b) => sum + (Number(b.balanceDue) || 0), 0);
+        secureExtraData.balanceDue = liveDue;
+      }
+    } catch (err) {
+      console.error("Ledger sync error:", err);
+    }
+  }
+
   // मेसेज तयार करणे
-  let rawMessage = extraData?.customMessage || generateClinicWhatsAppMessage(patient, typeKey, extraData);
+  let rawMessage = secureExtraData?.customMessage || generateClinicWhatsAppMessage(patient, typeKey, secureExtraData);
 
   // मेसेज रिकामा राहू नये म्हणून फॉलबॅक
   if (!rawMessage || !rawMessage.trim()) {

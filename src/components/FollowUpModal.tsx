@@ -18,6 +18,7 @@ import {
 } from "@/lib/clinicStore";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
+import { supabase } from "@/lib/supabase"; // 🛡️ Added Supabase for absolute truth fetch
 
 const APPOINTMENTS_STORAGE_KEY = "clinic_appointments_data";
 
@@ -181,31 +182,33 @@ export function FollowUpModal({
 
       await upsertAppointmentToCloud(newFollowUpAppt);
 
-      // Save locally to appointments cache
+      // 🛡️ DATA-LOSS & RACE CONDITION FIX: Do NOT push entire stale arrays back to localStorage.
+      // Fetch the absolute latest snapshot of the specific patient directly from the live database first.
+      let freshPatient = selectedPatient;
       try {
-        const rawAppts = localStorage.getItem(APPOINTMENTS_STORAGE_KEY);
-        const list: AppointmentRecord[] = rawAppts ? JSON.parse(rawAppts) : [];
-        localStorage.setItem(
-          APPOINTMENTS_STORAGE_KEY,
-          JSON.stringify([newFollowUpAppt, ...list])
-        );
-      } catch (err) {
-        console.error("Local appointment store error:", err);
+        const { data: latestDBPatient, error } = await supabase
+          .from('patients')
+          .select('*')
+          .eq('id', selectedPatient.id)
+          .single();
+          
+        if (latestDBPatient && !error) {
+          freshPatient = latestDBPatient as Patient;
+        }
+      } catch (fetchErr) {
+        console.warn("Could not fetch latest patient state, using current context.");
       }
 
-      // 🌟 BUG FIX: Prevent Stale State Overwrite (Race Condition). Fetch the absolute latest patient data from local cache before mutating, protecting parallel billing updates.
-      const latestPatients = getLocalPatients();
-      const freshPatient = latestPatients.find(p => p.id === selectedPatient.id) || selectedPatient;
-
-      // Record follow-up metadata on patient object
+      // Record follow-up metadata safely without destroying concurrent billing updates
       const updatedPatient: any = {
         ...freshPatient,
         followUpDate,
         followUpNotes: followUpNotes.trim(),
         followUpStatus: "Scheduled",
       };
+      
       await upsertPatientToCloud(updatedPatient);
-      await syncPatientsFromCloud();
+      await syncPatientsFromCloud(); // Let the master pull fresh data into cache instead of risky local merges
 
       if (onSaved) onSaved(newFollowUpAppt);
       alert(`Follow-up scheduled for ${selectedPatient.name} on ${followUpDate} (${followUpTimeSlot})!`);

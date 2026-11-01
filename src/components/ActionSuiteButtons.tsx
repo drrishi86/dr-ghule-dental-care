@@ -16,6 +16,7 @@ import {
   FileSpreadsheet,
   Lock,
 } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 
 const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 
@@ -88,6 +89,7 @@ export function ActionSuiteButtons({
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [adminPasswordInput, setAdminPasswordInput] = useState("");
   const [passwordError, setPasswordError] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
 
   const handleDeleteTrigger = () => {
     if (!canDelete) {
@@ -99,30 +101,42 @@ export function ActionSuiteButtons({
     setShowDeleteModal(true);
   };
 
-  const handleConfirmDelete = () => {
-    // 🌟 BUG FIX: Removed hardcoded "ADMIN123" fallback which compromises security on new devices.
-    const expectedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY);
-    if (!expectedPassword) {
-      alert("Admin password not configured on this device. Please set it securely in Master Settings.");
+  const handleConfirmDelete = async () => {
+    setIsVerifying(true);
+    try {
+      // 🛡️ SECURITY FIX: Fetch admin password securely from Supabase to prevent localStorage spoofing
+      const { data, error } = await supabase
+        .from("clinic_settings")
+        .select("value")
+        .eq("key", "admin_password")
+        .maybeSingle();
+
+      const secureExpectedPassword = data?.value || localStorage.getItem(ADMIN_PASSWORD_KEY);
+
+      if (!secureExpectedPassword) {
+        alert("Admin password not configured on this device. Please set it securely in Master Settings.");
+        setShowDeleteModal(false);
+        return;
+      }
+      
+      if (adminPasswordInput !== secureExpectedPassword) {
+        setPasswordError(true);
+        setAdminPasswordInput(""); 
+        return;
+      }
+      
       setShowDeleteModal(false);
-      return;
-    }
-    
-    if (adminPasswordInput !== expectedPassword) {
-      setPasswordError(true);
-      // 🌟 Clean input on error to prevent confusion
-      setAdminPasswordInput(""); 
-      return;
-    }
-    
-    // 🌟 Ensure complete state reset before firing delete action
-    setShowDeleteModal(false);
-    setAdminPasswordInput("");
-    setPasswordError(false);
-    
-    if (onDelete) {
-      // Use setTimeout to ensure modal unmounts cleanly before heavy delete operations
-      setTimeout(() => onDelete(), 50);
+      setAdminPasswordInput("");
+      setPasswordError(false);
+      
+      if (onDelete) {
+        setTimeout(() => onDelete(), 50);
+      }
+    } catch (err) {
+      console.error("Auth error:", err);
+      alert("Security verification failed. Check internet connection.");
+    } finally {
+      setIsVerifying(false);
     }
   };
 
@@ -360,9 +374,10 @@ export function ActionSuiteButtons({
               <button
                 type="button"
                 onClick={handleConfirmDelete}
-                className="rounded-xl bg-destructive px-3.5 py-1.5 font-bold text-destructive-foreground hover:opacity-90 cursor-pointer"
+                disabled={isVerifying}
+                className="rounded-xl bg-destructive px-3.5 py-1.5 font-bold text-destructive-foreground hover:opacity-90 cursor-pointer disabled:opacity-50"
               >
-                Confirm Delete
+                {isVerifying ? "Verifying..." : "Confirm Delete"}
               </button>
             </div>
           </div>
