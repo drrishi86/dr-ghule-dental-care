@@ -157,8 +157,11 @@ export function FollowUpModal({
   };
 
   const handleSave = async () => {
-    if (!selectedPatient || !followUpDate) {
-      alert("Please select a patient and a valid follow-up date.");
+    // 🛡️ DATA-FLOW FIX: Ensure the patient object is absolutely locked and valid before attempting DB writes
+    const lockedPatient = selectedPatient || defaultPatient;
+    
+    if (!lockedPatient || !lockedPatient.id || !followUpDate) {
+      alert("Please ensure a valid patient is selected and a follow-up date is set.");
       return;
     }
     setIsSaving(true);
@@ -166,9 +169,9 @@ export function FollowUpModal({
       const apptId = `appt_fu_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
       const newFollowUpAppt: AppointmentRecord = {
         id: apptId,
-        patientId: selectedPatient.id,
-        patientName: selectedPatient.name,
-        registrationId: selectedPatient.registrationId,
+        patientId: lockedPatient.id,
+        patientName: lockedPatient.name,
+        registrationId: lockedPatient.registrationId,
         date: followUpDate,
         timeSlot: followUpTimeSlot,
         visitType: isRecurring ? `Recall (Every ${repeatYears}Y)` : "Follow-Up",
@@ -194,7 +197,7 @@ export function FollowUpModal({
             followUpNotes: followUpNotes.trim(),
             followUpStatus: "Scheduled",
           })
-          .eq('id', selectedPatient.id);
+          .eq('id', lockedPatient.id);
 
         if (updateError) throw updateError;
       } catch (atomicErr) {
@@ -204,7 +207,7 @@ export function FollowUpModal({
       await syncPatientsFromCloud(); // Let the master pull fresh data into cache instead of risky local merges
 
       if (onSaved) onSaved(newFollowUpAppt);
-      alert(`Follow-up scheduled for ${selectedPatient.name} on ${followUpDate} (${followUpTimeSlot})!`);
+      alert(`Follow-up scheduled for ${lockedPatient.name} on ${followUpDate} (${followUpTimeSlot})!`);
       onClose();
     } catch (e) {
       console.error("Error scheduling follow-up:", e);

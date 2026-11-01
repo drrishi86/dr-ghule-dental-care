@@ -79,7 +79,9 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [activeTooth, onSelectTooth]);
 
-  const handleSurfaceClick = (t: number, surface: string, e: React.MouseEvent) => {
+  const handleSurfaceClick = (t: number, surface: string, e: React.MouseEvent | React.TouchEvent) => {
+    // 🛡️ UI/UX FIX: Prevent aggressive touch-hijacking on mobile where the parent container fires before the child button
+    e.preventDefault();
     e.stopPropagation();
     onToggleSurface(t, surface);
   };
@@ -150,6 +152,7 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
           <button
             type="button"
             onClick={(e) => handleSurfaceClick(t, "Buccal/Labial", e)}
+            onTouchEnd={(e) => handleSurfaceClick(t, "Buccal/Labial", e)}
             title="Buccal / Labial"
             className={`absolute top-0 inset-x-0 ${
               isZoomed ? "h-3.5 text-[8.5px]" : "h-3 text-[7.5px]"
@@ -164,6 +167,7 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
           <button
             type="button"
             onClick={(e) => handleSurfaceClick(t, "Lingual/Palatal", e)}
+            onTouchEnd={(e) => handleSurfaceClick(t, "Lingual/Palatal", e)}
             title="Lingual / Palatal"
             className={`absolute bottom-0 inset-x-0 ${
               isZoomed ? "h-3.5 text-[8.5px]" : "h-3 text-[7.5px]"
@@ -178,6 +182,7 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
           <button
             type="button"
             onClick={(e) => handleSurfaceClick(t, "Mesial", e)}
+            onTouchEnd={(e) => handleSurfaceClick(t, "Mesial", e)}
             title="Mesial"
             className={`absolute left-0 ${
               isZoomed ? "top-3.5 bottom-3.5 w-3.5 text-[8.5px]" : "top-3 bottom-3 w-3 text-[7.5px]"
@@ -192,6 +197,7 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
           <button
             type="button"
             onClick={(e) => handleSurfaceClick(t, "Distal", e)}
+            onTouchEnd={(e) => handleSurfaceClick(t, "Distal", e)}
             title="Distal"
             className={`absolute right-0 ${
               isZoomed ? "top-3.5 bottom-3.5 w-3.5 text-[8.5px]" : "top-3 bottom-3 w-3 text-[7.5px]"
@@ -206,6 +212,7 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
           <button
             type="button"
             onClick={(e) => handleSurfaceClick(t, "Occlusal", e)}
+            onTouchEnd={(e) => handleSurfaceClick(t, "Occlusal", e)}
             title="Occlusal / Incisal"
             className={`absolute ${
               isZoomed ? "inset-3.5 text-[10px]" : "inset-2.5 text-[8.5px]"
