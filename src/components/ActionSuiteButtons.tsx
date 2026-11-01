@@ -111,10 +111,11 @@ export function ActionSuiteButtons({
         .eq("key", "admin_password")
         .maybeSingle();
 
-      const secureExpectedPassword = data?.value || localStorage.getItem(ADMIN_PASSWORD_KEY);
+      // 🛡️ SQA SECURITY FIX: Strictly enforce Live Cloud validation. Removed local storage fallback to prevent DOM manipulation hacks.
+      const secureExpectedPassword = data?.value;
 
       if (!secureExpectedPassword) {
-        alert("Admin password not configured on this device. Please set it securely in Master Settings.");
+        alert("Security Error: Unable to verify admin credentials securely via cloud. Access denied.");
         setShowDeleteModal(false);
         return;
       }

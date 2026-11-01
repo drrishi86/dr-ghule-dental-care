@@ -302,9 +302,18 @@ export const directLaunchClinicWhatsApp = async (
   // १. हब आणि प्रिस्क्रिप्शन लेजरमध्ये तात्काळ ऑटो-नोंद करणे
   try {
     const saved = localStorage.getItem("clinic_wa_dispatch_records");
-    const history: Record<string, string> = saved ? JSON.parse(saved) : {};
+    let history: Record<string, string> = saved ? JSON.parse(saved) : {};
     const key = `${patient.id}_${typeKey}`;
     const timestamp = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+    
+    // 🛡️ SQA SCALABILITY FIX: Prevent LocalStorage Time-Bomb by capping history size to 200 records (FIFO strategy) to avoid Main-Thread blocking
+    const keys = Object.keys(history);
+    if (keys.length > 200) {
+      const newHistory: Record<string, string> = {};
+      keys.slice(-199).forEach(k => { newHistory[k] = history[k]; });
+      history = newHistory;
+    }
+    
     history[key] = timestamp;
     localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(history));
     window.dispatchEvent(new Event("clinic_wa_dispatched"));

@@ -44,7 +44,9 @@ export function BloodReportWidget({ initialValues = {}, onChange }: BloodReportW
   }, [initialValues]);
 
   const handleValChange = (key: string, val: string) => {
-    const updated = { ...values, [key]: val };
+    // 🛡️ SQA INJECTION FIX: Sanitize the pipe "|" character to prevent downstream parsing corruption in the master ledger
+    const safeVal = val.replace(/\|/g, "/"); 
+    const updated = { ...values, [key]: safeVal };
     setValues(updated);
 
     const entered = STANDARD_BLOOD_TESTS.filter((t) => updated[t.key] && updated[t.key].trim().length > 0)
