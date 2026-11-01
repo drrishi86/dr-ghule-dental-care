@@ -5,33 +5,25 @@ export interface CompleteIopaFindings {
   cariesSurfaces: string[];
   cariesDepth: string[];
   cariesNotes: string;
-
   calcifications: string[];
   canalCount: string;
   canalSpace: string;
   canalCurvature: string[];
   pulpCanalNotes: string;
-
   rootAnatomy: string[];
   apicalClosure: string;
   rootArchNotes: string;
-
   boneLevel: string[];
   boneAdequacy: string;
   boneSupportNotes: string;
-
   impaction: string[];
   impactionNotes: string;
-
   laminaDura: string;
   laminaDuraNotes: string;
-
   proximity: string[];
   proximityNotes: string;
-
   periapicalPathology: string[];
   periapicalNotes: string;
-
   priorTreatment: string[];
   treatmentQuality: string;
   hasSecondaryCaries: boolean;
@@ -43,11 +35,7 @@ interface IopaWidgetProps {
   onChange: (findings: CompleteIopaFindings) => void;
 }
 
-const CARIES_SURFACES = [
-  "Occlusal (O)", "Mesial (M)", "Distal (D)", "Buccal (B)",
-  "Labial (La)", "Lingual (Li)", "Palatal (P)", "Pulp Floor",
-  "Grossly Decayed", "Root Piece"
-];
+const CARIES_SURFACES = ["O", "M", "D", "B", "La", "Li", "P", "Pulp Floor", "Grossly Decayed", "Root Piece"];
 const CARIES_DEPTH = ["Enamel (E)", "Dentin (D)", "Pulp (P)", "Root (R)"];
 const CALCIFICATIONS = ["Coronal", "Radicular"];
 const CANAL_COUNTS = ["1", "2", "3", "4", "5", "6", "7"];
@@ -55,7 +43,7 @@ const CANAL_SPACE = ["Normal", "Widened", "Obliterated", "Not Visible"];
 const CANAL_CURVES = ["Straight", "Dilaceration"];
 const ROOT_ANATOMY = ["Straight", "Dilaceration", "Radix Entomolaris", "Radix Paramolaris", "Molarised Premolar"];
 const APICAL_CLOSURE = ["Complete", "Incomplete (Blunderbuss)"];
-const BONE_LEVEL = ["Cervical Level", "Middle Level", "Apical Level"];
+const BONE_LEVEL = ["Cervical", "Middle", "Apical"];
 const ADEQUACY_OPTIONS = ["Adequate", "Inadequate"];
 const IMPACTION_TYPES = ["Mesioangular", "Distoangular", "Horizontal", "Vertical"];
 const LAMINA_DURA = ["Intact", "Widened", "Lost"];
@@ -137,68 +125,61 @@ export function IopaInterpretationWidget({ initialFindings, onChange }: IopaWidg
     });
   };
 
-  const toggleArrayItem = (list: string[], item: string, setter: (val: string[]) => void, key: keyof CompleteIopaFindings) => {
+  const toggleItem = (list: string[], item: string, setter: (val: string[]) => void, key: keyof CompleteIopaFindings) => {
     const updated = list.includes(item) ? list.filter((i) => i !== item) : [...list, item];
     setter(updated);
     emit({ [key]: updated });
   };
 
   return (
-    <div className="w-full rounded-2xl border border-blue-200 bg-white p-2.5 space-y-2 text-[11px] font-sans shadow-xs">
-      <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
+    <div className="w-full rounded-2xl border border-blue-200 bg-white p-2 text-[10.5px] font-sans shadow-xs space-y-1.5">
+      <div className="flex items-center justify-between border-b border-slate-100 pb-1">
         <span className="font-black text-slate-900 text-xs flex items-center gap-1.5">
           <Sparkles className="size-3.5 text-blue-600" />
-          Rapid Chairside IOPA Interpretation Panel (No Dropdowns · Zero-Scroll Grid)
+          Rapid Chairside IOPA Interpretation Panel (Horizontal One-Line Zero-Scroll Grid)
         </span>
-        <span className="text-[10px] text-blue-600 font-bold bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
-          1-Click Pills Active
+        <span className="text-[10px] text-blue-700 font-bold bg-blue-50 px-2 py-0.2 rounded border border-blue-100">
+          All Headings &amp; Options Visible Concurrently
         </span>
       </div>
 
-      {/* 3-Column Balanced Compact Grid to Fit Complete Screen Without Scroll */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-2">
-        {/* COL 1: CARIES & PULP/CANAL SPACE */}
-        <div className="space-y-2 flex flex-col justify-between">
+      {/* 5-Column High Density Grid - All 9 Sections Visible at One Time */}
+      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-1.5">
+        
+        {/* COL 1: 1. CARIES & 6. LAMINA DURA */}
+        <div className="space-y-1.5 flex flex-col justify-between">
           {/* SECTION 1: CARIES */}
-          <div className="p-2 rounded-xl bg-slate-50/90 border border-slate-200 space-y-1.5">
-            <span className="font-black text-[11px] uppercase tracking-wider text-blue-900 block border-b border-slate-200 pb-0.5">
+          <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <span className="font-black text-[10.5px] uppercase tracking-wider text-blue-900 block border-b border-slate-200 pb-0.5">
               1. Caries
             </span>
-            <div className="flex flex-wrap gap-1">
-              {CARIES_SURFACES.map((surf) => {
-                const active = cariesSurfaces.includes(surf);
-                return (
-                  <button
-                    key={surf}
-                    type="button"
-                    onClick={() => toggleArrayItem(cariesSurfaces, surf, setCariesSurfaces, "cariesSurfaces")}
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition border cursor-pointer ${
-                      active ? "bg-blue-600 text-white border-blue-700 shadow-2xs" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
-                    }`}
-                  >
-                    {active && <Check className="size-2.5 inline mr-0.5" />}
-                    {surf}
-                  </button>
-                );
-              })}
+            <div className="flex flex-wrap gap-0.5">
+              {CARIES_SURFACES.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => toggleItem(cariesSurfaces, s, setCariesSurfaces, "cariesSurfaces")}
+                  className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold border cursor-pointer ${
+                    cariesSurfaces.includes(s) ? "bg-blue-600 text-white border-blue-700" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
             </div>
-            <div className="flex items-center gap-1 pt-1 border-t border-slate-200 flex-wrap">
-              <span className="text-[9.5px] font-extrabold text-slate-600 mr-1">Involving:</span>
-              {CARIES_DEPTH.map((depth) => {
-                const active = cariesDepth.includes(depth);
-                return (
-                  <button
-                    key={depth}
-                    type="button"
-                    onClick={() => toggleArrayItem(cariesDepth, depth, setCariesDepth, "cariesDepth")}
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition border cursor-pointer ${
-                      active ? "bg-rose-600 text-white border-rose-700 shadow-2xs" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
-                    }`}
-                  >
-                    {depth}
-                  </button>
-                );
-              })}
+            <div className="flex flex-wrap gap-0.5 pt-0.5 border-t border-slate-200">
+              {CARIES_DEPTH.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => toggleItem(cariesDepth, d, setCariesDepth, "cariesDepth")}
+                  className={`px-1 py-0.2 rounded text-[9px] font-bold border cursor-pointer ${
+                    cariesDepth.includes(d) ? "bg-rose-600 text-white border-rose-700" : "bg-white text-slate-600 border-slate-200"
+                  }`}
+                >
+                  {d}
+                </button>
+              ))}
             </div>
             <input
               type="text"
@@ -208,255 +189,16 @@ export function IopaInterpretationWidget({ initialFindings, onChange }: IopaWidg
                 setCariesNotes(e.target.value);
                 emit({ cariesNotes: e.target.value });
               }}
-              className="w-full bg-white border border-slate-200 rounded px-2 py-0.5 text-[10px] outline-none focus:border-blue-500"
+              className="w-full bg-white border border-slate-200 rounded px-1.5 py-0.5 text-[9.5px] outline-none focus:border-blue-500"
             />
           </div>
 
-          {/* SECTION 2: PULP CHAMBER & CANAL SPACE */}
-          <div className="p-2 rounded-xl bg-slate-50/90 border border-slate-200 space-y-1.5">
-            <span className="font-black text-[11px] uppercase tracking-wider text-indigo-900 block border-b border-slate-200 pb-0.5">
-              2. Pulp Chamber & Canal Space
-            </span>
-            <div className="flex items-center gap-1 flex-wrap">
-              <span className="text-[9.5px] font-extrabold text-slate-600">Canals:</span>
-              {CANAL_COUNTS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => {
-                    const val = canalCount === c ? "" : c;
-                    setCanalCount(val);
-                    emit({ canalCount: val });
-                  }}
-                  className={`size-4.5 rounded flex items-center justify-center text-[10px] font-mono font-bold border cursor-pointer ${
-                    canalCount === c ? "bg-indigo-600 text-white border-indigo-700" : "bg-white text-slate-700 border-slate-200"
-                  }`}
-                >
-                  {c}
-                </button>
-              ))}
-              <span className="text-[9.5px] font-extrabold text-slate-600 ml-1">Calcification:</span>
-              {CALCIFICATIONS.map((calc) => {
-                const active = calcifications.includes(calc);
-                return (
-                  <button
-                    key={calc}
-                    type="button"
-                    onClick={() => toggleArrayItem(calcifications, calc, setCalcifications, "calcifications")}
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
-                      active ? "bg-amber-600 text-white border-amber-700" : "bg-white text-slate-700 border-slate-200"
-                    }`}
-                  >
-                    {calc}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="space-y-1 pt-1 border-t border-slate-200">
-              <div className="flex items-center gap-1 flex-wrap">
-                <span className="text-[9.5px] font-extrabold text-slate-600">canal Space:</span>
-                {CANAL_SPACE.map((sp) => (
-                  <button
-                    key={sp}
-                    type="button"
-                    onClick={() => {
-                      setCanalSpace(sp);
-                      emit({ canalSpace: sp });
-                    }}
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
-                      canalSpace === sp ? "bg-indigo-600 text-white border-indigo-700" : "bg-white text-slate-700 border-slate-200"
-                    }`}
-                  >
-                    {sp}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center gap-1 flex-wrap">
-                <span className="text-[9.5px] font-extrabold text-slate-600">Curvature:</span>
-                {CANAL_CURVES.map((cv) => {
-                  const active = canalCurvature.includes(cv);
-                  return (
-                    <button
-                      key={cv}
-                      type="button"
-                      onClick={() => toggleArrayItem(canalCurvature, cv, setCanalCurvature, "canalCurvature")}
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
-                        active ? "bg-purple-600 text-white border-purple-700" : "bg-white text-slate-700 border-slate-200"
-                      }`}
-                    >
-                      {cv}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <input
-              type="text"
-              placeholder="Canal space & chamber notes..."
-              value={pulpCanalNotes}
-              onChange={(e) => {
-                setPulpCanalNotes(e.target.value);
-                emit({ pulpCanalNotes: e.target.value });
-              }}
-              className="w-full bg-white border border-slate-200 rounded px-2 py-0.5 text-[10px] outline-none focus:border-indigo-500"
-            />
-          </div>
-        </div>
-
-        {/* COL 2: ROOT ARCHITECTURE, APICAL CLOSURE, BONE SUPPORT & IMPACTION */}
-        <div className="space-y-2 flex flex-col justify-between">
-          {/* SECTION 3: ROOT ARCHITECTURE & APICAL CLOSURE */}
-          <div className="p-2 rounded-xl bg-slate-50/90 border border-slate-200 space-y-1.5">
-            <span className="font-black text-[11px] uppercase tracking-wider text-purple-900 block border-b border-slate-200 pb-0.5">
-              3. Root Architecture & Apical Closure
-            </span>
-            <div className="flex flex-wrap gap-1">
-              {ROOT_ANATOMY.map((r) => {
-                const active = rootAnatomy.includes(r);
-                return (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => toggleArrayItem(rootAnatomy, r, setRootAnatomy, "rootAnatomy")}
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
-                      active ? "bg-purple-700 text-white border-purple-800" : "bg-white text-slate-700 border-slate-200"
-                    }`}
-                  >
-                    {r}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="flex items-center gap-1 pt-1 border-t border-slate-200 flex-wrap">
-              <span className="text-[9.5px] font-extrabold text-slate-600">Apical Closure:</span>
-              {APICAL_CLOSURE.map((ac) => (
-                <button
-                  key={ac}
-                  type="button"
-                  onClick={() => {
-                    setApicalClosure(ac);
-                    emit({ apicalClosure: ac });
-                  }}
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
-                    apicalClosure === ac ? "bg-emerald-600 text-white border-emerald-700" : "bg-white text-slate-700 border-slate-200"
-                  }`}
-                >
-                  {ac}
-                </button>
-              ))}
-            </div>
-            <input
-              type="text"
-              placeholder="Root & apex notes..."
-              value={rootArchNotes}
-              onChange={(e) => {
-                setRootArchNotes(e.target.value);
-                emit({ rootArchNotes: e.target.value });
-              }}
-              className="w-full bg-white border border-slate-200 rounded px-2 py-0.5 text-[10px] outline-none focus:border-purple-500"
-            />
-          </div>
-
-          {/* SECTION 4: BONE SUPPORT */}
-          <div className="p-2 rounded-xl bg-slate-50/90 border border-slate-200 space-y-1.5">
-            <span className="font-black text-[11px] uppercase tracking-wider text-emerald-900 block border-b border-slate-200 pb-0.5">
-              4. Bone Support
-            </span>
-            <div className="flex items-center justify-between gap-1 flex-wrap">
-              <div className="flex items-center gap-1 flex-wrap">
-                <span className="text-[9.5px] font-extrabold text-slate-600">Level:</span>
-                {BONE_LEVEL.map((lvl) => {
-                  const active = boneLevel.includes(lvl);
-                  return (
-                    <button
-                      key={lvl}
-                      type="button"
-                      onClick={() => toggleArrayItem(boneLevel, lvl, setBoneLevel, "boneLevel")}
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
-                        active ? "bg-emerald-700 text-white border-emerald-800" : "bg-white text-slate-700 border-slate-200"
-                      }`}
-                    >
-                      {lvl}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="flex items-center gap-1">
-                {ADEQUACY_OPTIONS.map((opt) => (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => {
-                      const val = boneAdequacy === opt ? "" : opt;
-                      setBoneAdequacy(val);
-                      emit({ boneAdequacy: val });
-                    }}
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
-                      boneAdequacy === opt ? "bg-emerald-800 text-white border-emerald-900" : "bg-white text-slate-700 border-slate-200"
-                    }`}
-                  >
-                    {opt}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <input
-              type="text"
-              placeholder="Bone support & alveolar height notes..."
-              value={boneSupportNotes}
-              onChange={(e) => {
-                setBoneSupportNotes(e.target.value);
-                emit({ boneSupportNotes: e.target.value });
-              }}
-              className="w-full bg-white border border-slate-200 rounded px-2 py-0.5 text-[10px] outline-none focus:border-emerald-500"
-            />
-          </div>
-
-          {/* SECTION 5: IMPACTION */}
-          <div className="p-2 rounded-xl bg-slate-50/90 border border-slate-200 space-y-1.5">
-            <span className="font-black text-[11px] uppercase tracking-wider text-amber-900 block border-b border-slate-200 pb-0.5">
-              5. Impaction
-            </span>
-            <div className="flex flex-wrap gap-1">
-              {IMPACTION_TYPES.map((imp) => {
-                const active = impaction.includes(imp);
-                return (
-                  <button
-                    key={imp}
-                    type="button"
-                    onClick={() => toggleArrayItem(impaction, imp, setImpaction, "impaction")}
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
-                      active ? "bg-amber-600 text-white border-amber-700" : "bg-white text-slate-700 border-slate-200"
-                    }`}
-                  >
-                    {imp}
-                  </button>
-                );
-              })}
-            </div>
-            <input
-              type="text"
-              placeholder="Impaction angulation & ramal notes..."
-              value={impactionNotes}
-              onChange={(e) => {
-                setImpactionNotes(e.target.value);
-                emit({ impactionNotes: e.target.value });
-              }}
-              className="w-full bg-white border border-slate-200 rounded px-2 py-0.5 text-[10px] outline-none focus:border-amber-500"
-            />
-          </div>
-        </div>
-
-        {/* COL 3: LAMINA DURA, PROXIMITY, PERIAPICAL & PRIOR TREATMENT */}
-        <div className="space-y-2 flex flex-col justify-between">
-          {/* SECTION 6: LAMINA DURA (SEPARATE SECTION) */}
-          <div className="p-2 rounded-xl bg-slate-50/90 border border-slate-200 space-y-1">
-            <span className="font-black text-[11px] uppercase tracking-wider text-cyan-900 block border-b border-slate-200 pb-0.5">
+          {/* SECTION 6: LAMINA DURA */}
+          <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <span className="font-black text-[10.5px] uppercase tracking-wider text-cyan-900 block border-b border-slate-200 pb-0.5">
               6. Lamina Dura
             </span>
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-wrap gap-0.5">
               {LAMINA_DURA.map((ld) => (
                 <button
                   key={ld}
@@ -465,7 +207,7 @@ export function IopaInterpretationWidget({ initialFindings, onChange }: IopaWidg
                     setLaminaDura(ld);
                     emit({ laminaDura: ld });
                   }}
-                  className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
+                  className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold border cursor-pointer ${
                     laminaDura === ld ? "bg-cyan-700 text-white border-cyan-800" : "bg-white text-slate-700 border-slate-200"
                   }`}
                 >
@@ -475,120 +217,343 @@ export function IopaInterpretationWidget({ initialFindings, onChange }: IopaWidg
             </div>
             <input
               type="text"
-              placeholder="Lamina dura status notes..."
+              placeholder="Lamina dura notes..."
               value={laminaDuraNotes}
               onChange={(e) => {
                 setLaminaDuraNotes(e.target.value);
                 emit({ laminaDuraNotes: e.target.value });
               }}
-              className="w-full bg-white border border-slate-200 rounded px-2 py-0.5 text-[10px] outline-none focus:border-cyan-500"
+              className="w-full bg-white border border-slate-200 rounded px-1.5 py-0.5 text-[9.5px] outline-none focus:border-cyan-500"
             />
           </div>
+        </div>
 
-          {/* SECTION 7: PROXIMITY TO VITAL STRUCTURES (SEPARATE SECTION) */}
-          <div className="p-2 rounded-xl bg-slate-50/90 border border-slate-200 space-y-1">
-            <span className="font-black text-[11px] uppercase tracking-wider text-teal-900 block border-b border-slate-200 pb-0.5">
-              7. Proximity to Vital Structures
+        {/* COL 2: 2. PULP CHAMBER & CANAL SPACE */}
+        <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1 flex flex-col justify-between">
+          <div>
+            <span className="font-black text-[10.5px] uppercase tracking-wider text-indigo-900 block border-b border-slate-200 pb-0.5">
+              2. Pulp Chamber &amp; Canal Space
             </span>
-            <div className="flex flex-wrap gap-1">
-              {PROXIMITY_LIST.map((prox) => {
-                const active = proximity.includes(prox);
-                return (
+            <div className="flex items-center gap-0.5 flex-wrap pt-0.5">
+              <span className="text-[9px] font-bold text-slate-500">Canals:</span>
+              {CANAL_COUNTS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => {
+                    const v = canalCount === c ? "" : c;
+                    setCanalCount(v);
+                    emit({ canalCount: v });
+                  }}
+                  className={`size-4 rounded flex items-center justify-center text-[9px] font-mono font-bold border cursor-pointer ${
+                    canalCount === c ? "bg-indigo-600 text-white border-indigo-700" : "bg-white text-slate-700 border-slate-200"
+                  }`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-0.5 flex-wrap pt-1">
+              <span className="text-[9px] font-bold text-slate-500">Calcification:</span>
+              {CALCIFICATIONS.map((cl) => (
+                <button
+                  key={cl}
+                  type="button"
+                  onClick={() => toggleItem(calcifications, cl, setCalcifications, "calcifications")}
+                  className={`px-1.5 py-0.2 rounded text-[9px] font-bold border cursor-pointer ${
+                    calcifications.includes(cl) ? "bg-amber-600 text-white border-amber-700" : "bg-white text-slate-700 border-slate-200"
+                  }`}
+                >
+                  {cl}
+                </button>
+              ))}
+            </div>
+
+            <div className="pt-1 border-t border-slate-200 space-y-0.5">
+              <span className="text-[9px] font-bold text-slate-500 block">canal Space:</span>
+              <div className="flex flex-wrap gap-0.5">
+                {CANAL_SPACE.map((sp) => (
                   <button
-                    key={prox}
+                    key={sp}
                     type="button"
-                    onClick={() => toggleArrayItem(proximity, prox, setProximity, "proximity")}
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
-                      active ? "bg-teal-700 text-white border-teal-800" : "bg-white text-slate-700 border-slate-200"
+                    onClick={() => {
+                      setCanalSpace(sp);
+                      emit({ canalSpace: sp });
+                    }}
+                    className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold border cursor-pointer ${
+                      canalSpace === sp ? "bg-indigo-600 text-white border-indigo-700" : "bg-white text-slate-700 border-slate-200"
                     }`}
                   >
-                    {prox}
+                    {sp}
                   </button>
-                );
-              })}
+                ))}
+              </div>
+            </div>
+
+            <div className="pt-1 flex items-center gap-0.5 flex-wrap">
+              <span className="text-[9px] font-bold text-slate-500">Curve:</span>
+              {CANAL_CURVES.map((cv) => (
+                <button
+                  key={cv}
+                  type="button"
+                  onClick={() => toggleItem(canalCurvature, cv, setCanalCurvature, "canalCurvature")}
+                  className={`px-1.5 py-0.2 rounded text-[9px] font-bold border cursor-pointer ${
+                    canalCurvature.includes(cv) ? "bg-purple-600 text-white border-purple-700" : "bg-white text-slate-700 border-slate-200"
+                  }`}
+                >
+                  {cv}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <input
+            type="text"
+            placeholder="Canal space notes..."
+            value={pulpCanalNotes}
+            onChange={(e) => {
+              setPulpCanalNotes(e.target.value);
+              emit({ pulpCanalNotes: e.target.value });
+            }}
+            className="w-full bg-white border border-slate-200 rounded px-1.5 py-0.5 text-[9.5px] outline-none focus:border-indigo-500"
+          />
+        </div>
+
+        {/* COL 3: 3. ROOT ARCHITECTURE & 7. PROXIMITY */}
+        <div className="space-y-1.5 flex flex-col justify-between">
+          {/* SECTION 3: ROOT ARCHITECTURE & APICAL CLOSURE */}
+          <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <span className="font-black text-[10.5px] uppercase tracking-wider text-purple-900 block border-b border-slate-200 pb-0.5">
+              3. Root Architecture &amp; Apical Closure
+            </span>
+            <div className="flex flex-wrap gap-0.5">
+              {ROOT_ANATOMY.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => toggleItem(rootAnatomy, r, setRootAnatomy, "rootAnatomy")}
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-bold border cursor-pointer ${
+                    rootAnatomy.includes(r) ? "bg-purple-700 text-white border-purple-800" : "bg-white text-slate-700 border-slate-200"
+                  }`}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+            <div className="pt-0.5 border-t border-slate-200 space-y-0.5">
+              <span className="text-[9px] font-bold text-slate-500 block">Apical Closure:</span>
+              <div className="flex flex-wrap gap-0.5">
+                {APICAL_CLOSURE.map((ac) => (
+                  <button
+                    key={ac}
+                    type="button"
+                    onClick={() => {
+                      setApicalClosure(ac);
+                      emit({ apicalClosure: ac });
+                    }}
+                    className={`px-1.5 py-0.5 rounded text-[9px] font-bold border cursor-pointer ${
+                      apicalClosure === ac ? "bg-emerald-600 text-white border-emerald-700" : "bg-white text-slate-700 border-slate-200"
+                    }`}
+                  >
+                    {ac}
+                  </button>
+                ))}
+              </div>
             </div>
             <input
               type="text"
-              placeholder="Vital structure proximity notes..."
+              placeholder="Root & apex notes..."
+              value={rootArchNotes}
+              onChange={(e) => {
+                setRootArchNotes(e.target.value);
+                emit({ rootArchNotes: e.target.value });
+              }}
+              className="w-full bg-white border border-slate-200 rounded px-1.5 py-0.5 text-[9.5px] outline-none focus:border-purple-500"
+            />
+          </div>
+
+          {/* SECTION 7: PROXIMITY TO VITAL STRUCTURES */}
+          <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <span className="font-black text-[10.5px] uppercase tracking-wider text-teal-900 block border-b border-slate-200 pb-0.5">
+              7. Proximity to Vital Structures
+            </span>
+            <div className="flex flex-wrap gap-0.5">
+              {PROXIMITY_LIST.map((pr) => (
+                <button
+                  key={pr}
+                  type="button"
+                  onClick={() => toggleItem(proximity, pr, setProximity, "proximity")}
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-bold border cursor-pointer ${
+                    proximity.includes(pr) ? "bg-teal-700 text-white border-teal-800" : "bg-white text-slate-700 border-slate-200"
+                  }`}
+                >
+                  {pr}
+                </button>
+              ))}
+            </div>
+            <input
+              type="text"
+              placeholder="Proximity notes..."
               value={proximityNotes}
               onChange={(e) => {
                 setProximityNotes(e.target.value);
                 emit({ proximityNotes: e.target.value });
               }}
-              className="w-full bg-white border border-slate-200 rounded px-2 py-0.5 text-[10px] outline-none focus:border-teal-500"
+              className="w-full bg-white border border-slate-200 rounded px-1.5 py-0.5 text-[9.5px] outline-none focus:border-teal-500"
             />
           </div>
+        </div>
 
-          {/* SECTION 8: PERIAPICAL PATHOLOGIES */}
-          <div className="p-2 rounded-xl bg-slate-50/90 border border-slate-200 space-y-1">
-            <span className="font-black text-[11px] uppercase tracking-wider text-rose-900 block border-b border-slate-200 pb-0.5">
-              8. Periapical Pathologies
+        {/* COL 4: 4. BONE SUPPORT & 5. IMPACTION */}
+        <div className="space-y-1.5 flex flex-col justify-between">
+          {/* SECTION 4: BONE SUPPORT */}
+          <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <span className="font-black text-[10.5px] uppercase tracking-wider text-emerald-900 block border-b border-slate-200 pb-0.5">
+              4. Bone Support
             </span>
-            <div className="flex flex-wrap gap-1">
-              {PERIAPICAL_LIST.map((patho) => {
-                const active = periapical.includes(patho);
-                return (
-                  <button
-                    key={patho}
-                    type="button"
-                    onClick={() => toggleArrayItem(periapical, patho, setPeriapical, "periapicalPathology")}
-                    className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold border cursor-pointer ${
-                      active ? "bg-rose-700 text-white border-rose-800" : "bg-white text-slate-700 border-slate-200"
-                    }`}
-                  >
-                    {active && <Check className="size-2 inline mr-0.5" />}
-                    {patho}
-                  </button>
-                );
-              })}
+            <div className="flex items-center gap-0.5 flex-wrap">
+              <span className="text-[9px] font-bold text-slate-500">Level:</span>
+              {BONE_LEVEL.map((bl) => (
+                <button
+                  key={bl}
+                  type="button"
+                  onClick={() => toggleItem(boneLevel, bl, setBoneLevel, "boneLevel")}
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-bold border cursor-pointer ${
+                    boneLevel.includes(bl) ? "bg-emerald-700 text-white border-emerald-800" : "bg-white text-slate-700 border-slate-200"
+                  }`}
+                >
+                  {bl}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-0.5 flex-wrap pt-0.5 border-t border-slate-200">
+              <span className="text-[9px] font-bold text-slate-500">Status:</span>
+              {ADEQUACY_OPTIONS.map((ad) => (
+                <button
+                  key={ad}
+                  type="button"
+                  onClick={() => {
+                    const v = boneAdequacy === ad ? "" : ad;
+                    setBoneAdequacy(v);
+                    emit({ boneAdequacy: v });
+                  }}
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-bold border cursor-pointer ${
+                    boneAdequacy === ad ? "bg-emerald-900 text-white border-emerald-950" : "bg-white text-slate-700 border-slate-200"
+                  }`}
+                >
+                  {ad}
+                </button>
+              ))}
             </div>
             <input
               type="text"
-              placeholder="Periapical lesion size/border notes..."
+              placeholder="Bone support notes..."
+              value={boneSupportNotes}
+              onChange={(e) => {
+                setBoneSupportNotes(e.target.value);
+                emit({ boneSupportNotes: e.target.value });
+              }}
+              className="w-full bg-white border border-slate-200 rounded px-1.5 py-0.5 text-[9.5px] outline-none focus:border-emerald-500"
+            />
+          </div>
+
+          {/* SECTION 5: IMPACTION */}
+          <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <span className="font-black text-[10.5px] uppercase tracking-wider text-amber-900 block border-b border-slate-200 pb-0.5">
+              5. Impaction
+            </span>
+            <div className="flex flex-wrap gap-0.5">
+              {IMPACTION_TYPES.map((im) => (
+                <button
+                  key={im}
+                  type="button"
+                  onClick={() => toggleItem(impaction, im, setImpaction, "impaction")}
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-bold border cursor-pointer ${
+                    impaction.includes(im) ? "bg-amber-600 text-white border-amber-700" : "bg-white text-slate-700 border-slate-200"
+                  }`}
+                >
+                  {im}
+                </button>
+              ))}
+            </div>
+            <input
+              type="text"
+              placeholder="Impaction angulation notes..."
+              value={impactionNotes}
+              onChange={(e) => {
+                setImpactionNotes(e.target.value);
+                emit({ impactionNotes: e.target.value });
+              }}
+              className="w-full bg-white border border-slate-200 rounded px-1.5 py-0.5 text-[9.5px] outline-none focus:border-amber-500"
+            />
+          </div>
+        </div>
+
+        {/* COL 5: 8. PERIAPICAL PATHOLOGIES & 9. PREVIOUS DENTAL TREATMENT */}
+        <div className="space-y-1.5 flex flex-col justify-between">
+          {/* SECTION 8: PERIAPICAL PATHOLOGIES */}
+          <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <span className="font-black text-[10.5px] uppercase tracking-wider text-rose-900 block border-b border-slate-200 pb-0.5">
+              8. Periapical Pathologies
+            </span>
+            <div className="flex flex-wrap gap-0.5">
+              {PERIAPICAL_LIST.map((pp) => (
+                <button
+                  key={pp}
+                  type="button"
+                  onClick={() => toggleItem(periapical, pp, setPeriapical, "periapicalPathology")}
+                  className={`px-1.5 py-0.5 rounded text-[8.5px] font-bold border cursor-pointer ${
+                    periapical.includes(pp) ? "bg-rose-700 text-white border-rose-800" : "bg-white text-slate-700 border-slate-200"
+                  }`}
+                >
+                  {pp}
+                </button>
+              ))}
+            </div>
+            <input
+              type="text"
+              placeholder="Periapical lesion notes..."
               value={periapicalNotes}
               onChange={(e) => {
                 setPeriapicalNotes(e.target.value);
                 emit({ periapicalNotes: e.target.value });
               }}
-              className="w-full bg-white border border-slate-200 rounded px-2 py-0.5 text-[10px] outline-none focus:border-rose-500"
+              className="w-full bg-white border border-slate-200 rounded px-1.5 py-0.5 text-[9.5px] outline-none focus:border-rose-500"
             />
           </div>
 
           {/* SECTION 9: PREVIOUS DENTAL TREATMENT */}
-          <div className="p-2 rounded-xl bg-slate-50/90 border border-slate-200 space-y-1">
-            <span className="font-black text-[11px] uppercase tracking-wider text-slate-800 block border-b border-slate-200 pb-0.5">
+          <div className="p-1.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <span className="font-black text-[10.5px] uppercase tracking-wider text-slate-800 block border-b border-slate-200 pb-0.5">
               9. Previous Dental Treatment
             </span>
-            <div className="flex flex-wrap gap-1">
-              {PRIOR_TREATMENT.map((pt) => {
-                const active = priorTreatment.includes(pt);
-                return (
-                  <button
-                    key={pt}
-                    type="button"
-                    onClick={() => toggleArrayItem(priorTreatment, pt, setPriorTreatment, "priorTreatment")}
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
-                      active ? "bg-slate-800 text-white border-slate-900" : "bg-white text-slate-700 border-slate-200"
-                    }`}
-                  >
-                    {pt}
-                  </button>
-                );
-              })}
+            <div className="flex flex-wrap gap-0.5">
+              {PRIOR_TREATMENT.map((pt) => (
+                <button
+                  key={pt}
+                  type="button"
+                  onClick={() => toggleItem(priorTreatment, pt, setPriorTreatment, "priorTreatment")}
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-bold border cursor-pointer ${
+                    priorTreatment.includes(pt) ? "bg-slate-800 text-white border-slate-900" : "bg-white text-slate-700 border-slate-200"
+                  }`}
+                >
+                  {pt}
+                </button>
+              ))}
             </div>
-            <div className="flex items-center justify-between gap-1 pt-1 border-t border-slate-200 flex-wrap">
-              <div className="flex items-center gap-1">
-                <span className="text-[9.5px] font-extrabold text-slate-600">Status:</span>
+            <div className="flex items-center justify-between gap-1 pt-0.5 border-t border-slate-200">
+              <div className="flex items-center gap-0.5">
                 {ADEQUACY_OPTIONS.map((q) => (
                   <button
                     key={q}
                     type="button"
                     onClick={() => {
-                      const val = treatmentQuality === q ? "" : q;
-                      setTreatmentQuality(val);
-                      emit({ treatmentQuality: val });
+                      const v = treatmentQuality === q ? "" : q;
+                      setTreatmentQuality(v);
+                      emit({ treatmentQuality: v });
                     }}
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
+                    className={`px-1 py-0.2 rounded text-[8.5px] font-bold border cursor-pointer ${
                       treatmentQuality === q ? "bg-indigo-700 text-white border-indigo-800" : "bg-white text-slate-700 border-slate-200"
                     }`}
                   >
@@ -596,7 +561,7 @@ export function IopaInterpretationWidget({ initialFindings, onChange }: IopaWidg
                   </button>
                 ))}
               </div>
-              <label className="flex items-center gap-1 cursor-pointer text-[9.5px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
+              <label className="flex items-center gap-0.5 text-[8.5px] font-bold text-rose-700 bg-rose-50 px-1 py-0.2 rounded border border-rose-200 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={hasSecondaryCaries}
@@ -604,20 +569,20 @@ export function IopaInterpretationWidget({ initialFindings, onChange }: IopaWidg
                     setHasSecondaryCaries(e.target.checked);
                     emit({ hasSecondaryCaries: e.target.checked });
                   }}
-                  className="size-3"
+                  className="size-2.5"
                 />
-                <span>Secondary Caries</span>
+                <span>Sec. Caries</span>
               </label>
             </div>
             <input
               type="text"
-              placeholder="Overhangs, marginal fit, obturation length notes..."
+              placeholder="Prior work notes..."
               value={priorTreatmentNotes}
               onChange={(e) => {
                 setPriorTreatmentNotes(e.target.value);
                 emit({ priorTreatmentNotes: e.target.value });
               }}
-              className="w-full bg-white border border-slate-200 rounded px-2 py-0.5 text-[10px] outline-none focus:border-slate-500"
+              className="w-full bg-white border border-slate-200 rounded px-1.5 py-0.5 text-[9.5px] outline-none focus:border-slate-500"
             />
           </div>
         </div>

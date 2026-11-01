@@ -41,7 +41,10 @@ import {
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
-import { IopaInterpretationWidget, IopaFindings } from "@/components/IopaInterpretationWidget";
+import { IopaInterpretationWidget, CompleteIopaFindings } from "@/components/IopaInterpretationWidget";
+import { BloodReportWidget } from "@/components/BloodReportWidget";
+
+
 
 export const Route = createFileRoute("/_authenticated/reports")({
   component: ReportsPage,
@@ -689,10 +692,10 @@ export function ReportsPage() {
         </div>
       </div>
 
-      {/* 4. UPLOAD / EDIT DIAGNOSTIC REPORT MODAL */}
+      {/* 4. UPLOAD / EDIT DIAGNOSTIC REPORT MODAL (ULTRA-WIDE ZERO-SCROLL) */}
       {isUploadModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
-          <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-5 text-xs font-sans">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-1 sm:p-2">
+          <div className="w-[98vw] max-w-[98vw] h-[95vh] max-h-[95vh] rounded-3xl bg-card p-3 sm:p-4 shadow-2xl border border-border flex flex-col justify-between overflow-hidden text-xs font-sans">
 
             {/* Phase 3 Time Machine Banner */}
             {isHistoricalReadOnly && (
@@ -808,7 +811,7 @@ export function ReportsPage() {
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
-                    Select Report Type & Enter Specific Observations
+                    Select Report Type &amp; Enter Specific Observations
                   </label>
                   <span className="text-[10px] text-indigo-700 font-bold">
                     Each type stores its own separate notes
@@ -840,57 +843,72 @@ export function ReportsPage() {
                 </div>
               </div>
 
-              {/* 🌟 3. INDEPENDENT NOTES BOX / IOPA INTERPRETATION WIDGET FOR ACTIVE REPORT TYPE */}
-              {reportType === "IOPA" ? (
-                <div className="space-y-2">
+              {/* 🌟 3. INDEPENDENT NOTES BOX FOR ACTIVE REPORT TYPE */}
+              {reportType === "IOPA" && (
+                <div className="w-full">
                   <IopaInterpretationWidget
-                    initialFindings={(() => {
-                      try {
-                        // Optional: parse back if needed, or leave fresh
-                        return undefined;
-                      } catch {
-                        return undefined;
-                      }
-                    })()}
-                    onChange={(findings: IopaFindings) => {
-                      const formattedSummary = [
-                        findings.crownStatus.length > 0 ? `Crown/Root Status: ${findings.crownStatus.join(", ")}` : "",
-                        findings.calcifications.length > 0 ? `Calcifications: ${findings.calcifications.join(", ")}` : "",
-                        findings.rootArchitecture.length > 0 ? `Root Canal Arch: ${findings.rootArchitecture.join(", ")}` : "",
-                        findings.proximityToStructures.length > 0 ? `Proximity: ${findings.proximityToStructures.join(", ")}` : "",
-                        `Lamina Dura: ${findings.laminaDura}`,
-                        findings.periapicalLesions.length > 0 ? `Periapical Lesions: ${findings.periapicalLesions.join(", ")}` : "",
-                        findings.customNotes ? `Radiographic Impressions: ${findings.customNotes}` : "",
+                    onChange={(findings: CompleteIopaFindings) => {
+                      const summary = [
+                        findings.cariesSurfaces.length > 0 ? `Caries: ${findings.cariesSurfaces.join(", ")}` : "",
+                        findings.cariesDepth.length > 0 ? `Involving: ${findings.cariesDepth.join(", ")}` : "",
+                        findings.cariesNotes ? `Caries Notes: ${findings.cariesNotes}` : "",
+                        findings.canalCount ? `Canals: ${findings.canalCount}` : "",
+                        findings.calcifications.length > 0 ? `Calcification: ${findings.calcifications.join(", ")}` : "",
+                        findings.canalSpace ? `Canal Space: ${findings.canalSpace}` : "",
+                        findings.canalCurvature.length > 0 ? `Curvature: ${findings.canalCurvature.join(", ")}` : "",
+                        findings.pulpCanalNotes ? `Pulp Notes: ${findings.pulpCanalNotes}` : "",
+                        findings.rootAnatomy.length > 0 ? `Root Arch: ${findings.rootAnatomy.join(", ")}` : "",
+                        findings.apicalClosure ? `Apical Closure: ${findings.apicalClosure}` : "",
+                        findings.rootArchNotes ? `Root Notes: ${findings.rootArchNotes}` : "",
+                        findings.boneLevel.length > 0 ? `Bone Support: ${findings.boneLevel.join(", ")} (${findings.boneAdequacy || "Unspecified"})` : "",
+                        findings.boneSupportNotes ? `Bone Notes: ${findings.boneSupportNotes}` : "",
+                        findings.impaction.length > 0 ? `Impaction: ${findings.impaction.join(", ")}` : "",
+                        findings.impactionNotes ? `Impaction Notes: ${findings.impactionNotes}` : "",
+                        findings.laminaDura ? `Lamina Dura: ${findings.laminaDura}` : "",
+                        findings.laminaDuraNotes ? `Lamina Dura Notes: ${findings.laminaDuraNotes}` : "",
+                        findings.proximity.length > 0 ? `Proximity: ${findings.proximity.join(", ")}` : "",
+                        findings.proximityNotes ? `Proximity Notes: ${findings.proximityNotes}` : "",
+                        findings.periapicalPathology.length > 0 ? `Periapical: ${findings.periapicalPathology.join(", ")}` : "",
+                        findings.periapicalNotes ? `Periapical Notes: ${findings.periapicalNotes}` : "",
+                        findings.priorTreatment.length > 0 ? `Prior Treatment: ${findings.priorTreatment.join(", ")} (Status: ${findings.treatmentQuality || "N/A"}${findings.hasSecondaryCaries ? ", Secondary Caries Present" : ""})` : "",
+                        findings.priorTreatmentNotes ? `Prior Work Notes: ${findings.priorTreatmentNotes}` : "",
                       ]
                         .filter(Boolean)
                         .join(" | ");
 
-                      setReportNotesByType((prev) => ({ ...prev, IOPA: formattedSummary }));
+                      setReportNotesByType((prev) => ({ ...prev, IOPA: summary }));
                     }}
                   />
                 </div>
-              ) : (
-                <div className="space-y-1.5 bg-blue-50/40 p-3.5 rounded-2xl border border-blue-200">
+              )}
+
+              {reportType === "Blood Report" && (
+                <div className="w-full">
+                  <BloodReportWidget
+                    onChange={(compiledSummary) => {
+                      setReportNotesByType((prev) => ({ ...prev, "Blood Report": compiledSummary }));
+                    }}
+                  />
+                </div>
+              )}
+
+              {reportType !== "IOPA" && reportType !== "Blood Report" && (
+                <div className="space-y-1 bg-blue-50/40 p-2 rounded-xl border border-blue-200">
                   <div className="flex items-center justify-between">
                     <label className="block font-extrabold text-blue-950 uppercase text-[10.5px] tracking-wider flex items-center gap-1.5">
                       <FileText className="size-3.5 text-blue-600" />
                       <span>Observation Notes for: <strong className="text-blue-700 underline">{reportType}</strong></span>
                     </label>
-                    {reportNotesByType[reportType]?.trim() && (
-                      <span className="text-[9.5px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                        Saved for {reportType} ✓
-                      </span>
-                    )}
                   </div>
                   <textarea
-                    rows={3}
-                    placeholder={`Type specific diagnostic findings, measurements, or observations for ${reportType}...`}
+                    rows={2}
+                    placeholder={`Type specific diagnostic findings for ${reportType}...`}
                     value={reportNotesByType[reportType] || ""}
                     onChange={(e) => {
                       const val = e.target.value;
                       setReportNotesByType((prev) => ({ ...prev, [reportType]: val }));
                     }}
-                    className="w-full rounded-xl border border-slate-300 bg-white p-2.5 outline-none focus:border-blue-600 font-medium text-slate-900 shadow-2xs resize-none text-xs leading-relaxed"
+                    className="w-full rounded-lg border border-slate-300 bg-white p-2 text-xs font-medium text-slate-900 outline-none focus:border-blue-600"
                   />
                 </div>
               )}

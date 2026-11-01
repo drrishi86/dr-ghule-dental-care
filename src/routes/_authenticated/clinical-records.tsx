@@ -315,6 +315,7 @@ const ORTHO_FINDINGS_OPTIONS = [
 ];
 
 const BLOOD_TESTS_OPTIONS = [
+  "BT (Bleeding Time)", "CT (Clotting Time)",
   "CBC", "BSL (Random)", "BSL (Fasting)", "BSL (Post Prandial)",
   "HbA1C", "PT / INR", "LFT", "KFT", "Vit.D Level", "HBsAg", "HIV"
 ];
