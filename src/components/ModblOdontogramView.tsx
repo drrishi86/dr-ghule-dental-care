@@ -48,10 +48,16 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
           onSelectTooth(activeTooth); // Toggle off / Clear focus
         }
       } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        // 🛡️ PERFORMANCE FIX: Prevent Rapid-Fire UI Freeze if user holds down arrow keys
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
+        
         if (activeTooth) {
           e.preventDefault();
-          // 🌟 BUG FIX: Unified sequence supporting Mixed Dentition keyboard traversal, preventing pediatric teeth from being skipped
-          const sequence = dentitionType === "Deciduous" 
+          // 🌟 Unified sequence supporting Mixed Dentition keyboard traversal, preventing pediatric teeth from being skipped
+          const sequence = dentitionType === "Deciduous"
             ? [...DECIDUOUS_Q5, ...DECIDUOUS_Q6, ...DECIDUOUS_Q7, ...DECIDUOUS_Q8]
             : dentitionType === "Mixed"
             ? [...ADULT_Q1, ...DECIDUOUS_Q5, ...ADULT_Q2, ...DECIDUOUS_Q6, ...ADULT_Q3, ...DECIDUOUS_Q7, ...ADULT_Q4, ...DECIDUOUS_Q8]

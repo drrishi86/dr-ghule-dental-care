@@ -49,9 +49,13 @@ export function ClinicLetterhead({
 
   const activeConfig = effectiveProp || config;
   const currentDate = issueDate || (() => {
+    // 🛡️ TIMEZONE FIX: Prevent Midnight Date-Shift Bug.
+    // Instead of error-prone UTC offsets, explicitly construct the local date string.
     const d = new Date();
-    const offset = d.getTimezoneOffset() * 60000;
-    return new Date(d.getTime() - offset).toISOString().split("T")[0];
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   })();
 
   return (
