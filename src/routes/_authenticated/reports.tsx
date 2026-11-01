@@ -726,7 +726,7 @@ export function ReportsPage() {
 
             <div className={`space-y-1.5 overflow-y-auto flex-1 pr-0.5 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
               {/* 🌟 1. CONCISE SINGLE-LINE HERO STRIP: PATIENT, CHANGE PATIENT & CASE EPISODE */}
-              <div className="rounded-xl border border-border bg-slate-50 px-3.5 py-2 flex flex-wrap items-center justify-between gap-3 shadow-2xs text-xs">
+              <div className="rounded-xl border border-border bg-slate-50 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shadow-2xs text-xs">
                 {/* Selected Patient Profile */}
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
@@ -808,16 +808,16 @@ export function ReportsPage() {
               </div>
 
               {/* 🌟 2. REPORT TYPE SELECTOR WITH INDEPENDENT NOTE COUNTERS */}
-              <div className="space-y-1.5">
+              <div className="space-y-1 shrink-0">
                 <div className="flex items-center justify-between">
-                  <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
+                  <label className="block font-bold text-slate-700 uppercase text-[9.5px] tracking-wider">
                     Select Report Type &amp; Enter Specific Observations
                   </label>
-                  <span className="text-[10px] text-indigo-700 font-bold">
+                  <span className="text-[9.5px] text-indigo-700 font-bold">
                     Each type stores its own separate notes
                   </span>
                 </div>
-                <div className="grid grid-cols-5 gap-2">
+                <div className="grid grid-cols-5 gap-1.5">
                   {(["IOPA", "OPG", "CBCT", "Blood Report", "Other"] as const).map((t) => {
                     const hasNote = Boolean(reportNotesByType[t] && reportNotesByType[t].trim().length > 0);
                     return (
@@ -825,7 +825,7 @@ export function ReportsPage() {
                         key={t}
                         type="button"
                         onClick={() => setReportType(t)}
-                        className={`rounded-xl py-2 px-2 text-center text-xs font-bold border transition-all cursor-pointer shadow-2xs relative ${
+                        className={`rounded-xl py-1.5 px-2 text-center text-xs font-bold border transition-all cursor-pointer shadow-2xs relative ${
                           reportType === t
                             ? "bg-blue-600 text-white border-blue-700 shadow-sm"
                             : hasNote
@@ -835,7 +835,7 @@ export function ReportsPage() {
                       >
                         <span>{t}</span>
                         {hasNote && (
-                          <span className={`size-2 rounded-full absolute top-1.5 right-1.5 ${reportType === t ? "bg-amber-300" : "bg-indigo-600"}`} />
+                          <span className={`size-1.5 rounded-full absolute top-1 right-1.5 ${reportType === t ? "bg-amber-300" : "bg-indigo-600"}`} />
                         )}
                       </button>
                     );
@@ -843,100 +843,90 @@ export function ReportsPage() {
                 </div>
               </div>
 
-              {/* 🌟 3. INDEPENDENT NOTES BOX (STABLE ZERO-JUMP CONTAINER) */}
-              <div className="w-full min-h-[290px]">
+              {/* 🌟 3. INDEPENDENT NOTES BOX (ZERO JUMPING ARCHITECTURE) */}
+              <div className="w-full shrink-0">
                 {reportType === "IOPA" && (
-                  <div className="w-full">
-                    <IopaInterpretationWidget
-                      onChange={(findings: CompleteIopaFindings) => {
-                        const summary = [
-                          findings.cariesSurfaces.length > 0 ? `Caries: ${findings.cariesSurfaces.join(", ")}` : "",
-                          findings.cariesDepth.length > 0 ? `Involving: ${findings.cariesDepth.join(", ")}` : "",
-                          findings.cariesNotes ? `Caries Notes: ${findings.cariesNotes}` : "",
-                          findings.canalCount ? `Canals: ${findings.canalCount}` : "",
-                          findings.calcifications.length > 0 ? `Calcification: ${findings.calcifications.join(", ")}` : "",
-                          findings.canalSpace ? `Canal Space: ${findings.canalSpace}` : "",
-                          findings.canalCurvature.length > 0 ? `Curvature: ${findings.canalCurvature.join(", ")}` : "",
-                          findings.pulpCanalNotes ? `Pulp Notes: ${findings.pulpCanalNotes}` : "",
-                          findings.rootAnatomy.length > 0 ? `Root Arch: ${findings.rootAnatomy.join(", ")}` : "",
-                          findings.apicalClosure ? `Apical Closure: ${findings.apicalClosure}` : "",
-                          findings.rootArchNotes ? `Root Notes: ${findings.rootArchNotes}` : "",
-                          findings.boneLevel.length > 0 ? `Bone Support: ${findings.boneLevel.join(", ")} (${findings.boneAdequacy || "Unspecified"})` : "",
-                          findings.boneSupportNotes ? `Bone Notes: ${findings.boneSupportNotes}` : "",
-                          findings.impaction.length > 0 ? `Impaction: ${findings.impaction.join(", ")}` : "",
-                          findings.impactionNotes ? `Impaction Notes: ${findings.impactionNotes}` : "",
-                          findings.laminaDura ? `Lamina Dura: ${findings.laminaDura}` : "",
-                          findings.laminaDuraNotes ? `Lamina Dura Notes: ${findings.laminaDuraNotes}` : "",
-                          findings.proximity.length > 0 ? `Proximity: ${findings.proximity.join(", ")}` : "",
-                          findings.proximityNotes ? `Proximity Notes: ${findings.proximityNotes}` : "",
-                          findings.periapicalPathology.length > 0 ? `Periapical: ${findings.periapicalPathology.join(", ")}` : "",
-                          findings.periapicalNotes ? `Periapical Notes: ${findings.periapicalNotes}` : "",
-                          findings.priorTreatment.length > 0 ? `Prior Treatment: ${findings.priorTreatment.join(", ")} (Status: ${findings.treatmentQuality || "N/A"}${findings.hasSecondaryCaries ? ", Secondary Caries Present" : ""})` : "",
-                          findings.priorTreatmentNotes ? `Prior Work Notes: ${findings.priorTreatmentNotes}` : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" | ");
+                  <IopaInterpretationWidget
+                    onChange={(findings: CompleteIopaFindings) => {
+                      const summary = [
+                        findings.cariesSurfaces.length > 0 ? `Caries: ${findings.cariesSurfaces.join(", ")}` : "",
+                        findings.cariesDepth.length > 0 ? `Involving: ${findings.cariesDepth.join(", ")}` : "",
+                        findings.cariesNotes ? `Caries Notes: ${findings.cariesNotes}` : "",
+                        findings.canalCount ? `Canals: ${findings.canalCount}` : "",
+                        findings.calcifications.length > 0 ? `Calcification: ${findings.calcifications.join(", ")}` : "",
+                        findings.canalSpace ? `Canal Space: ${findings.canalSpace}` : "",
+                        findings.canalCurvature.length > 0 ? `Curvature: ${findings.canalCurvature.join(", ")}` : "",
+                        findings.pulpCanalNotes ? `Pulp Notes: ${findings.pulpCanalNotes}` : "",
+                        findings.rootAnatomy.length > 0 ? `Root Arch: ${findings.rootAnatomy.join(", ")}` : "",
+                        findings.apicalClosure ? `Apical Closure: ${findings.apicalClosure}` : "",
+                        findings.rootArchNotes ? `Root Notes: ${findings.rootArchNotes}` : "",
+                        findings.boneLevel.length > 0 ? `Bone Support: ${findings.boneLevel.join(", ")} (${findings.boneAdequacy || "Unspecified"})` : "",
+                        findings.boneSupportNotes ? `Bone Notes: ${findings.boneSupportNotes}` : "",
+                        findings.impaction.length > 0 ? `Impaction: ${findings.impaction.join(", ")}` : "",
+                        findings.impactionNotes ? `Impaction Notes: ${findings.impactionNotes}` : "",
+                        findings.laminaDura ? `Lamina Dura: ${findings.laminaDura}` : "",
+                        findings.laminaDuraNotes ? `Lamina Dura Notes: ${findings.laminaDuraNotes}` : "",
+                        findings.proximity.length > 0 ? `Proximity: ${findings.proximity.join(", ")}` : "",
+                        findings.proximityNotes ? `Proximity Notes: ${findings.proximityNotes}` : "",
+                        findings.periapicalPathology.length > 0 ? `Periapical: ${findings.periapicalPathology.join(", ")}` : "",
+                        findings.periapicalNotes ? `Periapical Notes: ${findings.periapicalNotes}` : "",
+                        findings.priorTreatment.length > 0 ? `Prior Treatment: ${findings.priorTreatment.join(", ")} (Status: ${findings.treatmentQuality || "N/A"}${findings.hasSecondaryCaries ? ", Secondary Caries Present" : ""})` : "",
+                        findings.priorTreatmentNotes ? `Prior Work Notes: ${findings.priorTreatmentNotes}` : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" | ");
 
-                        setReportNotesByType((prev) => ({ ...prev, IOPA: summary }));
-                      }}
-                    />
-                  </div>
+                      setReportNotesByType((prev) => ({ ...prev, IOPA: summary }));
+                    }}
+                  />
                 )}
 
                 {reportType === "OPG" && (
-                  <div className="w-full">
-                    <OpgInterpretationWidget
-                      onChange={(compiledSummary) => {
-                        setReportNotesByType((prev) => ({ ...prev, OPG: compiledSummary }));
-                      }}
-                    />
-                  </div>
+                  <OpgInterpretationWidget
+                    onChange={(compiledSummary) => {
+                      setReportNotesByType((prev) => ({ ...prev, OPG: compiledSummary }));
+                    }}
+                  />
                 )}
 
                 {reportType === "CBCT" && (
-                  <div className="w-full">
-                    <CbctInterpretationWidget
-                      onChange={(compiledSummary) => {
-                        setReportNotesByType((prev) => ({ ...prev, CBCT: compiledSummary }));
-                      }}
-                    />
-                  </div>
+                  <CbctInterpretationWidget
+                    onChange={(compiledSummary) => {
+                      setReportNotesByType((prev) => ({ ...prev, CBCT: compiledSummary }));
+                    }}
+                  />
                 )}
 
                 {reportType === "Blood Report" && (
-                  <div className="w-full">
-                    <BloodReportWidget
-                      onChange={(compiledSummary) => {
-                        setReportNotesByType((prev) => ({ ...prev, "Blood Report": compiledSummary }));
-                      }}
-                    />
-                  </div>
+                  <BloodReportWidget
+                    onChange={(compiledSummary) => {
+                      setReportNotesByType((prev) => ({ ...prev, "Blood Report": compiledSummary }));
+                    }}
+                  />
                 )}
 
                 {reportType === "Other" && (
-                  <div className="space-y-1.5 bg-blue-50/40 p-3 rounded-xl border border-blue-200">
-                    <div className="flex items-center justify-between">
-                      <label className="block font-extrabold text-blue-950 uppercase text-[10.5px] tracking-wider flex items-center gap-1.5">
-                        <FileText className="size-3.5 text-blue-600" />
-                        <span>Observation Notes for: <strong className="text-blue-700 underline">Other Investigations</strong></span>
-                      </label>
-                    </div>
+                  <div className="space-y-1 bg-blue-50/40 p-2.5 rounded-xl border border-blue-200">
+                    <label className="block font-extrabold text-blue-950 uppercase text-[10px] tracking-wider flex items-center gap-1.5">
+                      <FileText className="size-3.5 text-blue-600" />
+                      <span>Observation Notes for: <strong className="text-blue-700 underline">Other Investigations</strong></span>
+                    </label>
                     <textarea
-                      rows={4}
+                      rows={2}
                       placeholder="Type specific pathology, biopsy, photography or other specialized findings..."
                       value={reportNotesByType.Other || ""}
                       onChange={(e) => {
                         const val = e.target.value;
                         setReportNotesByType((prev) => ({ ...prev, Other: val }));
                       }}
-                      className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-medium text-slate-900 outline-none focus:border-blue-600 shadow-inner"
+                      className="w-full rounded-lg border border-slate-300 bg-white p-2 text-xs font-medium text-slate-900 outline-none focus:border-blue-600 shadow-inner"
                     />
                   </div>
                 )}
               </div>
 
-              {/* File Upload Area - Slim & Ultra-Compact */}
-              <div className="space-y-1">
+              {/* File Upload Area - Ultra Compact & Tight */}
+              <div className="space-y-1 shrink-0">
                 <label className="block font-bold text-slate-700 uppercase text-[9.5px] tracking-wider">
                   Attach Diagnostic Scans / Image Files
                 </label>
@@ -959,7 +949,7 @@ export function ReportsPage() {
                       handleFileUpload(pseudoEvent);
                     }
                   }}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/80 py-2 px-3 text-center hover:bg-blue-50/40 hover:border-blue-400 cursor-pointer transition-all"
+                  className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/80 py-1.5 px-3 text-center hover:bg-blue-50/40 hover:border-blue-400 cursor-pointer transition-all"
                 >
                   <Upload className="size-4 text-blue-600 shrink-0" />
                   <span className="font-bold text-slate-800 text-[11px]">Click to browse or drag &amp; drop files</span>
@@ -973,25 +963,24 @@ export function ReportsPage() {
                   />
                 </label>
 
-                {/* Uploaded Files Previews */}
                 {uploadedFiles.length > 0 && (
-                  <div className="mt-2.5 grid grid-cols-4 gap-2.5">
+                  <div className="mt-1.5 grid grid-cols-6 gap-1.5">
                     {uploadedFiles.map((file, idx) => (
-                      <div key={idx} className="relative rounded-xl border border-slate-200 overflow-hidden group shadow-2xs bg-white">
+                      <div key={idx} className="relative rounded-lg border border-slate-200 overflow-hidden group shadow-2xs bg-white">
                         {file.url.startsWith("data:image") ? (
-                          <img src={file.url} alt={file.name} className="h-20 w-full object-cover" />
+                          <img src={file.url} alt={file.name} className="h-12 w-full object-cover" />
                         ) : (
-                          <div className="h-20 w-full bg-slate-50 flex flex-col items-center justify-center p-2 text-center">
-                            <FileText className="size-6 text-blue-600 mb-1" />
-                            <span className="text-[10px] font-bold text-slate-700 truncate w-full">{file.name}</span>
+                          <div className="h-12 w-full bg-slate-50 flex flex-col items-center justify-center p-1 text-center">
+                            <FileText className="size-4 text-blue-600" />
+                            <span className="text-[8px] font-bold text-slate-700 truncate w-full">{file.name}</span>
                           </div>
                         )}
                         <button
                           type="button"
                           onClick={() => setUploadedFiles(uploadedFiles.filter((_, i) => i !== idx))}
-                          className="absolute top-1 right-1 rounded-full bg-rose-600 text-white p-1 shadow-md hover:bg-rose-700 cursor-pointer transition-colors"
+                          className="absolute top-0.5 right-0.5 rounded-full bg-rose-600 text-white p-0.5 shadow-md hover:bg-rose-700 cursor-pointer"
                         >
-                          <X className="size-3" />
+                          <X className="size-2.5" />
                         </button>
                       </div>
                     ))}
@@ -1000,7 +989,7 @@ export function ReportsPage() {
               </div>
             </div>
 
-            {/* Action Buttons - Tight & Always Visible */}
+            {/* Action Buttons - Always Visible at the Bottom */}
             <div className="flex items-center justify-between border-t border-slate-200 pt-2 mt-1.5 gap-2 shrink-0">
               <button
                 type="button"
@@ -1014,11 +1003,11 @@ export function ReportsPage() {
                 Back to Clinical Exam
               </button>
 
-              <div className="flex items-center gap-2.5 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
                 <button
                   type="button"
                   onClick={() => setIsUploadModalOpen(false)}
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer shadow-2xs"
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer shadow-2xs"
                 >
                   Cancel
                 </button>
@@ -1028,7 +1017,7 @@ export function ReportsPage() {
                     <button
                       type="button"
                       onClick={() => handleSaveReport(false)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4.5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4 py-1.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs"
                     >
                       <Save className="size-3.5" />
                       Save Report
@@ -1036,14 +1025,14 @@ export function ReportsPage() {
                     <button
                       type="button"
                       onClick={() => handleSaveReport(true)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4.5 py-1.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
                     >
-                      Save & Prescription →
+                      Save &amp; Prescription →
                     </button>
                   </>
                 ) : (
-                  <div className="px-5 py-2.5 bg-slate-100 text-slate-500 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-2">
-                    <FolderOpen className="size-4" />
+                  <div className="px-4 py-1.5 bg-slate-100 text-slate-500 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-2">
+                    <FolderOpen className="size-3.5" />
                     Report Locked (Historical Archive)
                   </div>
                 )}
