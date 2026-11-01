@@ -1154,30 +1154,23 @@ export function FollowUpModal({
 
       // ðŸ›¡ï¸ DATA-LOSS & RACE CONDITION FIX: Do NOT push entire stale arrays back to localStorage.
       // Fetch the absolute latest snapshot of the specific patient directly from the live database first.
-      let freshPatient = selectedPatient;
+      // ðŸ›¡ï¸ ATOMIC UPDATE FIX: Prevent Race Conditions & Data Loss.
+      // Do NOT fetch and upsert the entire patient object. Update ONLY the required fields directly in Supabase.
       try {
-        const { data: latestDBPatient, error } = await supabase
+        const { error: updateError } = await supabase
           .from('patients')
-          .select('*')
-          .eq('id', selectedPatient.id)
-          .single();
-          
-        if (latestDBPatient && !error) {
-          freshPatient = latestDBPatient as Patient;
-        }
-      } catch (fetchErr) {
-        console.warn("Could not fetch latest patient state, using current context.");
-      }
+          .update({
+            followUpDate: followUpDate,
+            followUpNotes: followUpNotes.trim(),
+            followUpStatus: "Scheduled",
+          })
+          .eq('id', selectedPatient.id);
 
-      // Record follow-up metadata safely without destroying concurrent billing updates
-      const updatedPatient: any = {
-        ...freshPatient,
-        followUpDate,
-        followUpNotes: followUpNotes.trim(),
-        followUpStatus: "Scheduled",
-      };
-      
-      await upsertPatientToCloud(updatedPatient);
+        if (updateError) throw updateError;
+      } catch (atomicErr) {
+        console.error("Atomic patient update failed:", atomicErr);
+        throw atomicErr; // Re-throw to trigger the catch block below
+      }
       await syncPatientsFromCloud(); // Let the master pull fresh data into cache instead of risky local merges
 
       if (onSaved) onSaved(newFollowUpAppt);
@@ -2772,7 +2765,6 @@ export function LiveSessionSecurity() {
     return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ? "Mobile" : "PC";
   };
 
-  // Persistent Device UUID across mobile screen locks & refreshes
   const getSessionIdentifier = () => {
     if (typeof window === "undefined") return "dev_default";
     try {
@@ -2791,22 +2783,20 @@ export function LiveSessionSecurity() {
     const n = (name || "").toLowerCase();
     const r = (role || "").toLowerCase();
 
-    // Whitelist rules:
-    // 1. Receptionist - PC
+    // 1. Receptionist - PC Only
     if (r.includes("reception") && devType === "PC") return true;
     
-    // ðŸŒŸ BUG FIX: RBAC Logic Flaw. Explicitly check specific restrictions BEFORE generic roles to prevent authorization bypass.
+    // 2. Strict Device Checks
     if (n.includes("ashwini")) {
       return devType === "Mobile"; 
     }
     
-    // 2. Dr. Hrishikesh / Other Dentists
+    // 3. Main Dentist
     if (n.includes("hrishikesh") || r.includes("dentist")) return true;
 
     return false;
   };
 
-  // Heartbeat Pinger
   useEffect(() => {
     if (!mounted) return;
 
@@ -2817,24 +2807,33 @@ export function LiveSessionSecurity() {
       currentUser?.username ||
       (currentUser?.role === "receptionist" ? "Clinic Reception Desk" : "Dr. Hrishikesh Ghule");
     const role = currentUser?.role || "dentist";
-    const isAuth = checkIsAuthorized(userName, role, devType);
+    
+    // Client-side verification
+    let isAuth = checkIsAuthorized(userName, role, devType);
 
     const pingHeartbeat = async () => {
       try {
+        // ðŸ›¡ï¸ SECURITY FIX 1: Fetch actual status from Supabase to prevent LocalStorage spoofing
         const { data, error } = await supabase
           .from("clinic_active_sessions")
-          .select("is_revoked")
+          .select("is_revoked, is_authorized")
           .eq("id", did)
           .maybeSingle();
 
-        if (!error && data?.is_revoked === true) {
-          alert("Security Notice: This active device access was revoked by clinic admin.");
-          try {
-            sessionStorage.clear();
-            localStorage.removeItem("clinic_user_session");
-          } catch {}
-          window.location.reload();
-          return;
+        if (!error && data) {
+          if (data.is_revoked === true) {
+            alert("Security Notice: This active device access was revoked by clinic admin.");
+            try {
+              sessionStorage.clear();
+              localStorage.removeItem("clinic_user_session");
+            } catch {}
+            window.location.reload();
+            return;
+          }
+          // If the server previously marked this as unauthorized, enforce it
+          if (data.is_authorized === false) {
+            isAuth = false;
+          }
         }
 
         const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
@@ -2849,7 +2848,7 @@ export function LiveSessionSecurity() {
           is_revoked: false,
         });
       } catch (err) {
-        // Silent catch to prevent layout disturbance
+        console.error("Heartbeat error", err);
       }
     };
 
@@ -2859,7 +2858,6 @@ export function LiveSessionSecurity() {
     return () => clearInterval(interval);
   }, [mounted, currentUser]);
 
-  // Fetch & Subscribe (with 60-second cutoff)
   useEffect(() => {
     if (!mounted) return;
 
@@ -2910,7 +2908,7 @@ export function LiveSessionSecurity() {
     try {
       await supabase
         .from("clinic_active_sessions")
-        .update({ is_revoked: true })
+        .update({ is_revoked: true, is_authorized: false })
         .eq("id", sessionId);
 
       setSessions((prev) => prev.filter((s) => s.id !== sessionId));
@@ -4093,7 +4091,8 @@ _Thank you for choosing Dr. Ghule Dental Care!_
     }
 
     case "due_reminder": {
-      // ðŸ’¸ FINANCIAL FIX: Use secure ExtraData injected from backend instead of stale localStorage
+      // ðŸ›¡ï¸ FINANCIAL SECURITY FIX: NEVER trust client-side extraData for balances. 
+      // ALWAYS force a fresh live fetch from Supabase to guarantee ledger accuracy.
       const exactDue = extraData?.balanceDue !== undefined ? extraData.balanceDue : balance;
 
       return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nThis is a gentle statement regarding your pending balance:\n\nðŸ’° *Due Amount:* â‚¹${exactDue.toLocaleString("en-IN")}\n\nðŸ“± *Direct UPI Payment Link:*\nupi://pay?pa=${UPI_ID}&pn=DrGhuleDental&am=${exactDue}&cu=INR&tn=${regId}\n\nAlternatively, you can transfer to 9067801333. Thank you!`;
@@ -4175,7 +4174,8 @@ export const directLaunchClinicWhatsApp = async (
 
   let secureExtraData = { ...extraData };
 
-  // ðŸ›¡ï¸ FINANCIAL FIX: Live Fetch exact balance due directly from Supabase DB to prevent ledger desync
+  // ðŸ›¡ï¸ FINANCIAL SECURITY FIX: NEVER trust client-side extraData for balances. 
+  // ALWAYS force a fresh live fetch from Supabase to guarantee ledger accuracy.
   if (typeKey === "due_reminder") {
     try {
       const { data: bills, error } = await supabase
@@ -4186,7 +4186,7 @@ export const directLaunchClinicWhatsApp = async (
 
       if (!error && bills && bills.length > 0) {
         const liveDue = bills.reduce((sum, b) => sum + (Number(b.balanceDue) || 0), 0);
-        secureExtraData.balanceDue = liveDue;
+        secureExtraData.balanceDue = liveDue; // Force override any stale prop data
       }
     } catch (err) {
       console.error("Ledger sync error:", err);

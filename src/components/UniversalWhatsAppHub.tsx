@@ -251,6 +251,9 @@ export const directLaunchClinicWhatsApp = async (
     return false;
   }
 
+  // 🛡️ POP-UP BLOCKER FIX: Open a blank tab synchronously immediately on click before any database fetch
+  const waWindow = window.open("about:blank", "_blank", "noopener,noreferrer");
+
   let secureExtraData = { ...extraData };
 
   // 🛡️ FINANCIAL SECURITY FIX: NEVER trust client-side extraData for balances. 
@@ -295,8 +298,12 @@ export const directLaunchClinicWhatsApp = async (
     window.dispatchEvent(new Event("storage"));
   } catch { }
 
-  // २. स्वतंत्र नवीन विंडो / टॅबमध्ये WhatsApp उघडणे (चालू टॅब अजिबात बदलणार नाही)
-  window.open(waUrl, "_blank", "noopener,noreferrer");
+  // २. आधीच उघडून ठेवलेल्या कोऱ्या टॅबमध्ये WhatsApp URL लोड करणे (Pop-up Bypass)
+  if (waWindow) {
+    waWindow.location.href = waUrl;
+  } else {
+    window.location.href = waUrl; // Fallback if popup is strictly blocked
+  }
 
   return true;
 };
