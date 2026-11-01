@@ -694,10 +694,11 @@ export function ReportsPage() {
         </div>
       </div>
 
-      {/* 4. UPLOAD / EDIT DIAGNOSTIC REPORT MODAL (ZERO GAP & TIGHT ZERO-SCROLL) */}
+      {/* 4. UPLOAD / EDIT DIAGNOSTIC REPORT MODAL (PERMANENTLY FIXED HEIGHT & TABS) */}
       {isUploadModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-1 sm:p-2">
-          <div className="w-[99vw] max-w-[99vw] max-h-[96vh] rounded-3xl bg-card p-3 shadow-2xl border border-border flex flex-col overflow-hidden text-xs font-sans">
+          {/* Lock the modal height so it NEVER expands or shrinks */}
+          <div className="w-[99vw] max-w-[99vw] h-[96vh] rounded-3xl bg-card p-3 shadow-2xl border border-border flex flex-col overflow-hidden text-xs font-sans">
 
             {/* Phase 3 Time Machine Banner */}
             {isHistoricalReadOnly && (
@@ -724,7 +725,8 @@ export function ReportsPage() {
               </button>
             </div>
 
-            <div className={`space-y-1.5 overflow-y-auto flex-1 pr-0.5 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
+            {/* Top Fixed Area: Patient Selection & Tabs (Shrink-0 prevents them from moving) */}
+            <div className={`shrink-0 space-y-1.5 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
               {/* 🌟 1. CONCISE SINGLE-LINE HERO STRIP: PATIENT, CHANGE PATIENT & CASE EPISODE */}
               <div className="rounded-xl border border-border bg-slate-50 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shadow-2xs text-xs">
                 {/* Selected Patient Profile */}
@@ -807,8 +809,8 @@ export function ReportsPage() {
                 </div>
               </div>
 
-              {/* 🌟 2. REPORT TYPE SELECTOR (100% HORIZONTAL FIXED ROW - NEVER JUMPS OR SHIFTS) */}
-              <div className="w-full bg-white border-y border-slate-200 py-1.5 shrink-0 z-20">
+              {/* 🌟 2. REPORT TYPE SELECTOR (100% HORIZONTAL FIXED ROW - NEVER JUMPS) */}
+              <div className="w-full bg-white border-y border-slate-200 py-1.5 z-20">
                 <div className="flex items-center justify-between mb-1 px-0.5">
                   <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-600">
                     Select Report Type (Single Horizontal Line):
@@ -843,91 +845,96 @@ export function ReportsPage() {
                   })}
                 </div>
               </div>
+            </div>
 
-              {/* 🌟 3. INDEPENDENT NOTES BOX (STABLE CONTAINER WITH INDEPENDENT SCROLL) */}
-              <div className="w-full flex-1 overflow-y-auto max-h-[55vh] pr-0.5 space-y-2">
-                {reportType === "IOPA" && (
-                  <IopaInterpretationWidget
-                    onChange={(findings: CompleteIopaFindings) => {
-                      const summary = [
-                        findings.cariesSurfaces.length > 0 ? `Caries: ${findings.cariesSurfaces.join(", ")}` : "",
-                        findings.cariesDepth.length > 0 ? `Involving: ${findings.cariesDepth.join(", ")}` : "",
-                        findings.cariesNotes ? `Caries Notes: ${findings.cariesNotes}` : "",
-                        findings.canalCount ? `Canals: ${findings.canalCount}` : "",
-                        findings.calcifications.length > 0 ? `Calcification: ${findings.calcifications.join(", ")}` : "",
-                        findings.canalSpace ? `Canal Space: ${findings.canalSpace}` : "",
-                        findings.canalCurvature.length > 0 ? `Curvature: ${findings.canalCurvature.join(", ")}` : "",
-                        findings.pulpCanalNotes ? `Pulp Notes: ${findings.pulpCanalNotes}` : "",
-                        findings.rootAnatomy.length > 0 ? `Root Arch: ${findings.rootAnatomy.join(", ")}` : "",
-                        findings.apicalClosure ? `Apical Closure: ${findings.apicalClosure}` : "",
-                        findings.rootArchNotes ? `Root Notes: ${findings.rootArchNotes}` : "",
-                        findings.boneLevel.length > 0 ? `Bone Support: ${findings.boneLevel.join(", ")} (${findings.boneAdequacy || "Unspecified"})` : "",
-                        findings.boneSupportNotes ? `Bone Notes: ${findings.boneSupportNotes}` : "",
-                        findings.impaction.length > 0 ? `Impaction: ${findings.impaction.join(", ")}` : "",
-                        findings.impactionNotes ? `Impaction Notes: ${findings.impactionNotes}` : "",
-                        findings.laminaDura ? `Lamina Dura: ${findings.laminaDura}` : "",
-                        findings.laminaDuraNotes ? `Lamina Dura Notes: ${findings.laminaDuraNotes}` : "",
-                        findings.proximity.length > 0 ? `Proximity: ${findings.proximity.join(", ")}` : "",
-                        findings.proximityNotes ? `Proximity Notes: ${findings.proximityNotes}` : "",
-                        findings.periapicalPathology.length > 0 ? `Periapical: ${findings.periapicalPathology.join(", ")}` : "",
-                        findings.periapicalNotes ? `Periapical Notes: ${findings.periapicalNotes}` : "",
-                        findings.priorTreatment.length > 0 ? `Prior Treatment: ${findings.priorTreatment.join(", ")} (Status: ${findings.treatmentQuality || "N/A"}${findings.hasSecondaryCaries ? ", Secondary Caries Present" : ""})` : "",
-                        findings.priorTreatmentNotes ? `Prior Work Notes: ${findings.priorTreatmentNotes}` : "",
-                      ]
-                        .filter(Boolean)
-                        .join(" | ");
+            {/* 🌟 3. INDEPENDENT NOTES BOX (FLEX-1 SCROLLABLE AREA - PREVENTS MODAL RESIZING) */}
+            <div className={`flex-1 overflow-y-auto pr-0.5 py-2 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
+              {reportType === "IOPA" && (
+                <IopaInterpretationWidget
+                  onChange={(findings: CompleteIopaFindings) => {
+                    const summary = [
+                      findings.cariesSurfaces.length > 0 ? `Caries: ${findings.cariesSurfaces.join(", ")}` : "",
+                      findings.cariesDepth.length > 0 ? `Involving: ${findings.cariesDepth.join(", ")}` : "",
+                      findings.cariesNotes ? `Caries Notes: ${findings.cariesNotes}` : "",
+                      findings.canalCount ? `Canals: ${findings.canalCount}` : "",
+                      findings.calcifications.length > 0 ? `Calcification: ${findings.calcifications.join(", ")}` : "",
+                      findings.canalSpace ? `Canal Space: ${findings.canalSpace}` : "",
+                      findings.canalCurvature.length > 0 ? `Curvature: ${findings.canalCurvature.join(", ")}` : "",
+                      findings.pulpCanalNotes ? `Pulp Notes: ${findings.pulpCanalNotes}` : "",
+                      findings.rootAnatomy.length > 0 ? `Root Arch: ${findings.rootAnatomy.join(", ")}` : "",
+                      findings.apicalClosure ? `Apical Closure: ${findings.apicalClosure}` : "",
+                      findings.rootArchNotes ? `Root Notes: ${findings.rootArchNotes}` : "",
+                      findings.boneLevel.length > 0 ? `Bone Support: ${findings.boneLevel.join(", ")} (${findings.boneAdequacy || "Unspecified"})` : "",
+                      findings.boneSupportNotes ? `Bone Notes: ${findings.boneSupportNotes}` : "",
+                      findings.impaction.length > 0 ? `Impaction: ${findings.impaction.join(", ")}` : "",
+                      findings.impactionNotes ? `Impaction Notes: ${findings.impactionNotes}` : "",
+                      findings.laminaDura ? `Lamina Dura: ${findings.laminaDura}` : "",
+                      findings.laminaDuraNotes ? `Lamina Dura Notes: ${findings.laminaDuraNotes}` : "",
+                      findings.proximity.length > 0 ? `Proximity: ${findings.proximity.join(", ")}` : "",
+                      findings.proximityNotes ? `Proximity Notes: ${findings.proximityNotes}` : "",
+                      findings.periapicalPathology.length > 0 ? `Periapical: ${findings.periapicalPathology.join(", ")}` : "",
+                      findings.periapicalNotes ? `Periapical Notes: ${findings.periapicalNotes}` : "",
+                      findings.priorTreatment.length > 0 ? `Prior Treatment: ${findings.priorTreatment.join(", ")} (Status: ${findings.treatmentQuality || "N/A"}${findings.hasSecondaryCaries ? ", Secondary Caries Present" : ""})` : "",
+                      findings.priorTreatmentNotes ? `Prior Work Notes: ${findings.priorTreatmentNotes}` : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" | ");
 
-                      setReportNotesByType((prev) => ({ ...prev, IOPA: summary }));
-                    }}
-                  />
-                )}
+                    setReportNotesByType((prev) => ({ ...prev, IOPA: summary }));
+                  }}
+                />
+              )}
 
-                {reportType === "OPG" && (
-                  <OpgInterpretationWidget
-                    onChange={(compiledSummary) => {
-                      setReportNotesByType((prev) => ({ ...prev, OPG: compiledSummary }));
-                    }}
-                  />
-                )}
+              {reportType === "OPG" && (
+                <OpgInterpretationWidget
+                  onChange={(compiledSummary) => {
+                    setReportNotesByType((prev) => ({ ...prev, OPG: compiledSummary }));
+                  }}
+                />
+              )}
 
-                {reportType === "CBCT" && (
-                  <CbctInterpretationWidget
-                    onChange={(compiledSummary) => {
-                      setReportNotesByType((prev) => ({ ...prev, CBCT: compiledSummary }));
-                    }}
-                  />
-                )}
+              {reportType === "CBCT" && (
+                <CbctInterpretationWidget
+                  onChange={(compiledSummary) => {
+                    setReportNotesByType((prev) => ({ ...prev, CBCT: compiledSummary }));
+                  }}
+                />
+              )}
 
-                {reportType === "Blood Report" && (
-                  <BloodReportWidget
-                    onChange={(compiledSummary) => {
-                      setReportNotesByType((prev) => ({ ...prev, "Blood Report": compiledSummary }));
-                    }}
-                  />
-                )}
+              {reportType === "Blood Report" && (
+                <BloodReportWidget
+                  onChange={(compiledSummary) => {
+                    setReportNotesByType((prev) => ({ ...prev, "Blood Report": compiledSummary }));
+                  }}
+                />
+              )}
 
-                {reportType === "Other" && (
-                  <div className="space-y-1 bg-blue-50/40 p-2.5 rounded-xl border border-blue-200">
+              {reportType === "Other" && (
+                <div className="space-y-1.5 bg-blue-50/40 p-3 rounded-xl border border-blue-200">
+                  <div className="flex items-center justify-between">
                     <label className="block font-extrabold text-blue-950 uppercase text-[10px] tracking-wider flex items-center gap-1.5">
                       <FileText className="size-3.5 text-blue-600" />
                       <span>Observation Notes for: <strong className="text-blue-700 underline">Other Investigations</strong></span>
                     </label>
-                    <textarea
-                      rows={2}
-                      placeholder="Type specific pathology, biopsy, photography or other specialized findings..."
-                      value={reportNotesByType.Other || ""}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setReportNotesByType((prev) => ({ ...prev, Other: val }));
-                      }}
-                      className="w-full rounded-lg border border-slate-300 bg-white p-2 text-xs font-medium text-slate-900 outline-none focus:border-blue-600 shadow-inner"
-                    />
                   </div>
-                )}
-              </div>
+                  <textarea
+                    rows={4}
+                    placeholder="Type specific pathology, biopsy, photography or other specialized findings..."
+                    value={reportNotesByType.Other || ""}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setReportNotesByType((prev) => ({ ...prev, Other: val }));
+                    }}
+                    className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs font-medium text-slate-900 outline-none focus:border-blue-600 shadow-inner"
+                  />
+                </div>
+              )}
+            </div>
 
-              {/* File Upload Area - Ultra Compact & Tight */}
-              <div className="space-y-1 shrink-0">
+            {/* Bottom Fixed Area: File Upload & Action Buttons (Shrink-0) */}
+            <div className={`shrink-0 space-y-1.5 pt-2 border-t border-slate-200 mt-1 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
+              {/* File Upload Area - Slim & Ultra-Compact */}
+              <div className="space-y-1">
                 <label className="block font-bold text-slate-700 uppercase text-[9.5px] tracking-wider">
                   Attach Diagnostic Scans / Image Files
                 </label>
@@ -965,7 +972,7 @@ export function ReportsPage() {
                 </label>
 
                 {uploadedFiles.length > 0 && (
-                  <div className="mt-1.5 grid grid-cols-6 gap-1.5">
+                  <div className="grid grid-cols-6 gap-1.5">
                     {uploadedFiles.map((file, idx) => (
                       <div key={idx} className="relative rounded-lg border border-slate-200 overflow-hidden group shadow-2xs bg-white">
                         {file.url.startsWith("data:image") ? (
@@ -988,55 +995,55 @@ export function ReportsPage() {
                   </div>
                 )}
               </div>
-            </div>
 
-            {/* Action Buttons - Always Visible at the Bottom */}
-            <div className="flex items-center justify-between border-t border-slate-200 pt-2 mt-1.5 gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  if (activePatient) setActivePatientId(activePatient.id);
-                  navigate({ to: "/clinical-records" });
-                }}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
-              >
-                <ArrowLeft className="size-3.5" />
-                Back to Clinical Exam
-              </button>
-
-              <div className="flex items-center gap-2 flex-wrap">
+              {/* Action Buttons - Always Visible at the Bottom */}
+              <div className="flex items-center justify-between border-t border-slate-200 pt-2 mt-1.5 gap-2">
                 <button
                   type="button"
-                  onClick={() => setIsUploadModalOpen(false)}
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer shadow-2xs"
+                  onClick={() => {
+                    if (activePatient) setActivePatientId(activePatient.id);
+                    navigate({ to: "/clinical-records" });
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
                 >
-                  Cancel
+                  <ArrowLeft className="size-3.5" />
+                  Back to Clinical Exam
                 </button>
 
-                {!isHistoricalReadOnly ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => handleSaveReport(false)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4 py-1.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs"
-                    >
-                      <Save className="size-3.5" />
-                      Save Report
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSaveReport(true)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4.5 py-1.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
-                    >
-                      Save &amp; Prescription →
-                    </button>
-                  </>
-                ) : (
-                  <div className="px-4 py-1.5 bg-slate-100 text-slate-500 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-2">
-                    <FolderOpen className="size-3.5" />
-                    Report Locked (Historical Archive)
-                  </div>
-                )}
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setIsUploadModalOpen(false)}
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer shadow-2xs"
+                  >
+                    Cancel
+                  </button>
+
+                  {!isHistoricalReadOnly ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleSaveReport(false)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4 py-1.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs"
+                      >
+                        <Save className="size-3.5" />
+                        Save Report
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSaveReport(true)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4.5 py-1.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
+                      >
+                        Save &amp; Prescription →
+                      </button>
+                    </>
+                  ) : (
+                    <div className="px-4 py-1.5 bg-slate-100 text-slate-500 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-2">
+                      <FolderOpen className="size-3.5" />
+                      Report Locked (Historical Archive)
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>
