@@ -57,6 +57,7 @@ import {
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { supabase } from "@/lib/supabase";
+import { RetentionAnalyticsDashboard } from "@/components/RetentionAnalyticsDashboard";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: DashboardView,
@@ -639,6 +640,11 @@ export function DashboardView() {
 
   return (
   <div className="min-h-screen bg-white p-4 sm:p-6 space-y-6 font-sans max-w-full overflow-x-hidden antialiased">
+      {/* Business Intelligence & Patient Retention Module */}
+      <div className="p-4 mb-2">
+        <RetentionAnalyticsDashboard />
+      </div>
+
       {/* 1. TOP EXECUTIVE HEADER WITH 1-CLICK BLANK LETTERHEAD PRINT */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-slate-200">
         <div>
