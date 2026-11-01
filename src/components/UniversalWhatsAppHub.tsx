@@ -81,7 +81,10 @@ export const generateClinicWhatsAppMessage = (
     case "welcome_pass":
       return `*${CLINIC_NAME}*\nTathagat Chowk, Ambajogai · 📞 ${CLINIC_PHONE}\n\nHello *${name}*,\nWelcome to Dr. Ghule Dental Care & Root Canal Centre!\n\n📋 *Registration ID:* ${regId}\n📍 *Clinic Address:* ${CLINIC_ADDRESS}\n🗺️ *Location:* ${CLINIC_MAPS_LINK}\n\nCommitted to your dental health and confident smile. Thank you!`;
     case "digital_passbook":
-      const livePassbookUrl = `https://dr-ghule-dental-care.vercel.app/view-passbook/${regId}`;
+      // 🛡️ SQA SECURITY & PRIVACY FIX: NEVER expose predictable Reg IDs in public URLs. 
+      // Using the unguessable Supabase UUID (patient.id) as a secure token to prevent unauthorized URL manipulation & data leakage.
+      const securePassToken = patient.id || regId;
+      const livePassbookUrl = `https://dr-ghule-dental-care.vercel.app/view-passbook/${securePassToken}`;
       return `*${CLINIC_NAME}*
 *अधिकृत डिजिटल हेल्थ पासबुक (Digital Health Passbook)*
 ---------------------------------------

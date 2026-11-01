@@ -396,7 +396,7 @@ export default ActionSuiteButtons;
 
 
 === FILE: BloodReportWidget.tsx ===
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Sparkles, Activity } from "lucide-react";
 
 export interface BloodTestItem {
@@ -435,6 +435,11 @@ interface BloodReportWidgetProps {
 
 export function BloodReportWidget({ initialValues = {}, onChange }: BloodReportWidgetProps) {
   const [values, setValues] = useState<Record<string, string>>(initialValues);
+
+  // ðŸ›¡ï¸ SQA CROSS-PATIENT LEAK FIX: Force UI state to sync if parent passes new patient data without remounting
+  useEffect(() => {
+    setValues(initialValues);
+  }, [initialValues]);
 
   const handleValChange = (key: string, val: string) => {
     const updated = { ...values, [key]: val };
@@ -1213,7 +1218,7 @@ export function FollowUpModal({
     if (!term) return true;
     return (
       (p.name || "").toLowerCase().includes(term) ||
-      (p.mobile || "").includes(term) ||
+      String(p.mobile || "").includes(term) || // ðŸ›¡ï¸ SQA DATA-TYPE FIX: Enforced String casting to prevent catastrophic .includes() runtime crash if DB returns numeric mobile
       (p.registrationId || "").toLowerCase().includes(term)
     );
   });
@@ -1632,6 +1637,20 @@ export function GlobalVoiceTyping() {
       document.removeEventListener("focusin", lockElement, true);
       document.removeEventListener("click", lockElement, true);
       document.removeEventListener("touchend", lockElement, true);
+    };
+  }, []);
+
+  // ðŸ›¡ï¸ SQA PRIVACY & MEMORY LEAK FIX: Forcibly kill hardware microphone tracks if the component unmounts mid-dictation
+  useEffect(() => {
+    return () => {
+      if (nativeRecognitionRef.current) {
+        try { nativeRecognitionRef.current.abort(); } catch {}
+      }
+      if (mediaRecorderRef.current && mediaRecorderRef.current.stream) {
+        try {
+          mediaRecorderRef.current.stream.getTracks().forEach((track: MediaStreamTrack) => track.stop());
+        } catch {}
+      }
     };
   }, []);
 
@@ -2196,7 +2215,8 @@ export interface CompleteIopaFindings {
 
 interface IopaWidgetProps {
   initialFindings?: Partial<CompleteIopaFindings>;
-  onChange: (findings: CompleteIopaFindings) => void;
+  // ðŸ›¡ï¸ SYSTEM INTEGRATION FIX: Aligned signature with OPG and CBCT widgets for seamless master-controller data flow
+  onChange: (compiledSummary: string, rawFindings: CompleteIopaFindings) => void;
 }
 
 const CARIES_SURFACES = ["O", "M", "D", "B", "La", "Li", "P", "Pulp Floor", "Grossly Decayed", "Root Piece"];
@@ -2258,7 +2278,7 @@ export function IopaInterpretationWidget({ initialFindings, onChange }: IopaWidg
   const [priorTreatmentNotes, setPriorTreatmentNotes] = useState<string>(initialFindings?.priorTreatmentNotes || "");
 
   const emit = (updates: Partial<CompleteIopaFindings> = {}) => {
-    onChange({
+    const raw: CompleteIopaFindings = {
       cariesSurfaces,
       cariesDepth,
       cariesNotes,
@@ -2286,7 +2306,21 @@ export function IopaInterpretationWidget({ initialFindings, onChange }: IopaWidg
       hasSecondaryCaries,
       priorTreatmentNotes,
       ...updates,
-    });
+    };
+
+    // ðŸ›¡ï¸ DATA-FLOW FIX: Auto-compile readable summary for the master clinical ledger
+    const summary = [
+      raw.cariesSurfaces.length > 0 ? `Caries: ${raw.cariesSurfaces.join(", ")}` : "",
+      raw.canalCount ? `Canals: ${raw.canalCount} (${raw.canalSpace})` : "",
+      raw.boneLevel.length > 0 ? `Bone: ${raw.boneLevel.join(", ")}` : "",
+      raw.periapicalPathology.length > 0 ? `Periapical: ${raw.periapicalPathology.join(", ")}` : "",
+      raw.impaction.length > 0 ? `Impaction: ${raw.impaction.join(", ")}` : "",
+      raw.priorTreatment.length > 0 ? `Prior Tx: ${raw.priorTreatment.join(", ")}` : "",
+    ]
+      .filter(Boolean)
+      .join(" | ");
+
+    onChange(summary, raw);
   };
 
   const toggleItem = (list: string[], item: string, setter: (val: string[]) => void, key: keyof CompleteIopaFindings) => {
@@ -3122,7 +3156,7 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeTooth, onSelectTooth]);
+  }, [activeTooth, onSelectTooth, dentitionType]); // ðŸ›¡ï¸ SQA LATENT BUG FIX: Added dentitionType to prevent stale closure navigation
 
   const handleSurfaceClick = (t: number, surface: string, e: React.MouseEvent | React.TouchEvent) => {
     // ðŸ›¡ï¸ UI/UX FIX: Prevent aggressive touch-hijacking on mobile where the parent container fires before the child button
