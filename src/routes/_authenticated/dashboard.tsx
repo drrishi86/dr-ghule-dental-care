@@ -640,11 +640,6 @@ export function DashboardView() {
 
   return (
   <div className="min-h-screen bg-white p-4 sm:p-6 space-y-6 font-sans max-w-full overflow-x-hidden antialiased">
-      {/* Business Intelligence & Patient Retention Module */}
-      <div className="p-4 mb-2">
-        <RetentionAnalyticsDashboard />
-      </div>
-
       {/* 1. TOP EXECUTIVE HEADER WITH 1-CLICK BLANK LETTERHEAD PRINT */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-slate-200">
         <div>
@@ -1091,6 +1086,11 @@ export function DashboardView() {
           </div>
         );
       })()}
+
+      {/* Business Intelligence & Patient Retention Module */}
+      <div className="mb-2">
+        <RetentionAnalyticsDashboard />
+      </div>
 
       {/* 4. NAVIGATION TABS */}
       <div className="flex flex-wrap items-center gap-1.5 bg-slate-100/70 p-1.5 rounded-xl border border-slate-200 w-full overflow-x-auto scrollbar-none">
