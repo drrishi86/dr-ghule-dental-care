@@ -97,7 +97,8 @@ export function GlobalVoiceTyping() {
       const target = e.target as HTMLElement;
       if (
         target &&
-        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT") &&
+        // 🛡️ SQA DOM FIX: Strictly removed "SELECT" from targetable elements. Forcing string injection into a <select> tag causes silent React state corruption.
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA") &&
         !(target as HTMLInputElement).disabled &&
         !(target as HTMLInputElement).readOnly
       ) {
@@ -371,11 +372,12 @@ export function GlobalVoiceTyping() {
     let targetEl = lastFocusedInputRef.current;
     if (!targetEl || !document.body.contains(targetEl)) {
       targetEl = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
-        ".fixed textarea:focus, .fixed input:focus, .fixed select:focus, .fixed textarea:not([disabled]), .fixed input:not([disabled]):not([readonly]), textarea:focus, input:focus, select:focus"
+        ".fixed textarea:focus, .fixed input:focus, .fixed textarea:not([disabled]), .fixed input:not([disabled]):not([readonly]), textarea:focus, input:focus"
       );
     }
 
-    if (targetEl && (targetEl.tagName === "INPUT" || targetEl.tagName === "TEXTAREA" || targetEl.tagName === "SELECT")) {
+    // 🛡️ SQA DOM FIX: Reject any stray select element fallback
+    if (targetEl && (targetEl.tagName === "INPUT" || targetEl.tagName === "TEXTAREA")) {
       const inputType = targetEl.getAttribute("type")?.toLowerCase() || "";
       const inputName = (targetEl.name || "").toLowerCase();
       const inputId = (targetEl.id || "").toLowerCase();

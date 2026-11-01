@@ -411,7 +411,8 @@ export function FollowUpModal({
                   const checked = e.target.checked;
                   setIsRecurring(checked);
                   if (checked) {
-                    setFollowUpDate(addYears(repeatYears));
+                    // 🛡️ SQA RACE CONDITION FIX: Base the year addition on the currently selected followUpDate, NOT today's date, preserving user intent.
+                    setFollowUpDate(addYears(repeatYears, followUpDate));
                   }
                 }}
                 className="size-4 rounded border-indigo-300 text-indigo-600 accent-indigo-600 cursor-pointer"
