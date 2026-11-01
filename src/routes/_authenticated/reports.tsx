@@ -694,39 +694,37 @@ export function ReportsPage() {
         </div>
       </div>
 
-      {/* 4. UPLOAD / EDIT DIAGNOSTIC REPORT MODAL (ULTRA-WIDE ZERO-SCROLL) */}
+      {/* 4. UPLOAD / EDIT DIAGNOSTIC REPORT MODAL (ZERO GAP & TIGHT ZERO-SCROLL) */}
       {isUploadModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-1 sm:p-2">
-          <div className="w-[98vw] max-w-[98vw] h-[95vh] max-h-[95vh] rounded-3xl bg-card p-3 sm:p-4 shadow-2xl border border-border flex flex-col justify-between overflow-hidden text-xs font-sans">
+          <div className="w-[99vw] max-w-[99vw] max-h-[96vh] rounded-3xl bg-card p-3 shadow-2xl border border-border flex flex-col overflow-hidden text-xs font-sans">
 
             {/* Phase 3 Time Machine Banner */}
             {isHistoricalReadOnly && (
-              <div className="bg-amber-100 border-b border-amber-200 px-4 py-2.5 flex items-center justify-center gap-2 text-amber-900 shadow-inner rounded-xl shrink-0 -mx-2 -mt-2 mb-2">
-                <Clock className="size-4 shrink-0" />
-                <span className="text-[11px] font-extrabold uppercase tracking-wider">
-                  Time Machine Mode: You are viewing a historical or closed episode. This report is locked (Read-Only) to prevent overwriting past data.
+              <div className="bg-amber-100 border-b border-amber-200 px-3 py-1.5 flex items-center justify-center gap-2 text-amber-900 shadow-inner rounded-xl shrink-0 mb-1.5">
+                <Clock className="size-3.5 shrink-0" />
+                <span className="text-[10.5px] font-extrabold uppercase tracking-wider">
+                  Time Machine Mode: Historical Episode (Read-Only)
                 </span>
               </div>
             )}
 
-            {/* Modal Top Header - SUBTITLE REMOVED */}
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
-                  <Upload className="size-4" />
+            {/* Modal Top Header - Compact Zero-Space */}
+            <div className="flex items-center justify-between border-b border-border pb-1.5 mb-1.5 shrink-0">
+              <div className="flex items-center gap-2">
+                <div className="size-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
+                  <Upload className="size-3.5" />
                 </div>
-                <div>
-                  <h2 className="text-sm font-extrabold text-foreground">
-                    {editingReportId ? "Edit Patient Diagnostic Report" : "Upload Patient Diagnostic Report"}
-                  </h2>
-                </div>
+                <h2 className="text-xs font-black text-foreground">
+                  {editingReportId ? "Edit Patient Diagnostic Report" : "Upload Patient Diagnostic Report"}
+                </h2>
               </div>
               <button onClick={() => setIsUploadModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer p-1 rounded-lg hover:bg-slate-100">
                 <X className="size-4" />
               </button>
             </div>
 
-            <div className={`space-y-4 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
+            <div className={`space-y-1.5 overflow-y-auto flex-1 pr-0.5 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
               {/* 🌟 1. CONCISE SINGLE-LINE HERO STRIP: PATIENT, CHANGE PATIENT & CASE EPISODE */}
               <div className="rounded-xl border border-border bg-slate-50 px-3.5 py-2 flex flex-wrap items-center justify-between gap-3 shadow-2xs text-xs">
                 {/* Selected Patient Profile */}
@@ -845,8 +843,8 @@ export function ReportsPage() {
                 </div>
               </div>
 
-              {/* 🌟 3. INDEPENDENT NOTES BOX (COMPACT ZERO-WASTE CONTAINER) */}
-              <div className="w-full">
+              {/* 🌟 3. INDEPENDENT NOTES BOX (STABLE ZERO-JUMP CONTAINER) */}
+              <div className="w-full min-h-[290px]">
                 {reportType === "IOPA" && (
                   <div className="w-full">
                     <IopaInterpretationWidget
@@ -1002,8 +1000,8 @@ export function ReportsPage() {
               </div>
             </div>
 
-            {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row items-center justify-between border-t border-slate-200 pt-4 gap-3">
+            {/* Action Buttons - Tight & Always Visible */}
+            <div className="flex items-center justify-between border-t border-slate-200 pt-2 mt-1.5 gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => {
