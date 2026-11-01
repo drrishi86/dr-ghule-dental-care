@@ -53,6 +53,16 @@ export interface ClinicalDispatchExtraData {
 }
 
 // मास्टर मेसेज जनरेटर (सर्व मॉड्यूल्स आणि सेंट्रल हबसाठी अधिकृत स्रोत)
+// 🛡️ SQA TIMEZONE FIX: Reliable Local Date Formatter (Prevents Midnight UTC Date-Shift & Format Desync)
+const getReliableLocalDate = () => {
+  const d = new Date();
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${day}/${month}/${year}`;
+};
+
+// मास्टर मेसेज जनरेटर (सर्व मॉड्यूल्स आणि सेंट्रल हबसाठी अधिकृत स्रोत)
 export const generateClinicWhatsAppMessage = (
   patient: Patient,
   typeKey: string,
@@ -119,7 +129,7 @@ ${livePassbookUrl}
       const treatmentsCost = Number(extraData?.treatmentCharges ?? (patient as any)?.treatmentCharges ?? 0);
 
       const billNo = extraData?.billNo || (patient as any)?.billNo || (patient as any)?.bill_no || "BILL-TODAY";
-      const billDate = extraData?.date || new Date().toISOString().split("T")[0];
+      const billDate = extraData?.date || getReliableLocalDate(); // 🛡️ Replaced error-prone UTC date with accurate local Indian Date
 
       // सर्व शुल्कांची गोळाबेरीज
       const subTotal = consultFee + iopaFee + treatmentsCost;
@@ -181,29 +191,29 @@ _Thank you for choosing Dr. Ghule Dental Care!_
       return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nYour treatment payment has been successfully recorded.\n\n✅ *Status:* Nil Balance (All Dues Cleared)\n🧾 *GST Note:* Healthcare services exempt under SAC 999312.\n\nThank you! Dr. Ghule Dental Care, Ambajogai.`;
 
     // ४. क्लिनिकल डॉक्युमेंट्स, Rx व अहवाल
-    case "prescription_rx":
+case "prescription_rx":
       const rxContent = extraData?.prescriptionDetails
         ? `\n📋 *Prescribed Medications:*\n${extraData.prescriptionDetails}\n`
         : `\n📋 *Prescription Advised:*\nPlease take medicines strictly as directed at meal times.\n`;
-      return `*${CLINIC_NAME}*\n*DIGITAL MEDICAL PRESCRIPTION (Rx)*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${new Date().toLocaleDateString("en-IN")}\n${rxContent}---------------------------------------\n⚠️ *Instructions:*\nDo not skip doses.\nIn case of allergy or discomfort, call immediately.\n📞 Clinic Helpdesk: ${CLINIC_PHONE}`;
+      return `*${CLINIC_NAME}*\n*DIGITAL MEDICAL PRESCRIPTION (Rx)*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${getReliableLocalDate()}\n${rxContent}---------------------------------------\n⚠️ *Instructions:*\nDo not skip doses.\nIn case of allergy or discomfort, call immediately.\n📞 Clinic Helpdesk: ${CLINIC_PHONE}`;
 
     case "treatment_plan_summary":
-      return `*${CLINIC_NAME}*\n*TREATMENT ESTIMATE & CLINICAL PLAN*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${new Date().toLocaleDateString("en-IN")}\n\n${extraData?.planDetails || ""}\n---------------------------------------\nPhase-wise sequencing ensures pain-free and lasting dental restoration.\n📍 Tathagat Chowk, Ambajogai · 📞 ${CLINIC_PHONE}`;
+      return `*${CLINIC_NAME}*\n*TREATMENT ESTIMATE & CLINICAL PLAN*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${getReliableLocalDate()}\n\n${extraData?.planDetails || ""}\n---------------------------------------\nPhase-wise sequencing ensures pain-free and lasting dental restoration.\n📍 Tathagat Chowk, Ambajogai · 📞 ${CLINIC_PHONE}`;
 
     case "exam_diagnosis":
       const complaint = extraData?.chiefComplaint ? `\n🔍 *Chief Complaint / Evaluation:*\n${extraData.chiefComplaint}\n` : "";
-      return `*${CLINIC_NAME}*\n*CLINICAL EXAMINATION & DIAGNOSIS SUMMARY*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${new Date().toLocaleDateString("en-IN")}\n${complaint}---------------------------------------\nComprehensive chairside oral & radiographic evaluation completed.\nDr. Hrishikesh Ghule (M.D.S.) · 📞 ${CLINIC_PHONE}`;
+      return `*${CLINIC_NAME}*\n*CLINICAL EXAMINATION & DIAGNOSIS SUMMARY*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${getReliableLocalDate()}\n${complaint}---------------------------------------\nComprehensive chairside oral & radiographic evaluation completed.\nDr. Hrishikesh Ghule (M.D.S.) · 📞 ${CLINIC_PHONE}`;
 
     case "workdone_summary":
       const workDetails = extraData?.treatmentName ? `\n🦷 *Procedure Performed:* ${extraData.treatmentName}\n` : "\n🦷 Dental clinical milestone recorded.\n";
-      return `*${CLINIC_NAME}*\n*TREATMENT SESSION & WORKDONE SUMMARY*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${new Date().toLocaleDateString("en-IN")}\n${workDetails}---------------------------------------\n✅ *Post-op Care:*\nAvoid chewing hard foods for 2 hours.\nMaintain soft diet and gentle brushing.\n📞 Queries & Support: ${CLINIC_PHONE}`;
+      return `*${CLINIC_NAME}*\n*TREATMENT SESSION & WORKDONE SUMMARY*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${getReliableLocalDate()}\n${workDetails}---------------------------------------\n✅ *Post-op Care:*\nAvoid chewing hard foods for 2 hours.\nMaintain soft diet and gentle brushing.\n📞 Queries & Support: ${CLINIC_PHONE}`;
 
     case "digital_consent_ack":
       const cType = extraData?.consentType ? ` for *${extraData.consentType}*` : "";
-      return `*${CLINIC_NAME}*\n*DIGITAL INFORMED CONSENT ACKNOWLEDGMENT*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Timestamp:* ${new Date().toLocaleDateString("en-IN")}\n\nInformed clinical consent${cType} has been recorded and authenticated in clinic records.\n\nThank you for entrusting us with your dental health.\n📞 ${CLINIC_PHONE}`;
+      return `*${CLINIC_NAME}*\n*DIGITAL INFORMED CONSENT ACKNOWLEDGMENT*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Timestamp:* ${getReliableLocalDate()}\n\nInformed clinical consent${cType} has been recorded and authenticated in clinic records.\n\nThank you for entrusting us with your dental health.\n📞 ${CLINIC_PHONE}`;
 
     case "complete_dossier":
-      return `*${CLINIC_NAME}*\n*COMPREHENSIVE PATIENT HEALTH DOSSIER*\n---------------------------------------\n👤 *Patient:* ${name} (Reg ID: ${regId})\n📅 *Issued Date:* ${new Date().toLocaleDateString("en-IN")}\n\nYour clinical case profile, dental records, and ledger history are safely archived in our system. You may request printed folios at clinic desk.\n\n📍 ${CLINIC_ADDRESS}\n📞 ${CLINIC_PHONE}`;
+      return `*${CLINIC_NAME}*\n*COMPREHENSIVE PATIENT HEALTH DOSSIER*\n---------------------------------------\n👤 *Patient:* ${name} (Reg ID: ${regId})\n📅 *Issued Date:* ${getReliableLocalDate()}\n\nYour clinical case profile, dental records, and ledger history are safely archived in our system. You may request printed folios at clinic desk.\n\n📍 ${CLINIC_ADDRESS}\n📞 ${CLINIC_PHONE}`;
 
     // ५. रिव्ह्यू, केअर व रिकॉल
     case "prosthetic_recall":
