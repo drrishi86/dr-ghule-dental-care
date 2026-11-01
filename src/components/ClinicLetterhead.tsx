@@ -38,12 +38,21 @@ export function ClinicLetterhead({
   });
 
   useEffect(() => {
+    // 🛡️ SQA MEMORY LEAK FIX: Ensure strict cleanup of storage listeners to prevent ghost re-renders
+    let isMounted = true;
+    
     if (!effectiveProp) {
-      const updateConfig = () => setConfig(getClinicLetterheadConfig());
+      const updateConfig = () => {
+        if (isMounted) setConfig(getClinicLetterheadConfig());
+      };
       window.addEventListener("storage", updateConfig);
-      return () => window.removeEventListener("storage", updateConfig);
+      return () => {
+        isMounted = false;
+        window.removeEventListener("storage", updateConfig);
+      };
     } else {
       setConfig(effectiveProp);
+      return () => { isMounted = false; };
     }
   }, [effectiveProp]);
 

@@ -1127,8 +1127,11 @@ export function FollowUpModal({
   };
 
   const handleSave = async () => {
-    if (!selectedPatient || !followUpDate) {
-      alert("Please select a patient and a valid follow-up date.");
+    // ðŸ›¡ï¸ DATA-FLOW FIX: Ensure the patient object is absolutely locked and valid before attempting DB writes
+    const lockedPatient = selectedPatient || defaultPatient;
+    
+    if (!lockedPatient || !lockedPatient.id || !followUpDate) {
+      alert("Please ensure a valid patient is selected and a follow-up date is set.");
       return;
     }
     setIsSaving(true);
@@ -1136,9 +1139,9 @@ export function FollowUpModal({
       const apptId = `appt_fu_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
       const newFollowUpAppt: AppointmentRecord = {
         id: apptId,
-        patientId: selectedPatient.id,
-        patientName: selectedPatient.name,
-        registrationId: selectedPatient.registrationId,
+        patientId: lockedPatient.id,
+        patientName: lockedPatient.name,
+        registrationId: lockedPatient.registrationId,
         date: followUpDate,
         timeSlot: followUpTimeSlot,
         visitType: isRecurring ? `Recall (Every ${repeatYears}Y)` : "Follow-Up",
@@ -1164,7 +1167,7 @@ export function FollowUpModal({
             followUpNotes: followUpNotes.trim(),
             followUpStatus: "Scheduled",
           })
-          .eq('id', selectedPatient.id);
+          .eq('id', lockedPatient.id);
 
         if (updateError) throw updateError;
       } catch (atomicErr) {
@@ -1174,7 +1177,7 @@ export function FollowUpModal({
       await syncPatientsFromCloud(); // Let the master pull fresh data into cache instead of risky local merges
 
       if (onSaved) onSaved(newFollowUpAppt);
-      alert(`Follow-up scheduled for ${selectedPatient.name} on ${followUpDate} (${followUpTimeSlot})!`);
+      alert(`Follow-up scheduled for ${lockedPatient.name} on ${followUpDate} (${followUpTimeSlot})!`);
       onClose();
     } catch (e) {
       console.error("Error scheduling follow-up:", e);
@@ -1513,13 +1516,17 @@ import {
   ClinicalTemplate,
 } from "@/lib/clinicalTemplates";
 
+// ðŸ›¡ï¸ DATA-FLOW FIX: Expanded dictionary to reliably catch common composite Marathi dictations for ages and mobile segments
 const WORD_TO_DIGIT_MAP: Record<string, string> = {
   zero: "0", oh: "0", one: "1", won: "1", two: "2", to: "2", too: "2",
   three: "3", four: "4", for: "4", five: "5", six: "6", seven: "7",
   eight: "8", ate: "8", nine: "9", ten: "10", twenty: "20", thirty: "30", forty: "40", fifty: "50", sixty: "60",
-  à¤¶à¥‚à¤¨à¥à¤¯: "0", à¤à¤•: "1", à¤¦à¥‹à¤¨: "2", à¤¤à¥€à¤¨: "3", à¤šà¤¾à¤°: "4", à¤ªà¤¾à¤š: "5",
-  à¤¸à¤¹à¤¾: "6", à¤¸à¤¾à¤¤: "7", à¤†à¤ : "8", à¤¨à¤Š: "9", à¤¦à¤¹à¤¾: "10",
-  à¤µà¥€à¤¸: "20", à¤¤à¥€à¤¸: "30", à¤šà¤¾à¤³à¥€à¤¸: "40", à¤ªà¤¨à¥à¤¨à¤¾à¤¸: "50", à¤¸à¤¾à¤ : "60", à¤¸à¤¤à¥à¤¤à¤°: "70", à¤à¤‚à¤¶à¥€: "80", à¤¨à¤µà¥à¤µà¤¦: "90", à¤¶à¤‚à¤­à¤°: "100"
+  "à¤¶à¥‚à¤¨à¥à¤¯": "0", "à¤à¤•": "1", "à¤¦à¥‹à¤¨": "2", "à¤¤à¥€à¤¨": "3", "à¤šà¤¾à¤°": "4", "à¤ªà¤¾à¤š": "5",
+  "à¤¸à¤¹à¤¾": "6", "à¤¸à¤¾à¤¤": "7", "à¤†à¤ ": "8", "à¤¨à¤Š": "9", "à¤¦à¤¹à¤¾": "10",
+  "à¤…à¤•à¤°à¤¾": "11", "à¤¬à¤¾à¤°à¤¾": "12", "à¤¤à¥‡à¤°à¤¾": "13", "à¤šà¥Œà¤¦à¤¾": "14", "à¤ªà¤‚à¤§à¤°à¤¾": "15", "à¤¸à¥‹à¤³à¤¾": "16", "à¤¸à¤¤à¤°à¤¾": "17", "à¤…à¤ à¤°à¤¾": "18", "à¤à¤•à¥‹à¤£à¥€à¤¸": "19",
+  "à¤µà¥€à¤¸": "20", "à¤ªà¤‚à¤šà¤µà¥€à¤¸": "25", "à¤¤à¥€à¤¸": "30", "à¤ªà¤¸à¥à¤¤à¥€à¤¸": "35", "à¤šà¤¾à¤³à¥€à¤¸": "40", "à¤ªà¤‚à¤šà¥‡à¤šà¤¾à¤³à¥€à¤¸": "45",
+  "à¤ªà¤¨à¥à¤¨à¤¾à¤¸": "50", "à¤ªà¤‚à¤šà¤¾à¤µà¤¨à¥à¤¨": "55", "à¤¸à¤¾à¤ ": "60", "à¤ªà¤¾à¤¸à¤·à¥à¤ ": "65", "à¤¸à¤¤à¥à¤¤à¤°": "70", "à¤ªà¤‚à¤šà¤¾à¤¹à¤¤à¥à¤¤à¤°": "75", 
+  "à¤à¤‚à¤¶à¥€": "80", "à¤ªà¤‚à¤šà¥à¤¯à¤¾à¤à¤‚à¤¶à¥€": "85", "à¤¨à¤µà¥à¤µà¤¦": "90", "à¤ªà¤‚à¤šà¥à¤¯à¤¾à¤£à¥à¤£à¤µ": "95", "à¤¶à¤‚à¤­à¤°": "100"
 };
 
 function parseToothNotation(text: string): string {
@@ -3105,7 +3112,9 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [activeTooth, onSelectTooth]);
 
-  const handleSurfaceClick = (t: number, surface: string, e: React.MouseEvent) => {
+  const handleSurfaceClick = (t: number, surface: string, e: React.MouseEvent | React.TouchEvent) => {
+    // ðŸ›¡ï¸ UI/UX FIX: Prevent aggressive touch-hijacking on mobile where the parent container fires before the child button
+    e.preventDefault();
     e.stopPropagation();
     onToggleSurface(t, surface);
   };
@@ -3176,6 +3185,7 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
           <button
             type="button"
             onClick={(e) => handleSurfaceClick(t, "Buccal/Labial", e)}
+            onTouchEnd={(e) => handleSurfaceClick(t, "Buccal/Labial", e)}
             title="Buccal / Labial"
             className={`absolute top-0 inset-x-0 ${
               isZoomed ? "h-3.5 text-[8.5px]" : "h-3 text-[7.5px]"
@@ -3190,6 +3200,7 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
           <button
             type="button"
             onClick={(e) => handleSurfaceClick(t, "Lingual/Palatal", e)}
+            onTouchEnd={(e) => handleSurfaceClick(t, "Lingual/Palatal", e)}
             title="Lingual / Palatal"
             className={`absolute bottom-0 inset-x-0 ${
               isZoomed ? "h-3.5 text-[8.5px]" : "h-3 text-[7.5px]"
@@ -3204,6 +3215,7 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
           <button
             type="button"
             onClick={(e) => handleSurfaceClick(t, "Mesial", e)}
+            onTouchEnd={(e) => handleSurfaceClick(t, "Mesial", e)}
             title="Mesial"
             className={`absolute left-0 ${
               isZoomed ? "top-3.5 bottom-3.5 w-3.5 text-[8.5px]" : "top-3 bottom-3 w-3 text-[7.5px]"
@@ -3218,6 +3230,7 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
           <button
             type="button"
             onClick={(e) => handleSurfaceClick(t, "Distal", e)}
+            onTouchEnd={(e) => handleSurfaceClick(t, "Distal", e)}
             title="Distal"
             className={`absolute right-0 ${
               isZoomed ? "top-3.5 bottom-3.5 w-3.5 text-[8.5px]" : "top-3 bottom-3 w-3 text-[7.5px]"
@@ -3232,6 +3245,7 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
           <button
             type="button"
             onClick={(e) => handleSurfaceClick(t, "Occlusal", e)}
+            onTouchEnd={(e) => handleSurfaceClick(t, "Occlusal", e)}
             title="Occlusal / Incisal"
             className={`absolute ${
               isZoomed ? "inset-3.5 text-[10px]" : "inset-2.5 text-[8.5px]"

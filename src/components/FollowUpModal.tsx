@@ -47,10 +47,13 @@ export function FollowUpModal({
     () => defaultPatient || null
   );
   const [searchTerm, setSearchTerm] = useState("");
-  // 🌟 BUG FIX: Prevent UTC Timezone Date-Shift for India (IST)
+  
+  // 🛡️ SQA TIMEZONE FIX: Eliminating manual offset math. Relying on strict local parts extraction to prevent midnight edge-case desync.
   const getLocalIsoDate = (dateObj: Date): string => {
-    const offset = dateObj.getTimezoneOffset() * 60000;
-    return new Date(dateObj.getTime() - offset).toISOString().slice(0, 10);
+    const year = dateObj.getFullYear();
+    const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const day = String(dateObj.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   };
 
   const [followUpDate, setFollowUpDate] = useState<string>(() => {
