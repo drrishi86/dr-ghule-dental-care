@@ -82,6 +82,12 @@ export function GlobalVoiceTyping() {
   const audioChunksRef = useRef<Blob[]>([]);
   const lastFocusedInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const nativeRecognitionRef = useRef<any>(null);
+  const isComponentMounted = useRef(true); // 🛡️ SQA LIFECYCLE FIX
+
+  useEffect(() => {
+    isComponentMounted.current = true;
+    return () => { isComponentMounted.current = false; };
+  }, []);
 
   useEffect(() => {
     setTemplates(getClinicalTemplates());
@@ -268,6 +274,9 @@ export function GlobalVoiceTyping() {
       if (!res.ok) throw new Error(`API error ${res.status}`);
       const data = await res.json();
       const rawText = data.text?.trim() || "";
+
+      // 🛡️ SQA CONTEXT BLEED FIX: Strictly abort DOM injection if the user navigated away during AI processing to prevent catastrophic cross-field medical data corruption.
+      if (!isComponentMounted.current) return;
 
       if (rawText) {
         insertTextIntoTarget(rawText);

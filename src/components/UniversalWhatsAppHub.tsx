@@ -138,7 +138,8 @@ ${livePassbookUrl}
       const subTotal = consultFee + iopaFee + treatmentsCost;
       const finalPayable = Number(extraData?.totalBill ?? (patient as any)?.totalCharges ?? Math.max(0, subTotal - discountVal));
       const amountPaid = Number(extraData?.amountPaid ?? (patient as any)?.totalPaid ?? 0);
-      const balanceDue = Number(extraData?.balanceDue ?? (patient as any)?.outstandingBalance ?? Math.max(0, finalPayable - amountPaid));
+      // 🛡️ SQA FINANCIAL FIX: Removed Math.max(0) to allow accurate Negative Balances (Credits). Preventing silent deletion of patient advance payments.
+      const balanceDue = Number(extraData?.balanceDue ?? (patient as any)?.outstandingBalance ?? (finalPayable - amountPaid));
       const liveBillUrl = `https://dr-ghule-dental-care.vercel.app/view-bill/${billNo}`;
 
       // उपचार व इतर शुल्कांची यादी
@@ -245,6 +246,7 @@ case "prescription_rx":
 };
 
 // १-क्लिक डायरेक्ट डिस्पॅच हेल्पर फंक्शन
+// १-क्लिक डायरेक्ट डिस्पॅच हेल्पर फंक्शन
 export const directLaunchClinicWhatsApp = async (
   patient: Patient,
   typeKey: string,
@@ -264,15 +266,20 @@ export const directLaunchClinicWhatsApp = async (
     return false;
   }
 
-  // 🛡️ SQA UX/ASYNC FIX: Open tab synchronously to bypass blockers, BUT immediately inject a loading UI so the user isn't staring at a dead white screen during slow network fetches
+  // 🛡️ SQA UX & POP-UP BLOCKER FIX: Open tab synchronously to bypass blockers, and inject a loading UI immediately
   const waWindow = window.open("about:blank", "_blank", "noopener,noreferrer");
+  
   if (waWindow) {
     waWindow.document.write("<div style='display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;color:#334155;background:#f8fafc;'><h2>Securely loading clinical ledger & WhatsApp... Please wait.</h2></div>");
+  } else {
+    // 🛡️ SQA FALSE-POSITIVE FIX: If window is null, popup blocker caught it. Halt execution completely so no fake ledger records are generated.
+    alert("⚠️ WhatsApp blocked! Please disable your Pop-up Blocker for this site to send messages.");
+    return false;
   }
 
   let secureExtraData = { ...extraData };
 
-  // 🛡️ FINANCIAL SECURITY FIX: NEVER trust client-side extraData for balances. 
+  // 🛡️ FINANCIAL SECURITY FIX: NEVER trust client-side extraData for balances.
   // ALWAYS force a fresh live fetch from Supabase to guarantee ledger accuracy.
   if (typeKey === "due_reminder") {
     try {
@@ -284,7 +291,7 @@ export const directLaunchClinicWhatsApp = async (
 
       if (!error && bills && bills.length > 0) {
         const liveDue = bills.reduce((sum, b) => sum + (Number(b.balanceDue) || 0), 0);
-        secureExtraData.balanceDue = liveDue; // Force override any stale prop data
+        secureExtraData = { ...secureExtraData, balanceDue: liveDue }; // Override with live truth
       }
     } catch (err) {
       console.error("Ledger sync error:", err);
@@ -308,27 +315,23 @@ export const directLaunchClinicWhatsApp = async (
     let history: Record<string, string> = saved ? JSON.parse(saved) : {};
     const key = `${patient.id}_${typeKey}`;
     const timestamp = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
-    
-    // 🛡️ SQA SCALABILITY FIX: Prevent LocalStorage Time-Bomb by capping history size to 200 records (FIFO strategy) to avoid Main-Thread blocking
+
+    // 🛡️ SQA SCALABILITY FIX: Prevent LocalStorage Time-Bomb by capping history size to 200 records (FIFO strategy)
     const keys = Object.keys(history);
     if (keys.length > 200) {
       const newHistory: Record<string, string> = {};
       keys.slice(-199).forEach(k => { newHistory[k] = history[k]; });
       history = newHistory;
     }
-    
+
     history[key] = timestamp;
     localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(history));
     window.dispatchEvent(new Event("clinic_wa_dispatched"));
     window.dispatchEvent(new Event("storage"));
   } catch { }
 
-  // २. आधीच उघडून ठेवलेल्या कोऱ्या टॅबमध्ये WhatsApp URL लोड करणे (Pop-up Bypass)
-  if (waWindow) {
-    waWindow.location.href = waUrl;
-  } else {
-    window.location.href = waUrl; // Fallback if popup is strictly blocked
-  }
+  // २. लोड होत असलेल्या टॅबमध्ये सुरक्षितपणे WhatsApp URL टाकणे
+  waWindow.location.href = waUrl;
 
   return true;
 };
