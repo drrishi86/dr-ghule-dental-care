@@ -52,7 +52,7 @@ export function ToothSelectorModal({
 
   const [dentitionType, setDentitionType] = useState<"permanent" | "primary">(() => {
     if (!initialValue) return "permanent";
-    // 🛡️ SQA DATA-LOSS FIX: Bi-directional parsing ensures Universal letters (A-T) are correctly identified as Primary teeth, preventing silent data destruction on edit.
+    // 🛡️ SQA DATA-LOSS FIX: Bi-directional parsing ensures Universal letters (A-T) are correctly identified as Primary teeth, preventing silent charting destruction on edit.
     const hasPrimary = initialValue.split(/[,;\s]+/).some((t) => {
       const cleanT = t.trim().toUpperCase();
       const fdiEntry = Object.entries(FDI_TO_UNIVERSAL).find(([_, univ]) => String(univ) === cleanT);

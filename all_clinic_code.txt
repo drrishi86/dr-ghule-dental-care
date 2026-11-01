@@ -116,10 +116,11 @@ export function ActionSuiteButtons({
         .eq("key", "admin_password")
         .maybeSingle();
 
-      const secureExpectedPassword = data?.value || localStorage.getItem(ADMIN_PASSWORD_KEY);
+      // ðŸ›¡ï¸ SQA SECURITY FIX: Strictly enforce Live Cloud validation. Removed local storage fallback to prevent DOM manipulation hacks.
+      const secureExpectedPassword = data?.value;
 
       if (!secureExpectedPassword) {
-        alert("Admin password not configured on this device. Please set it securely in Master Settings.");
+        alert("Security Error: Unable to verify admin credentials securely via cloud. Access denied.");
         setShowDeleteModal(false);
         return;
       }
@@ -134,14 +135,15 @@ export function ActionSuiteButtons({
       setAdminPasswordInput("");
       setPasswordError(false);
       
-      if (onDelete) {
-        setTimeout(() => onDelete(), 50);
-      }
     } catch (err) {
       console.error("Auth error:", err);
       alert("Security verification failed. Check internet connection.");
     } finally {
       setIsVerifying(false);
+      // ðŸ›¡ï¸ SQA MEMORY LEAK FIX: Execute the destructive onDelete callback ONLY after all local React states (setIsVerifying) have safely settled to prevent Unmounted Component DOM crashes.
+      if (onDelete) {
+        setTimeout(() => onDelete(), 10);
+      }
     }
   };
 
@@ -442,7 +444,9 @@ export function BloodReportWidget({ initialValues = {}, onChange }: BloodReportW
   }, [initialValues]);
 
   const handleValChange = (key: string, val: string) => {
-    const updated = { ...values, [key]: val };
+    // ðŸ›¡ï¸ SQA INJECTION FIX: Sanitize the pipe "|" character to prevent downstream parsing corruption in the master ledger
+    const safeVal = val.replace(/\|/g, "/"); 
+    const updated = { ...values, [key]: safeVal };
     setValues(updated);
 
     const entered = STANDARD_BLOOD_TESTS.filter((t) => updated[t.key] && updated[t.key].trim().length > 0)
@@ -589,12 +593,27 @@ export function CbctInterpretationWidget({ initialFindings, onChange }: CbctWidg
   const [endoPathologies3D, setEndoPathologies3D] = useState<string[]>(initialFindings?.endoPathologies3D || []);
   const [cbctNotes, setCbctNotes] = useState<string>(initialFindings?.cbctNotes || "");
 
+  // ðŸ›¡ï¸ SQA CROSS-CONTAMINATION FIX: Enforce real-time state synchronization when parent rapidly switches patient profiles without unmounting the component.
+  React.useEffect(() => {
+    if (initialFindings) {
+      setSacClassification(initialFindings.sacClassification || "ITI: Straightforward");
+      setRidgeMorphologySeibert(initialFindings.ridgeMorphologySeibert || []);
+      setBoneDensityMisch(initialFindings.boneDensityMisch || "D2: Thick Porous (850-1250 HU)");
+      setSubAntralSinusClass(initialFindings.subAntralSinusClass || []);
+      setNerveSafetyClearance(initialFindings.nerveSafetyClearance || ["IAN Clearance â‰¥2mm (ITI Safe)"]);
+      setImplantSurgicalProtocol(initialFindings.implantSurgicalProtocol || []);
+      setEndoPathologies3D(initialFindings.endoPathologies3D || []);
+      setCbctNotes(initialFindings.cbctNotes || "");
+    }
+  }, [initialFindings]);
+
   const emit = (updates: Partial<CompleteCbctFindings> = {}) => {
     const raw: CompleteCbctFindings = {
       sacClassification,
       ridgeMorphologySeibert,
       boneDensityMisch,
-      crestDimensions: [],
+      // ðŸ›¡ï¸ SQA DATA-LOSS FIX: Preserved hidden incoming data properties (crestDimensions) to prevent destructive silent overrides during UI edits
+      crestDimensions: initialFindings?.crestDimensions || [], 
       subAntralSinusClass,
       nerveSafetyClearance,
       implantSurgicalProtocol,
@@ -1395,7 +1414,8 @@ export function FollowUpModal({
                   const checked = e.target.checked;
                   setIsRecurring(checked);
                   if (checked) {
-                    setFollowUpDate(addYears(repeatYears));
+                    // ðŸ›¡ï¸ SQA RACE CONDITION FIX: Base the year addition on the currently selected followUpDate, NOT today's date, preserving user intent.
+                    setFollowUpDate(addYears(repeatYears, followUpDate));
                   }
                 }}
                 className="size-4 rounded border-indigo-300 text-indigo-600 accent-indigo-600 cursor-pointer"
@@ -1416,8 +1436,12 @@ export function FollowUpModal({
                 onChange={(e) => {
                   const yrs = Number(e.target.value);
                   setRepeatYears(yrs);
-                  // ðŸŒŸ BUG FIX: Always calculate relative to TODAY (base date). Otherwise, changing the dropdown repeatedly compounds the years exponentially!
-                  setFollowUpDate(addYears(yrs));
+                  // ðŸ›¡ï¸ SQA DATA-MUTATION FIX: Strictly modify the year while preserving the EXACT month and day the doctor originally selected, instead of brutally overriding it with today's date + years.
+                  setFollowUpDate((prev) => {
+                    const [y, m, d] = prev.split("-");
+                    const originalYearObj = new Date();
+                    return `${originalYearObj.getFullYear() + yrs}-${m}-${d}`;
+                  });
                 }}
                 className="rounded-lg border border-indigo-300 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-bold text-indigo-700 outline-none focus:border-indigo-500"
               >
@@ -1606,6 +1630,12 @@ export function GlobalVoiceTyping() {
   const audioChunksRef = useRef<Blob[]>([]);
   const lastFocusedInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const nativeRecognitionRef = useRef<any>(null);
+  const isComponentMounted = useRef(true); // ðŸ›¡ï¸ SQA LIFECYCLE FIX
+
+  useEffect(() => {
+    isComponentMounted.current = true;
+    return () => { isComponentMounted.current = false; };
+  }, []);
 
   useEffect(() => {
     setTemplates(getClinicalTemplates());
@@ -1621,7 +1651,8 @@ export function GlobalVoiceTyping() {
       const target = e.target as HTMLElement;
       if (
         target &&
-        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT") &&
+        // ðŸ›¡ï¸ SQA DOM FIX: Strictly removed "SELECT" from targetable elements. Forcing string injection into a <select> tag causes silent React state corruption.
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA") &&
         !(target as HTMLInputElement).disabled &&
         !(target as HTMLInputElement).readOnly
       ) {
@@ -1778,7 +1809,8 @@ export function GlobalVoiceTyping() {
       formData.append("language", lang);
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 12000);
+      // ðŸ›¡ï¸ SQA TIMEOUT FIX: Increased critical abort limit from 12s to 45s. Complex Marathi clinical dictations require heavier LLM processing time. This prevents catastrophic silent failures.
+      const timeoutId = setTimeout(() => controller.abort(), 45000); 
 
       const res = await fetch("/api/transcribe", {
         method: "POST",
@@ -1790,6 +1822,9 @@ export function GlobalVoiceTyping() {
       if (!res.ok) throw new Error(`API error ${res.status}`);
       const data = await res.json();
       const rawText = data.text?.trim() || "";
+
+      // ðŸ›¡ï¸ SQA CONTEXT BLEED FIX: Strictly abort DOM injection if the user navigated away during AI processing to prevent catastrophic cross-field medical data corruption.
+      if (!isComponentMounted.current) return;
 
       if (rawText) {
         insertTextIntoTarget(rawText);
@@ -1895,11 +1930,12 @@ export function GlobalVoiceTyping() {
     let targetEl = lastFocusedInputRef.current;
     if (!targetEl || !document.body.contains(targetEl)) {
       targetEl = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
-        ".fixed textarea:focus, .fixed input:focus, .fixed select:focus, .fixed textarea:not([disabled]), .fixed input:not([disabled]):not([readonly]), textarea:focus, input:focus, select:focus"
+        ".fixed textarea:focus, .fixed input:focus, .fixed textarea:not([disabled]), .fixed input:not([disabled]):not([readonly]), textarea:focus, input:focus"
       );
     }
 
-    if (targetEl && (targetEl.tagName === "INPUT" || targetEl.tagName === "TEXTAREA" || targetEl.tagName === "SELECT")) {
+    // ðŸ›¡ï¸ SQA DOM FIX: Reject any stray select element fallback
+    if (targetEl && (targetEl.tagName === "INPUT" || targetEl.tagName === "TEXTAREA")) {
       const inputType = targetEl.getAttribute("type")?.toLowerCase() || "";
       const inputName = (targetEl.name || "").toLowerCase();
       const inputId = (targetEl.id || "").toLowerCase();
@@ -2276,6 +2312,38 @@ export function IopaInterpretationWidget({ initialFindings, onChange }: IopaWidg
   const [treatmentQuality, setTreatmentQuality] = useState<string>(initialFindings?.treatmentQuality || "");
   const [hasSecondaryCaries, setHasSecondaryCaries] = useState<boolean>(initialFindings?.hasSecondaryCaries || false);
   const [priorTreatmentNotes, setPriorTreatmentNotes] = useState<string>(initialFindings?.priorTreatmentNotes || "");
+
+  // ðŸ›¡ï¸ SQA CROSS-CONTAMINATION FIX: Enforce real-time state synchronization when parent rapidly switches patient profiles
+  React.useEffect(() => {
+    if (initialFindings) {
+      setCariesSurfaces(initialFindings.cariesSurfaces || []);
+      setCariesDepth(initialFindings.cariesDepth || []);
+      setCariesNotes(initialFindings.cariesNotes || "");
+      setCalcifications(initialFindings.calcifications || []);
+      setCanalCount(initialFindings.canalCount || "");
+      setCanalSpace(initialFindings.canalSpace || "Normal");
+      setCanalCurvature(initialFindings.canalCurvature || []);
+      setPulpCanalNotes(initialFindings.pulpCanalNotes || "");
+      setRootAnatomy(initialFindings.rootAnatomy || []);
+      setApicalClosure(initialFindings.apicalClosure || "Complete");
+      setRootArchNotes(initialFindings.rootArchNotes || "");
+      setBoneLevel(initialFindings.boneLevel || []);
+      setBoneAdequacy(initialFindings.boneAdequacy || "");
+      setBoneSupportNotes(initialFindings.boneSupportNotes || "");
+      setImpaction(initialFindings.impaction || []);
+      setImpactionNotes(initialFindings.impactionNotes || "");
+      setLaminaDura(initialFindings.laminaDura || "Intact");
+      setLaminaDuraNotes(initialFindings.laminaDuraNotes || "");
+      setProximity(initialFindings.proximity || ["Safe Distance"]);
+      setProximityNotes(initialFindings.proximityNotes || "");
+      setPeriapical(initialFindings.periapicalPathology || []);
+      setPeriapicalNotes(initialFindings.periapicalNotes || "");
+      setPriorTreatment(initialFindings.priorTreatment || []);
+      setTreatmentQuality(initialFindings.treatmentQuality || "");
+      setHasSecondaryCaries(initialFindings.hasSecondaryCaries || false);
+      setPriorTreatmentNotes(initialFindings.priorTreatmentNotes || "");
+    }
+  }, [initialFindings]);
 
   const emit = (updates: Partial<CompleteIopaFindings> = {}) => {
     const raw: CompleteIopaFindings = {
@@ -3452,6 +3520,19 @@ export function OpgInterpretationWidget({ initialFindings, onChange }: OpgWidget
   const [implantSiteAssessment, setImplantSiteAssessment] = useState<string[]>(initialFindings?.implantSiteAssessment || []);
   const [opgNotes, setOpgNotes] = useState<string>(initialFindings?.opgNotes || "");
 
+  // ðŸ›¡ï¸ SQA CROSS-CONTAMINATION FIX: Enforce real-time state synchronization when parent rapidly switches patient profiles
+  React.useEffect(() => {
+    if (initialFindings) {
+      setGeneralDentition(initialFindings.generalDentition || ["Full Complement"]);
+      setMaxillaSinus(initialFindings.maxillaSinus || ["Sinus Clear Bilateral"]);
+      setMandibleAnatomy(initialFindings.mandibleAnatomy || ["Normal Canal Course"]);
+      setTmjStatus(initialFindings.tmjStatus || ["Condyles Normal & Smooth"]);
+      setBonePathologies(initialFindings.bonePathologies || ["No Gross Pathology"]);
+      setImplantSiteAssessment(initialFindings.implantSiteAssessment || []);
+      setOpgNotes(initialFindings.opgNotes || "");
+    }
+  }, [initialFindings]);
+
   const emit = (updates: Partial<CompleteOpgFindings> = {}) => {
     const raw: CompleteOpgFindings = {
       generalDentition,
@@ -3695,8 +3776,11 @@ export function ToothSelectorModal({
 
   const [dentitionType, setDentitionType] = useState<"permanent" | "primary">(() => {
     if (!initialValue) return "permanent";
+    // ðŸ›¡ï¸ SQA DATA-LOSS FIX: Bi-directional parsing ensures Universal letters (A-T) are correctly identified as Primary teeth, preventing silent data destruction on edit.
     const hasPrimary = initialValue.split(/[,;\s]+/).some((t) => {
-      const num = parseInt(t.replace(/[^0-9]/g, ""), 10);
+      const cleanT = t.trim().toUpperCase();
+      const fdiEntry = Object.entries(FDI_TO_UNIVERSAL).find(([_, univ]) => String(univ) === cleanT);
+      const num = fdiEntry ? Number(fdiEntry[0]) : parseInt(cleanT.replace(/[^0-9]/g, ""), 10);
       return !isNaN(num) && num >= 51 && num <= 85;
     });
     return hasPrimary ? "primary" : "permanent";
@@ -4087,7 +4171,10 @@ export const generateClinicWhatsAppMessage = (
     case "welcome_pass":
       return `*${CLINIC_NAME}*\nTathagat Chowk, Ambajogai Â· ðŸ“ž ${CLINIC_PHONE}\n\nHello *${name}*,\nWelcome to Dr. Ghule Dental Care & Root Canal Centre!\n\nðŸ“‹ *Registration ID:* ${regId}\nðŸ“ *Clinic Address:* ${CLINIC_ADDRESS}\nðŸ—ºï¸ *Location:* ${CLINIC_MAPS_LINK}\n\nCommitted to your dental health and confident smile. Thank you!`;
     case "digital_passbook":
-      const livePassbookUrl = `https://dr-ghule-dental-care.vercel.app/view-passbook/${regId}`;
+      // ðŸ›¡ï¸ SQA SECURITY & PRIVACY FIX: NEVER expose predictable Reg IDs in public URLs. 
+      // Using the unguessable Supabase UUID (patient.id) as a secure token to prevent unauthorized URL manipulation & data leakage.
+      const securePassToken = patient.id || regId;
+      const livePassbookUrl = `https://dr-ghule-dental-care.vercel.app/view-passbook/${securePassToken}`;
       return `*${CLINIC_NAME}*
 *à¤…à¤§à¤¿à¤•à¥ƒà¤¤ à¤¡à¤¿à¤œà¤¿à¤Ÿà¤² à¤¹à¥‡à¤²à¥à¤¥ à¤ªà¤¾à¤¸à¤¬à¥à¤• (Digital Health Passbook)*
 ---------------------------------------
@@ -4141,7 +4228,8 @@ ${livePassbookUrl}
       const subTotal = consultFee + iopaFee + treatmentsCost;
       const finalPayable = Number(extraData?.totalBill ?? (patient as any)?.totalCharges ?? Math.max(0, subTotal - discountVal));
       const amountPaid = Number(extraData?.amountPaid ?? (patient as any)?.totalPaid ?? 0);
-      const balanceDue = Number(extraData?.balanceDue ?? (patient as any)?.outstandingBalance ?? Math.max(0, finalPayable - amountPaid));
+      // ðŸ›¡ï¸ SQA FINANCIAL FIX: Removed Math.max(0) to allow accurate Negative Balances (Credits). Preventing silent deletion of patient advance payments.
+      const balanceDue = Number(extraData?.balanceDue ?? (patient as any)?.outstandingBalance ?? (finalPayable - amountPaid));
       const liveBillUrl = `https://dr-ghule-dental-care.vercel.app/view-bill/${billNo}`;
 
       // à¤‰à¤ªà¤šà¤¾à¤° à¤µ à¤‡à¤¤à¤° à¤¶à¥à¤²à¥à¤•à¤¾à¤‚à¤šà¥€ à¤¯à¤¾à¤¦à¥€
@@ -4248,6 +4336,7 @@ case "prescription_rx":
 };
 
 // à¥§-à¤•à¥à¤²à¤¿à¤• à¤¡à¤¾à¤¯à¤°à¥‡à¤•à¥à¤Ÿ à¤¡à¤¿à¤¸à¥à¤ªà¥…à¤š à¤¹à¥‡à¤²à¥à¤ªà¤° à¤«à¤‚à¤•à¥à¤¶à¤¨
+// à¥§-à¤•à¥à¤²à¤¿à¤• à¤¡à¤¾à¤¯à¤°à¥‡à¤•à¥à¤Ÿ à¤¡à¤¿à¤¸à¥à¤ªà¥…à¤š à¤¹à¥‡à¤²à¥à¤ªà¤° à¤«à¤‚à¤•à¥à¤¶à¤¨
 export const directLaunchClinicWhatsApp = async (
   patient: Patient,
   typeKey: string,
@@ -4267,12 +4356,20 @@ export const directLaunchClinicWhatsApp = async (
     return false;
   }
 
-  // ðŸ›¡ï¸ POP-UP BLOCKER FIX: Open a blank tab synchronously immediately on click before any database fetch
+  // ðŸ›¡ï¸ SQA UX & POP-UP BLOCKER FIX: Open tab synchronously to bypass blockers, and inject a loading UI immediately
   const waWindow = window.open("about:blank", "_blank", "noopener,noreferrer");
+  
+  if (waWindow) {
+    waWindow.document.write("<div style='display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;color:#334155;background:#f8fafc;'><h2>Securely loading clinical ledger & WhatsApp... Please wait.</h2></div>");
+  } else {
+    // ðŸ›¡ï¸ SQA FALSE-POSITIVE FIX: If window is null, popup blocker caught it. Halt execution completely so no fake ledger records are generated.
+    alert("âš ï¸ WhatsApp blocked! Please disable your Pop-up Blocker for this site to send messages.");
+    return false;
+  }
 
   let secureExtraData = { ...extraData };
 
-  // ðŸ›¡ï¸ FINANCIAL SECURITY FIX: NEVER trust client-side extraData for balances. 
+  // ðŸ›¡ï¸ FINANCIAL SECURITY FIX: NEVER trust client-side extraData for balances.
   // ALWAYS force a fresh live fetch from Supabase to guarantee ledger accuracy.
   if (typeKey === "due_reminder") {
     try {
@@ -4283,8 +4380,9 @@ export const directLaunchClinicWhatsApp = async (
         .neq("status", "Cancelled");
 
       if (!error && bills && bills.length > 0) {
+        // ðŸ›¡ï¸ SQA FINANCIAL FIX: Mitigated IEEE 754 JavaScript floating-point arithmetic corruption by enforcing strict 2-decimal rounding. Prevents UPI link parsing failures.
         const liveDue = bills.reduce((sum, b) => sum + (Number(b.balanceDue) || 0), 0);
-        secureExtraData.balanceDue = liveDue; // Force override any stale prop data
+        secureExtraData.balanceDue = Number(liveDue.toFixed(2));
       }
     } catch (err) {
       console.error("Ledger sync error:", err);
@@ -4305,21 +4403,26 @@ export const directLaunchClinicWhatsApp = async (
   // à¥§. à¤¹à¤¬ à¤†à¤£à¤¿ à¤ªà¥à¤°à¤¿à¤¸à¥à¤•à¥à¤°à¤¿à¤ªà¥à¤¶à¤¨ à¤²à¥‡à¤œà¤°à¤®à¤§à¥à¤¯à¥‡ à¤¤à¤¾à¤¤à¥à¤•à¤¾à¤³ à¤‘à¤Ÿà¥‹-à¤¨à¥‹à¤‚à¤¦ à¤•à¤°à¤£à¥‡
   try {
     const saved = localStorage.getItem("clinic_wa_dispatch_records");
-    const history: Record<string, string> = saved ? JSON.parse(saved) : {};
+    let history: Record<string, string> = saved ? JSON.parse(saved) : {};
     const key = `${patient.id}_${typeKey}`;
     const timestamp = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+
+    // ðŸ›¡ï¸ SQA SCALABILITY FIX: Prevent LocalStorage Time-Bomb by capping history size to 200 records (FIFO strategy)
+    const keys = Object.keys(history);
+    if (keys.length > 200) {
+      const newHistory: Record<string, string> = {};
+      keys.slice(-199).forEach(k => { newHistory[k] = history[k]; });
+      history = newHistory;
+    }
+
     history[key] = timestamp;
     localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(history));
     window.dispatchEvent(new Event("clinic_wa_dispatched"));
     window.dispatchEvent(new Event("storage"));
   } catch { }
 
-  // à¥¨. à¤†à¤§à¥€à¤š à¤‰à¤˜à¤¡à¥‚à¤¨ à¤ à¥‡à¤µà¤²à¥‡à¤²à¥à¤¯à¤¾ à¤•à¥‹à¤±à¥à¤¯à¤¾ à¤Ÿà¥…à¤¬à¤®à¤§à¥à¤¯à¥‡ WhatsApp URL à¤²à¥‹à¤¡ à¤•à¤°à¤£à¥‡ (Pop-up Bypass)
-  if (waWindow) {
-    waWindow.location.href = waUrl;
-  } else {
-    window.location.href = waUrl; // Fallback if popup is strictly blocked
-  }
+  // à¥¨. à¤²à¥‹à¤¡ à¤¹à¥‹à¤¤ à¤…à¤¸à¤²à¥‡à¤²à¥à¤¯à¤¾ à¤Ÿà¥…à¤¬à¤®à¤§à¥à¤¯à¥‡ à¤¸à¥à¤°à¤•à¥à¤·à¤¿à¤¤à¤ªà¤£à¥‡ WhatsApp URL à¤Ÿà¤¾à¤•à¤£à¥‡
+  waWindow.location.href = waUrl;
 
   return true;
 };

@@ -103,7 +103,7 @@ export function GlobalVoiceTyping() {
       const target = e.target as HTMLElement;
       if (
         target &&
-        // 🛡️ SQA DOM FIX: Strictly removed "SELECT" from targetable elements. Forcing string injection into a <select> tag causes silent React state corruption.
+        // 🛡️ SQA DOM FIX: Strictly removed "SELECT" from targetable elements. Forcing arbitrary string injection into a <select> tag causes silent Virtual DOM corruption.
         (target.tagName === "INPUT" || target.tagName === "TEXTAREA") &&
         !(target as HTMLInputElement).disabled &&
         !(target as HTMLInputElement).readOnly

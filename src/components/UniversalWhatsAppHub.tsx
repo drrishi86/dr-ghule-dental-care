@@ -290,7 +290,7 @@ export const directLaunchClinicWhatsApp = async (
         .neq("status", "Cancelled");
 
       if (!error && bills && bills.length > 0) {
-        // 🛡️ SQA FINANCIAL FIX: Mitigated IEEE 754 JavaScript floating-point arithmetic corruption by enforcing strict 2-decimal rounding. Prevents UPI link parsing failures.
+        // 🛡️ SQA FINANCIAL FIX: Enforced strict 2-decimal rounding to prevent IEEE 754 float precision corruption causing UPI gateway rejections
         const liveDue = bills.reduce((sum, b) => sum + (Number(b.balanceDue) || 0), 0);
         secureExtraData.balanceDue = Number(liveDue.toFixed(2));
       }
@@ -328,7 +328,7 @@ export const directLaunchClinicWhatsApp = async (
     history[key] = timestamp;
     localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(history));
     window.dispatchEvent(new Event("clinic_wa_dispatched"));
-    window.dispatchEvent(new Event("storage"));
+    // 🛡️ SQA SYSTEM INTEGRATION FIX: Removed reckless global "storage" event dispatch that forcefully unmounted sibling components causing silent clinical data loss
   } catch { }
 
   // २. लोड होत असलेल्या टॅबमध्ये सुरक्षितपणे WhatsApp URL टाकणे
