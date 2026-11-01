@@ -45,6 +45,7 @@ import { IopaInterpretationWidget, CompleteIopaFindings } from "@/components/Iop
 import { BloodReportWidget } from "@/components/BloodReportWidget";
 import { OpgInterpretationWidget } from "@/components/OpgInterpretationWidget";
 import { CbctInterpretationWidget } from "@/components/CbctInterpretationWidget";
+import { RvgAutoBridge } from "@/components/RvgAutoBridge";
 
 
 
@@ -475,6 +476,13 @@ export function ReportsPage() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
+      {/* Hardware Integration: RVG/OPG Auto-Bridge */}
+      <div className="mb-2">
+        <RvgAutoBridge 
+          patientId={activePatient?.id} 
+          patientName={activePatient?.name} 
+        />
+      </div>
       {/* 1. TOP EXECUTIVE HEADER - SUBTITLE REMOVED */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
@@ -850,40 +858,12 @@ export function ReportsPage() {
             {/* 🌟 3. INDEPENDENT NOTES BOX (FLEX-1 SCROLLABLE AREA - PREVENTS MODAL RESIZING) */}
             <div className={`flex-1 overflow-y-auto pr-0.5 py-2 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
               {reportType === "IOPA" && (
-                <IopaInterpretationWidget
-                  onChange={(findings: CompleteIopaFindings) => {
-                    const summary = [
-                      findings.cariesSurfaces.length > 0 ? `Caries: ${findings.cariesSurfaces.join(", ")}` : "",
-                      findings.cariesDepth.length > 0 ? `Involving: ${findings.cariesDepth.join(", ")}` : "",
-                      findings.cariesNotes ? `Caries Notes: ${findings.cariesNotes}` : "",
-                      findings.canalCount ? `Canals: ${findings.canalCount}` : "",
-                      findings.calcifications.length > 0 ? `Calcification: ${findings.calcifications.join(", ")}` : "",
-                      findings.canalSpace ? `Canal Space: ${findings.canalSpace}` : "",
-                      findings.canalCurvature.length > 0 ? `Curvature: ${findings.canalCurvature.join(", ")}` : "",
-                      findings.pulpCanalNotes ? `Pulp Notes: ${findings.pulpCanalNotes}` : "",
-                      findings.rootAnatomy.length > 0 ? `Root Arch: ${findings.rootAnatomy.join(", ")}` : "",
-                      findings.apicalClosure ? `Apical Closure: ${findings.apicalClosure}` : "",
-                      findings.rootArchNotes ? `Root Notes: ${findings.rootArchNotes}` : "",
-                      findings.boneLevel.length > 0 ? `Bone Support: ${findings.boneLevel.join(", ")} (${findings.boneAdequacy || "Unspecified"})` : "",
-                      findings.boneSupportNotes ? `Bone Notes: ${findings.boneSupportNotes}` : "",
-                      findings.impaction.length > 0 ? `Impaction: ${findings.impaction.join(", ")}` : "",
-                      findings.impactionNotes ? `Impaction Notes: ${findings.impactionNotes}` : "",
-                      findings.laminaDura ? `Lamina Dura: ${findings.laminaDura}` : "",
-                      findings.laminaDuraNotes ? `Lamina Dura Notes: ${findings.laminaDuraNotes}` : "",
-                      findings.proximity.length > 0 ? `Proximity: ${findings.proximity.join(", ")}` : "",
-                      findings.proximityNotes ? `Proximity Notes: ${findings.proximityNotes}` : "",
-                      findings.periapicalPathology.length > 0 ? `Periapical: ${findings.periapicalPathology.join(", ")}` : "",
-                      findings.periapicalNotes ? `Periapical Notes: ${findings.periapicalNotes}` : "",
-                      findings.priorTreatment.length > 0 ? `Prior Treatment: ${findings.priorTreatment.join(", ")} (Status: ${findings.treatmentQuality || "N/A"}${findings.hasSecondaryCaries ? ", Secondary Caries Present" : ""})` : "",
-                      findings.priorTreatmentNotes ? `Prior Work Notes: ${findings.priorTreatmentNotes}` : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" | ");
-
-                    setReportNotesByType((prev) => ({ ...prev, IOPA: summary }));
-                  }}
-                />
-              )}
+        <IopaInterpretationWidget
+          onChange={(compiledSummary: string) => {
+            setReportNotesByType((prev) => ({ ...prev, IOPA: compiledSummary }));
+          }}
+        />
+      )}
 
               {reportType === "OPG" && (
                 <OpgInterpretationWidget
