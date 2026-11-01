@@ -364,6 +364,11 @@ export function UniversalWhatsAppHub({
     }
   }, [defaultTab, isOpen]);
 
+  // 🛡️ UI/UX FIX: Clear open editors when switching tabs to prevent state leaking
+  useEffect(() => {
+    setOpenEditorKey(null);
+  }, [activeTab]);
+
   if (!isOpen) return null;
 
   const currentPatient = patients.find((p) => String(p.id) === String(selectedPatientId)) || initialPatient || null;

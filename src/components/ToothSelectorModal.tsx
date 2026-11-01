@@ -35,7 +35,21 @@ export function ToothSelectorModal({
   initialValue = "",
   onSelectTeeth,
 }: ToothSelectorModalProps) {
-  const [notation, setNotation] = useState<"fdi" | "universal">("fdi");
+  // 🛡️ UI/UX FIX: Remember notation preference across modal opens
+  const [notation, setNotation] = useState<"fdi" | "universal">(() => {
+    if (typeof window !== "undefined") {
+      return (localStorage.getItem("clinic_tooth_notation") as "fdi" | "universal") || "fdi";
+    }
+    return "fdi";
+  });
+
+  const handleNotationChange = (val: "fdi" | "universal") => {
+    setNotation(val);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("clinic_tooth_notation", val);
+    }
+  };
+
   const [dentitionType, setDentitionType] = useState<"permanent" | "primary">(() => {
     if (!initialValue) return "permanent";
     const hasPrimary = initialValue.split(/[,;\s]+/).some((t) => {
@@ -101,7 +115,7 @@ export function ToothSelectorModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4"
+        className="w-full max-w-2xl max-h-[95vh] flex flex-col rounded-2xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -119,7 +133,7 @@ export function ToothSelectorModal({
             <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[10px] font-bold">
               <button
                 type="button"
-                onClick={() => setNotation("fdi")}
+                onClick={() => handleNotationChange("fdi")}
                 className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
                   notation === "fdi"
                     ? "bg-white text-blue-700 shadow-2xs"
@@ -130,7 +144,7 @@ export function ToothSelectorModal({
               </button>
               <button
                 type="button"
-                onClick={() => setNotation("universal")}
+                onClick={() => handleNotationChange("universal")}
                 className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
                   notation === "universal"
                     ? "bg-white text-blue-700 shadow-2xs"
@@ -184,6 +198,7 @@ export function ToothSelectorModal({
         </div>
 
         {/* Anatomical Grid Rendering */}
+        <div className="flex-1 overflow-y-auto min-h-0 pr-1">
         {dentitionType === "permanent" ? (
           <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 space-y-4">
             {/* Upper Maxillary Arch (18-28) */}
@@ -305,6 +320,7 @@ export function ToothSelectorModal({
             </div>
           </div>
         )}
+        </div>
 
         {/* Selected Output & Actions */}
         <div className="flex items-center justify-between pt-2 border-t border-slate-100">

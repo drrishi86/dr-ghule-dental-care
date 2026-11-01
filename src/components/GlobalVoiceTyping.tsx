@@ -19,9 +19,18 @@ const WORD_TO_DIGIT_MAP: Record<string, string> = {
 };
 
 function parseToothNotation(text: string): string {
+  // 🛡️ DATA-FLOW FIX: Added support for primary dentition quadrants (5-8) and teeth (1-5)
   return text.replace(
-    /\b(?:tooth\s+(?:number\s+)?|teeth\s+|दात\s+क्रमांक\s*)([1-4])\s*([1-8])\b/gi,
-    (_, quad, tooth) => `Tooth #${quad}${tooth}`
+    /\b(?:tooth\s+(?:number\s+)?|teeth\s+|à¤¦à¤¾à¤¤\s+à¤•à¥ à¤°à¤®à¤¾à¤‚à¤•\s*)([1-8])\s*([1-8])\b/gi,
+    (_, quad, tooth) => {
+      const q = parseInt(quad, 10);
+      const t = parseInt(tooth, 10);
+      // Validate valid FDI tooth numbers (Adult 11-48, Primary 51-85)
+      if ((q >= 1 && q <= 4 && t >= 1 && t <= 8) || (q >= 5 && q <= 8 && t >= 1 && t <= 5)) {
+         return `Tooth #${quad}${tooth}`;
+      }
+      return `Tooth ${quad} ${tooth}`; // Return unformatted if invalid
+    }
   );
 }
 

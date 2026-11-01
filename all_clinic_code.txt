@@ -4172,6 +4172,9 @@ export const directLaunchClinicWhatsApp = async (
     return false;
   }
 
+  // ðŸ›¡ï¸ POP-UP BLOCKER FIX: Open a blank tab synchronously immediately on click before any database fetch
+  const waWindow = window.open("about:blank", "_blank", "noopener,noreferrer");
+
   let secureExtraData = { ...extraData };
 
   // ðŸ›¡ï¸ FINANCIAL SECURITY FIX: NEVER trust client-side extraData for balances. 
@@ -4216,8 +4219,12 @@ export const directLaunchClinicWhatsApp = async (
     window.dispatchEvent(new Event("storage"));
   } catch { }
 
-  // à¥¨. à¤¸à¥à¤µà¤¤à¤‚à¤¤à¥à¤° à¤¨à¤µà¥€à¤¨ à¤µà¤¿à¤‚à¤¡à¥‹ / à¤Ÿà¥…à¤¬à¤®à¤§à¥à¤¯à¥‡ WhatsApp à¤‰à¤˜à¤¡à¤£à¥‡ (à¤šà¤¾à¤²à¥‚ à¤Ÿà¥…à¤¬ à¤…à¤œà¤¿à¤¬à¤¾à¤¤ à¤¬à¤¦à¤²à¤£à¤¾à¤° à¤¨à¤¾à¤¹à¥€)
-  window.open(waUrl, "_blank", "noopener,noreferrer");
+  // à¥¨. à¤†à¤§à¥€à¤š à¤‰à¤˜à¤¡à¥‚à¤¨ à¤ à¥‡à¤µà¤²à¥‡à¤²à¥à¤¯à¤¾ à¤•à¥‹à¤±à¥à¤¯à¤¾ à¤Ÿà¥…à¤¬à¤®à¤§à¥à¤¯à¥‡ WhatsApp URL à¤²à¥‹à¤¡ à¤•à¤°à¤£à¥‡ (Pop-up Bypass)
+  if (waWindow) {
+    waWindow.location.href = waUrl;
+  } else {
+    window.location.href = waUrl; // Fallback if popup is strictly blocked
+  }
 
   return true;
 };
