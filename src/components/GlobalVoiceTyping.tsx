@@ -116,6 +116,20 @@ export function GlobalVoiceTyping() {
     };
   }, []);
 
+  // 🛡️ SQA PRIVACY & MEMORY LEAK FIX: Forcibly kill hardware microphone tracks if the component unmounts mid-dictation
+  useEffect(() => {
+    return () => {
+      if (nativeRecognitionRef.current) {
+        try { nativeRecognitionRef.current.abort(); } catch {}
+      }
+      if (mediaRecorderRef.current && mediaRecorderRef.current.stream) {
+        try {
+          mediaRecorderRef.current.stream.getTracks().forEach((track: MediaStreamTrack) => track.stop());
+        } catch {}
+      }
+    };
+  }, []);
+
   const showStatus = (msg: string, duration = 3000) => {
     setStatusMessage(msg);
     setTimeout(() => setStatusMessage(null), duration);

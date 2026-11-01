@@ -845,12 +845,21 @@ export function ClinicLetterhead({
   });
 
   useEffect(() => {
+    // ðŸ›¡ï¸ SQA MEMORY LEAK FIX: Ensure strict cleanup of storage listeners to prevent ghost re-renders
+    let isMounted = true;
+    
     if (!effectiveProp) {
-      const updateConfig = () => setConfig(getClinicLetterheadConfig());
+      const updateConfig = () => {
+        if (isMounted) setConfig(getClinicLetterheadConfig());
+      };
       window.addEventListener("storage", updateConfig);
-      return () => window.removeEventListener("storage", updateConfig);
+      return () => {
+        isMounted = false;
+        window.removeEventListener("storage", updateConfig);
+      };
     } else {
       setConfig(effectiveProp);
+      return () => { isMounted = false; };
     }
   }, [effectiveProp]);
 
@@ -1017,10 +1026,13 @@ export function FollowUpModal({
     () => defaultPatient || null
   );
   const [searchTerm, setSearchTerm] = useState("");
-  // ðŸŒŸ BUG FIX: Prevent UTC Timezone Date-Shift for India (IST)
+  
+  // ðŸ›¡ï¸ SQA TIMEZONE FIX: Eliminating manual offset math. Relying on strict local parts extraction to prevent midnight edge-case desync.
   const getLocalIsoDate = (dateObj: Date): string => {
-    const offset = dateObj.getTimezoneOffset() * 60000;
-    return new Date(dateObj.getTime() - offset).toISOString().slice(0, 10);
+    const year = dateObj.getFullYear();
+    const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const day = String(dateObj.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   };
 
   const [followUpDate, setFollowUpDate] = useState<string>(() => {

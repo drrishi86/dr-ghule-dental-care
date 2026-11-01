@@ -32,7 +32,8 @@ export interface CompleteIopaFindings {
 
 interface IopaWidgetProps {
   initialFindings?: Partial<CompleteIopaFindings>;
-  onChange: (findings: CompleteIopaFindings) => void;
+  // 🛡️ SYSTEM INTEGRATION FIX: Aligned signature with OPG and CBCT widgets for seamless master-controller data flow
+  onChange: (compiledSummary: string, rawFindings: CompleteIopaFindings) => void;
 }
 
 const CARIES_SURFACES = ["O", "M", "D", "B", "La", "Li", "P", "Pulp Floor", "Grossly Decayed", "Root Piece"];
@@ -94,7 +95,7 @@ export function IopaInterpretationWidget({ initialFindings, onChange }: IopaWidg
   const [priorTreatmentNotes, setPriorTreatmentNotes] = useState<string>(initialFindings?.priorTreatmentNotes || "");
 
   const emit = (updates: Partial<CompleteIopaFindings> = {}) => {
-    onChange({
+    const raw: CompleteIopaFindings = {
       cariesSurfaces,
       cariesDepth,
       cariesNotes,
@@ -122,7 +123,21 @@ export function IopaInterpretationWidget({ initialFindings, onChange }: IopaWidg
       hasSecondaryCaries,
       priorTreatmentNotes,
       ...updates,
-    });
+    };
+
+    // 🛡️ DATA-FLOW FIX: Auto-compile readable summary for the master clinical ledger
+    const summary = [
+      raw.cariesSurfaces.length > 0 ? `Caries: ${raw.cariesSurfaces.join(", ")}` : "",
+      raw.canalCount ? `Canals: ${raw.canalCount} (${raw.canalSpace})` : "",
+      raw.boneLevel.length > 0 ? `Bone: ${raw.boneLevel.join(", ")}` : "",
+      raw.periapicalPathology.length > 0 ? `Periapical: ${raw.periapicalPathology.join(", ")}` : "",
+      raw.impaction.length > 0 ? `Impaction: ${raw.impaction.join(", ")}` : "",
+      raw.priorTreatment.length > 0 ? `Prior Tx: ${raw.priorTreatment.join(", ")}` : "",
+    ]
+      .filter(Boolean)
+      .join(" | ");
+
+    onChange(summary, raw);
   };
 
   const toggleItem = (list: string[], item: string, setter: (val: string[]) => void, key: keyof CompleteIopaFindings) => {
