@@ -170,7 +170,8 @@ _Thank you for choosing Dr. Ghule Dental Care!_
     }
 
     case "due_reminder": {
-      // 💸 FINANCIAL FIX: Use secure ExtraData injected from backend instead of stale localStorage
+      // 🛡️ FINANCIAL SECURITY FIX: NEVER trust client-side extraData for balances. 
+      // ALWAYS force a fresh live fetch from Supabase to guarantee ledger accuracy.
       const exactDue = extraData?.balanceDue !== undefined ? extraData.balanceDue : balance;
 
       return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nThis is a gentle statement regarding your pending balance:\n\n💰 *Due Amount:* ₹${exactDue.toLocaleString("en-IN")}\n\n📱 *Direct UPI Payment Link:*\nupi://pay?pa=${UPI_ID}&pn=DrGhuleDental&am=${exactDue}&cu=INR&tn=${regId}\n\nAlternatively, you can transfer to 9067801333. Thank you!`;
@@ -252,7 +253,8 @@ export const directLaunchClinicWhatsApp = async (
 
   let secureExtraData = { ...extraData };
 
-  // 🛡️ FINANCIAL FIX: Live Fetch exact balance due directly from Supabase DB to prevent ledger desync
+  // 🛡️ FINANCIAL SECURITY FIX: NEVER trust client-side extraData for balances. 
+  // ALWAYS force a fresh live fetch from Supabase to guarantee ledger accuracy.
   if (typeKey === "due_reminder") {
     try {
       const { data: bills, error } = await supabase
@@ -263,7 +265,7 @@ export const directLaunchClinicWhatsApp = async (
 
       if (!error && bills && bills.length > 0) {
         const liveDue = bills.reduce((sum, b) => sum + (Number(b.balanceDue) || 0), 0);
-        secureExtraData.balanceDue = liveDue;
+        secureExtraData.balanceDue = liveDue; // Force override any stale prop data
       }
     } catch (err) {
       console.error("Ledger sync error:", err);

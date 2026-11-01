@@ -34,7 +34,6 @@ export function LiveSessionSecurity() {
     return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ? "Mobile" : "PC";
   };
 
-  // Persistent Device UUID across mobile screen locks & refreshes
   const getSessionIdentifier = () => {
     if (typeof window === "undefined") return "dev_default";
     try {
@@ -53,22 +52,20 @@ export function LiveSessionSecurity() {
     const n = (name || "").toLowerCase();
     const r = (role || "").toLowerCase();
 
-    // Whitelist rules:
-    // 1. Receptionist - PC
+    // 1. Receptionist - PC Only
     if (r.includes("reception") && devType === "PC") return true;
     
-    // 🌟 BUG FIX: RBAC Logic Flaw. Explicitly check specific restrictions BEFORE generic roles to prevent authorization bypass.
+    // 2. Strict Device Checks
     if (n.includes("ashwini")) {
       return devType === "Mobile"; 
     }
     
-    // 2. Dr. Hrishikesh / Other Dentists
+    // 3. Main Dentist
     if (n.includes("hrishikesh") || r.includes("dentist")) return true;
 
     return false;
   };
 
-  // Heartbeat Pinger
   useEffect(() => {
     if (!mounted) return;
 
@@ -79,24 +76,33 @@ export function LiveSessionSecurity() {
       currentUser?.username ||
       (currentUser?.role === "receptionist" ? "Clinic Reception Desk" : "Dr. Hrishikesh Ghule");
     const role = currentUser?.role || "dentist";
-    const isAuth = checkIsAuthorized(userName, role, devType);
+    
+    // Client-side verification
+    let isAuth = checkIsAuthorized(userName, role, devType);
 
     const pingHeartbeat = async () => {
       try {
+        // 🛡️ SECURITY FIX 1: Fetch actual status from Supabase to prevent LocalStorage spoofing
         const { data, error } = await supabase
           .from("clinic_active_sessions")
-          .select("is_revoked")
+          .select("is_revoked, is_authorized")
           .eq("id", did)
           .maybeSingle();
 
-        if (!error && data?.is_revoked === true) {
-          alert("Security Notice: This active device access was revoked by clinic admin.");
-          try {
-            sessionStorage.clear();
-            localStorage.removeItem("clinic_user_session");
-          } catch {}
-          window.location.reload();
-          return;
+        if (!error && data) {
+          if (data.is_revoked === true) {
+            alert("Security Notice: This active device access was revoked by clinic admin.");
+            try {
+              sessionStorage.clear();
+              localStorage.removeItem("clinic_user_session");
+            } catch {}
+            window.location.reload();
+            return;
+          }
+          // If the server previously marked this as unauthorized, enforce it
+          if (data.is_authorized === false) {
+            isAuth = false;
+          }
         }
 
         const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
@@ -111,7 +117,7 @@ export function LiveSessionSecurity() {
           is_revoked: false,
         });
       } catch (err) {
-        // Silent catch to prevent layout disturbance
+        console.error("Heartbeat error", err);
       }
     };
 
@@ -121,7 +127,6 @@ export function LiveSessionSecurity() {
     return () => clearInterval(interval);
   }, [mounted, currentUser]);
 
-  // Fetch & Subscribe (with 60-second cutoff)
   useEffect(() => {
     if (!mounted) return;
 
@@ -172,7 +177,7 @@ export function LiveSessionSecurity() {
     try {
       await supabase
         .from("clinic_active_sessions")
-        .update({ is_revoked: true })
+        .update({ is_revoked: true, is_authorized: false })
         .eq("id", sessionId);
 
       setSessions((prev) => prev.filter((s) => s.id !== sessionId));

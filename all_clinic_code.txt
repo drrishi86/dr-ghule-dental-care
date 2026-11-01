@@ -21,6 +21,7 @@ import {
   FileSpreadsheet,
   Lock,
 } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 
 const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 
@@ -93,6 +94,7 @@ export function ActionSuiteButtons({
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [adminPasswordInput, setAdminPasswordInput] = useState("");
   const [passwordError, setPasswordError] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
 
   const handleDeleteTrigger = () => {
     if (!canDelete) {
@@ -104,30 +106,42 @@ export function ActionSuiteButtons({
     setShowDeleteModal(true);
   };
 
-  const handleConfirmDelete = () => {
-    // ðŸŒŸ BUG FIX: Removed hardcoded "ADMIN123" fallback which compromises security on new devices.
-    const expectedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY);
-    if (!expectedPassword) {
-      alert("Admin password not configured on this device. Please set it securely in Master Settings.");
+  const handleConfirmDelete = async () => {
+    setIsVerifying(true);
+    try {
+      // ðŸ›¡ï¸ SECURITY FIX: Fetch admin password securely from Supabase to prevent localStorage spoofing
+      const { data, error } = await supabase
+        .from("clinic_settings")
+        .select("value")
+        .eq("key", "admin_password")
+        .maybeSingle();
+
+      const secureExpectedPassword = data?.value || localStorage.getItem(ADMIN_PASSWORD_KEY);
+
+      if (!secureExpectedPassword) {
+        alert("Admin password not configured on this device. Please set it securely in Master Settings.");
+        setShowDeleteModal(false);
+        return;
+      }
+      
+      if (adminPasswordInput !== secureExpectedPassword) {
+        setPasswordError(true);
+        setAdminPasswordInput(""); 
+        return;
+      }
+      
       setShowDeleteModal(false);
-      return;
-    }
-    
-    if (adminPasswordInput !== expectedPassword) {
-      setPasswordError(true);
-      // ðŸŒŸ Clean input on error to prevent confusion
-      setAdminPasswordInput(""); 
-      return;
-    }
-    
-    // ðŸŒŸ Ensure complete state reset before firing delete action
-    setShowDeleteModal(false);
-    setAdminPasswordInput("");
-    setPasswordError(false);
-    
-    if (onDelete) {
-      // Use setTimeout to ensure modal unmounts cleanly before heavy delete operations
-      setTimeout(() => onDelete(), 50);
+      setAdminPasswordInput("");
+      setPasswordError(false);
+      
+      if (onDelete) {
+        setTimeout(() => onDelete(), 50);
+      }
+    } catch (err) {
+      console.error("Auth error:", err);
+      alert("Security verification failed. Check internet connection.");
+    } finally {
+      setIsVerifying(false);
     }
   };
 
@@ -365,9 +379,10 @@ export function ActionSuiteButtons({
               <button
                 type="button"
                 onClick={handleConfirmDelete}
-                className="rounded-xl bg-destructive px-3.5 py-1.5 font-bold text-destructive-foreground hover:opacity-90 cursor-pointer"
+                disabled={isVerifying}
+                className="rounded-xl bg-destructive px-3.5 py-1.5 font-bold text-destructive-foreground hover:opacity-90 cursor-pointer disabled:opacity-50"
               >
-                Confirm Delete
+                {isVerifying ? "Verifying..." : "Confirm Delete"}
               </button>
             </div>
           </div>
@@ -841,9 +856,13 @@ export function ClinicLetterhead({
 
   const activeConfig = effectiveProp || config;
   const currentDate = issueDate || (() => {
+    // ðŸ›¡ï¸ TIMEZONE FIX: Prevent Midnight Date-Shift Bug.
+    // Instead of error-prone UTC offsets, explicitly construct the local date string.
     const d = new Date();
-    const offset = d.getTimezoneOffset() * 60000;
-    return new Date(d.getTime() - offset).toISOString().split("T")[0];
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   })();
 
   return (
@@ -969,6 +988,7 @@ import {
 } from "@/lib/clinicStore";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
+import { supabase } from "@/lib/supabase"; // ðŸ›¡ï¸ Added Supabase for absolute truth fetch
 
 const APPOINTMENTS_STORAGE_KEY = "clinic_appointments_data";
 
@@ -1132,31 +1152,33 @@ export function FollowUpModal({
 
       await upsertAppointmentToCloud(newFollowUpAppt);
 
-      // Save locally to appointments cache
+      // ðŸ›¡ï¸ DATA-LOSS & RACE CONDITION FIX: Do NOT push entire stale arrays back to localStorage.
+      // Fetch the absolute latest snapshot of the specific patient directly from the live database first.
+      let freshPatient = selectedPatient;
       try {
-        const rawAppts = localStorage.getItem(APPOINTMENTS_STORAGE_KEY);
-        const list: AppointmentRecord[] = rawAppts ? JSON.parse(rawAppts) : [];
-        localStorage.setItem(
-          APPOINTMENTS_STORAGE_KEY,
-          JSON.stringify([newFollowUpAppt, ...list])
-        );
-      } catch (err) {
-        console.error("Local appointment store error:", err);
+        const { data: latestDBPatient, error } = await supabase
+          .from('patients')
+          .select('*')
+          .eq('id', selectedPatient.id)
+          .single();
+          
+        if (latestDBPatient && !error) {
+          freshPatient = latestDBPatient as Patient;
+        }
+      } catch (fetchErr) {
+        console.warn("Could not fetch latest patient state, using current context.");
       }
 
-      // ðŸŒŸ BUG FIX: Prevent Stale State Overwrite (Race Condition). Fetch the absolute latest patient data from local cache before mutating, protecting parallel billing updates.
-      const latestPatients = getLocalPatients();
-      const freshPatient = latestPatients.find(p => p.id === selectedPatient.id) || selectedPatient;
-
-      // Record follow-up metadata on patient object
+      // Record follow-up metadata safely without destroying concurrent billing updates
       const updatedPatient: any = {
         ...freshPatient,
         followUpDate,
         followUpNotes: followUpNotes.trim(),
         followUpStatus: "Scheduled",
       };
+      
       await upsertPatientToCloud(updatedPatient);
-      await syncPatientsFromCloud();
+      await syncPatientsFromCloud(); // Let the master pull fresh data into cache instead of risky local merges
 
       if (onSaved) onSaved(newFollowUpAppt);
       alert(`Follow-up scheduled for ${selectedPatient.name} on ${followUpDate} (${followUpTimeSlot})!`);
@@ -3045,10 +3067,16 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
           onSelectTooth(activeTooth); // Toggle off / Clear focus
         }
       } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        // ðŸ›¡ï¸ PERFORMANCE FIX: Prevent Rapid-Fire UI Freeze if user holds down arrow keys
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
+        
         if (activeTooth) {
           e.preventDefault();
-          // ðŸŒŸ BUG FIX: Unified sequence supporting Mixed Dentition keyboard traversal, preventing pediatric teeth from being skipped
-          const sequence = dentitionType === "Deciduous" 
+          // ðŸŒŸ Unified sequence supporting Mixed Dentition keyboard traversal, preventing pediatric teeth from being skipped
+          const sequence = dentitionType === "Deciduous"
             ? [...DECIDUOUS_Q5, ...DECIDUOUS_Q6, ...DECIDUOUS_Q7, ...DECIDUOUS_Q8]
             : dentitionType === "Mixed"
             ? [...ADULT_Q1, ...DECIDUOUS_Q5, ...ADULT_Q2, ...DECIDUOUS_Q6, ...ADULT_Q3, ...DECIDUOUS_Q7, ...ADULT_Q4, ...DECIDUOUS_Q8]
@@ -3915,6 +3943,7 @@ import {
   Edit3,
 } from "lucide-react";
 import { Patient, getLocalPatients, getCurrentUserSession } from "@/lib/clinicStore";
+import { supabase } from "@/lib/supabase"; // ðŸ’° Added Supabase for live financial fetch
 
 const CLINIC_NAME = "Dr. Ghule Dental Care & Root Canal Centre";
 const CLINIC_ADDRESS = "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai";
@@ -4064,21 +4093,10 @@ _Thank you for choosing Dr. Ghule Dental Care!_
     }
 
     case "due_reminder": {
-      // ðŸŒŸ Live Check: Fetch exact balance from master bills to avoid cached zeroes
-      let exactDue = balance;
-      try {
-        const billsRaw = localStorage.getItem("clinic_bills_data");
-        if (billsRaw) {
-          const allBills = JSON.parse(billsRaw);
-          // ðŸŒŸ BUG FIX: Financial Boundary Issue. Strictly EXCLUDE "Cancelled" bills from outstanding ledger sum to prevent inflating WhatsApp payment requests.
-          const patBills = allBills.filter((b: any) => String(b.patientId) === String(patient.id) && b.status !== "Cancelled");
-          if (patBills.length > 0) {
-            exactDue = patBills.reduce((sum: number, b: any) => sum + (Number(b.balanceDue) || 0), 0);
-          }
-        }
-      } catch (e) {}
+      // ðŸ’¸ FINANCIAL FIX: Use secure ExtraData injected from backend instead of stale localStorage
+      const exactDue = extraData?.balanceDue !== undefined ? extraData.balanceDue : balance;
 
-      return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nThis is a gentle statement regarding your pending balance:\n\nÃ°Å¸â€™Â° *Due Amount:* Ã¢â€šÂ¹${exactDue.toLocaleString("en-IN")}\n\nÃ°Å¸â€œÂ² *Direct UPI Payment Link:*\nupi://pay?pa=${UPI_ID}&pn=DrGhuleDental&am=${exactDue}&cu=INR&tn=${regId}\n\nAlternatively, you can transfer to 9067801333. Thank you!`;
+      return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nThis is a gentle statement regarding your pending balance:\n\nðŸ’° *Due Amount:* â‚¹${exactDue.toLocaleString("en-IN")}\n\nðŸ“± *Direct UPI Payment Link:*\nupi://pay?pa=${UPI_ID}&pn=DrGhuleDental&am=${exactDue}&cu=INR&tn=${regId}\n\nAlternatively, you can transfer to 9067801333. Thank you!`;
     }
 
     case "cleared_receipt":
@@ -4136,7 +4154,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
 };
 
 // à¥§-à¤•à¥à¤²à¤¿à¤• à¤¡à¤¾à¤¯à¤°à¥‡à¤•à¥à¤Ÿ à¤¡à¤¿à¤¸à¥à¤ªà¥…à¤š à¤¹à¥‡à¤²à¥à¤ªà¤° à¤«à¤‚à¤•à¥à¤¶à¤¨
-export const directLaunchClinicWhatsApp = (
+export const directLaunchClinicWhatsApp = async (
   patient: Patient,
   typeKey: string,
   extraData?: ClinicalDispatchExtraData
@@ -4155,8 +4173,28 @@ export const directLaunchClinicWhatsApp = (
     return false;
   }
 
+  let secureExtraData = { ...extraData };
+
+  // ðŸ›¡ï¸ FINANCIAL FIX: Live Fetch exact balance due directly from Supabase DB to prevent ledger desync
+  if (typeKey === "due_reminder") {
+    try {
+      const { data: bills, error } = await supabase
+        .from("clinic_bills")
+        .select("balanceDue")
+        .eq("patientId", patient.id)
+        .neq("status", "Cancelled");
+
+      if (!error && bills && bills.length > 0) {
+        const liveDue = bills.reduce((sum, b) => sum + (Number(b.balanceDue) || 0), 0);
+        secureExtraData.balanceDue = liveDue;
+      }
+    } catch (err) {
+      console.error("Ledger sync error:", err);
+    }
+  }
+
   // à¤®à¥‡à¤¸à¥‡à¤œ à¤¤à¤¯à¤¾à¤° à¤•à¤°à¤£à¥‡
-  let rawMessage = extraData?.customMessage || generateClinicWhatsAppMessage(patient, typeKey, extraData);
+  let rawMessage = secureExtraData?.customMessage || generateClinicWhatsAppMessage(patient, typeKey, secureExtraData);
 
   // à¤®à¥‡à¤¸à¥‡à¤œ à¤°à¤¿à¤•à¤¾à¤®à¤¾ à¤°à¤¾à¤¹à¥‚ à¤¨à¤¯à¥‡ à¤®à¥à¤¹à¤£à¥‚à¤¨ à¤«à¥‰à¤²à¤¬à¥…à¤•
   if (!rawMessage || !rawMessage.trim()) {

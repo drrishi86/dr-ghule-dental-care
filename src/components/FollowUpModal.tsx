@@ -184,30 +184,23 @@ export function FollowUpModal({
 
       // 🛡️ DATA-LOSS & RACE CONDITION FIX: Do NOT push entire stale arrays back to localStorage.
       // Fetch the absolute latest snapshot of the specific patient directly from the live database first.
-      let freshPatient = selectedPatient;
+      // 🛡️ ATOMIC UPDATE FIX: Prevent Race Conditions & Data Loss.
+      // Do NOT fetch and upsert the entire patient object. Update ONLY the required fields directly in Supabase.
       try {
-        const { data: latestDBPatient, error } = await supabase
+        const { error: updateError } = await supabase
           .from('patients')
-          .select('*')
-          .eq('id', selectedPatient.id)
-          .single();
-          
-        if (latestDBPatient && !error) {
-          freshPatient = latestDBPatient as Patient;
-        }
-      } catch (fetchErr) {
-        console.warn("Could not fetch latest patient state, using current context.");
-      }
+          .update({
+            followUpDate: followUpDate,
+            followUpNotes: followUpNotes.trim(),
+            followUpStatus: "Scheduled",
+          })
+          .eq('id', selectedPatient.id);
 
-      // Record follow-up metadata safely without destroying concurrent billing updates
-      const updatedPatient: any = {
-        ...freshPatient,
-        followUpDate,
-        followUpNotes: followUpNotes.trim(),
-        followUpStatus: "Scheduled",
-      };
-      
-      await upsertPatientToCloud(updatedPatient);
+        if (updateError) throw updateError;
+      } catch (atomicErr) {
+        console.error("Atomic patient update failed:", atomicErr);
+        throw atomicErr; // Re-throw to trigger the catch block below
+      }
       await syncPatientsFromCloud(); // Let the master pull fresh data into cache instead of risky local merges
 
       if (onSaved) onSaved(newFollowUpAppt);
