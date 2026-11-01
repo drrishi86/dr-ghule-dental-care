@@ -807,35 +807,36 @@ export function ReportsPage() {
                 </div>
               </div>
 
-              {/* 🌟 2. REPORT TYPE SELECTOR WITH INDEPENDENT NOTE COUNTERS */}
-              <div className="space-y-1 shrink-0">
-                <div className="flex items-center justify-between">
-                  <label className="block font-bold text-slate-700 uppercase text-[9.5px] tracking-wider">
-                    Select Report Type &amp; Enter Specific Observations
-                  </label>
-                  <span className="text-[9.5px] text-indigo-700 font-bold">
-                    Each type stores its own separate notes
+              {/* 🌟 2. REPORT TYPE SELECTOR (100% HORIZONTAL FIXED ROW - NEVER JUMPS OR SHIFTS) */}
+              <div className="w-full bg-white border-y border-slate-200 py-1.5 shrink-0 z-20">
+                <div className="flex items-center justify-between mb-1 px-0.5">
+                  <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-600">
+                    Select Report Type (Single Horizontal Line):
+                  </span>
+                  <span className="text-[9px] font-extrabold text-indigo-700 bg-indigo-50 px-2 py-0.2 rounded border border-indigo-100">
+                    Independent Tab Memory Active ✓
                   </span>
                 </div>
-                <div className="grid grid-cols-5 gap-1.5">
+                <div className="flex flex-row items-center justify-between gap-1.5 w-full">
                   {(["IOPA", "OPG", "CBCT", "Blood Report", "Other"] as const).map((t) => {
                     const hasNote = Boolean(reportNotesByType[t] && reportNotesByType[t].trim().length > 0);
+                    const isActive = reportType === t;
                     return (
                       <button
                         key={t}
                         type="button"
                         onClick={() => setReportType(t)}
-                        className={`rounded-xl py-1.5 px-2 text-center text-xs font-bold border transition-all cursor-pointer shadow-2xs relative ${
-                          reportType === t
-                            ? "bg-blue-600 text-white border-blue-700 shadow-sm"
+                        className={`flex-1 h-9 rounded-xl px-2 flex items-center justify-center text-xs font-black transition-all cursor-pointer border relative select-none whitespace-nowrap shadow-2xs ${
+                          isActive
+                            ? "bg-blue-600 text-white border-blue-700 shadow-sm ring-2 ring-blue-300"
                             : hasNote
-                              ? "border-indigo-300 bg-indigo-50 text-indigo-900 font-extrabold"
-                              : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-white hover:border-slate-300"
+                              ? "border-indigo-300 bg-indigo-50 text-indigo-900 hover:bg-indigo-100"
+                              : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-white hover:border-slate-300"
                         }`}
                       >
                         <span>{t}</span>
                         {hasNote && (
-                          <span className={`size-1.5 rounded-full absolute top-1 right-1.5 ${reportType === t ? "bg-amber-300" : "bg-indigo-600"}`} />
+                          <span className={`size-2 rounded-full absolute top-1.5 right-2 ${isActive ? "bg-amber-300" : "bg-indigo-600"}`} />
                         )}
                       </button>
                     );
@@ -843,8 +844,8 @@ export function ReportsPage() {
                 </div>
               </div>
 
-              {/* 🌟 3. INDEPENDENT NOTES BOX (ZERO JUMPING ARCHITECTURE) */}
-              <div className="w-full shrink-0">
+              {/* 🌟 3. INDEPENDENT NOTES BOX (STABLE CONTAINER WITH INDEPENDENT SCROLL) */}
+              <div className="w-full flex-1 overflow-y-auto max-h-[55vh] pr-0.5 space-y-2">
                 {reportType === "IOPA" && (
                   <IopaInterpretationWidget
                     onChange={(findings: CompleteIopaFindings) => {
