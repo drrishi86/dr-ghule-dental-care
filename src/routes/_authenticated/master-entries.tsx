@@ -68,19 +68,22 @@ export const DEFAULT_DENTAL_LABS: DentalLabMasterItem[] = [
 
 export const DEFAULT_PROSTHESIS_TYPES: string[] = [
   // --- 1. Zirconia Restorations ---
-  "Zirconia Monolithic Crown (Multi-Layer Katana ML / Ivoclar Segmax)",
+  "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
+  "Zirconia Ivoclar Segmax Monolithic Crown",
   "Zirconia Ultra-Translucent Anterior Aesthetic Crown",
   "Zirconia High-Strength Posterior Molar Crown (1200 MPa)",
-  "Zirconia Multi-Unit Bridge (Solid Milled)",
   "Zirconia Standard Monolithic Crown",
   "Zirconia Premium Monolithic Crown",
   "Zirconia Dentsply Cercon Monolithic Crown",
+  "Zirconia Multi-Unit Bridge (Solid Milled)",
   "Zirconia Inlay / Onlay / Veneer (Multilayered)",
+
+  // --- 2. Zirconia with Layering (PFZ) ---
   "PFZ - Porcelain Veneered Zirconia (Zirconia with Layering)",
-  "PFZ - Zirconia with E-max Ceram Layering",
+  "PFZ - Zirconia with E-max Layering",
   "PFZ - Zirconia Dentsply Cercon with E-max Layering",
 
-  // --- 2. E-max (Lithium Disilicate) Restorations ---
+  // --- 3. E-max (Lithium Disilicate) Restorations ---
   "IPS E-max CAD / Pressable Ceramic Crown",
   "IPS E-max Aesthetic Veneer / Laminate",
   "IPS E-max Ceramic Inlay / Onlay",
@@ -88,16 +91,17 @@ export const DEFAULT_PROSTHESIS_TYPES: string[] = [
   "IPS E-max ZirCAD Monolithic Crown",
   "IPS E-max ZirCAD with E-max Layering",
 
-  // --- 3. PFM & Metal Restorations ---
+  // --- 4. PFM & Metal Restorations ---
   "DMLS PFM Crown (Laser Sintered Cobalt-Chrome)",
   "Premium Ceramic PFM Crown (CAD/CAM Milled)",
   "Standard PFM Crown / PFM Facing",
   "Tilite PFM Crown",
+  "PFM Inlay",
   "Full Cast Metal Crown (Nickel-Free / Co-Cr)",
   "Full Cast Metal Multi-Unit Bridge",
   "CAD/CAM Milled Metal Crown",
 
-  // --- 4. Implant Prosthetics ---
+  // --- 5. Implant Prosthetics ---
   "Implant Screw-Retained Zirconia Crown (with Ti-Base)",
   "Implant Cement-Retained Zirconia Crown",
   "Implant Screw-Retained PFM / DMLS Crown",
@@ -111,7 +115,7 @@ export const DEFAULT_PROSTHESIS_TYPES: string[] = [
   "Implant Ball / Locator Supported Overdenture",
   "Implant Temporary Crown (PMMA / Acrylic)",
 
-  // --- 5. Removable Dentures & Acrylics ---
+  // --- 6. Removable Dentures & Acrylics ---
   "Complete Denture - BPS High-Impact Injection Milled",
   "Complete Denture - Lucitone 199 Premium Acrylic",
   "Complete Denture - Standard High-Impact",
@@ -121,11 +125,12 @@ export const DEFAULT_PROSTHESIS_TYPES: string[] = [
   "Cast Partial Denture (Only Framework)",
   "Cast Partial Denture with Precision Attachments",
 
-  // --- 6. Composite Restorations (Lab Processed) ---
+  // --- 7. Composite & Acrylic Restorations (Lab Processed) ---
   "Composite Crown / Onlay (Lab Milled)",
   "Composite Inlay",
+  "Acrylic Restoration",
 
-  // --- 7. Orthodontic Appliances & Splints ---
+  // --- 8. Orthodontic Appliances & Splints ---
   "Clear Aligners Setup / Retainer Splint",
   "Ortho Retainer - Transparent 3M (1.5mm / 1mm)",
   "Night Guard / Occlusal Splint (Dual Laminate) / 3mm",
@@ -138,7 +143,7 @@ export const DEFAULT_PROSTHESIS_TYPES: string[] = [
   "Expansion Plate with Screws",
   "Band & Loop Space Maintainer",
   
-  // --- 8. Temporaries & Bridges ---
+  // --- 9. Temporaries & Bridges ---
   "Temporary PMMA Milled Crown / Trial Bridge",
   "Maryland Resin-Bonded Bridge (Ceramic / Metal Wings)"
 ];
