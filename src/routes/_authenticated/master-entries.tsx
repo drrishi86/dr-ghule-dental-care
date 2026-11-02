@@ -2030,23 +2030,141 @@ export function MasterEntriesPage() {
                 </button>
               </div>
             </div>
-            <div className="flex flex-wrap gap-2 max-h-80 overflow-y-auto pr-1">
-              {prosthesisTypes.map((pt) => (
-                <span
-                  key={pt}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 shadow-2xs hover:bg-slate-100 transition"
-                >
-                  <span>{pt}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteProsthesisType(pt)}
-                    className="text-slate-400 hover:text-rose-600 font-bold cursor-pointer"
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-            </div>
+            {(() => {
+              // 🌟 SQA UI FIX: Dynamic Grouping for Better Readability in Master Entries
+              const PROSTHESIS_CATEGORY_MAP: Record<string, string[]> = {
+                "Zirconia Prosthesis": [
+                  "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
+                  "Zirconia Ivoclar Segmax Monolithic Crown",
+                  "Zirconia Ultra-Translucent Anterior Aesthetic Crown",
+                  "Zirconia High-Strength Posterior Molar Crown (1200 MPa)",
+                  "Zirconia Standard Monolithic Crown",
+                  "Zirconia Premium Monolithic Crown",
+                  "Zirconia Dentsply Cercon Monolithic Crown",
+                  "Zirconia Multi-Unit Bridge (Solid Milled)",
+                  "Zirconia Inlay / Onlay / Veneer (Multilayered)"
+                ],
+                "Zirconia with Layering (PFZ)": [
+                  "PFZ - Porcelain Veneered Zirconia (Zirconia with Layering)",
+                  "PFZ - Zirconia with E-max Layering",
+                  "PFZ - Zirconia Dentsply Cercon with E-max Layering"
+                ],
+                "E-Max (Lithium Disilicate)": [
+                  "IPS E-max CAD / Pressable Ceramic Crown",
+                  "IPS E-max Aesthetic Veneer / Laminate",
+                  "IPS E-max Ceramic Inlay / Onlay",
+                  "IPS E-max TableTop / Endocrown",
+                  "IPS E-max ZirCAD Monolithic Crown",
+                  "IPS E-max ZirCAD with E-max Layering"
+                ],
+                "PFM & Metal Prosthesis": [
+                  "DMLS PFM Crown (Laser Sintered Cobalt-Chrome)",
+                  "Premium Ceramic PFM Crown (CAD/CAM Milled)",
+                  "Standard PFM Crown / PFM Facing",
+                  "Tilite PFM Crown",
+                  "PFM Inlay",
+                  "Full Cast Metal Crown (Nickel-Free / Co-Cr)",
+                  "Full Cast Metal Multi-Unit Bridge",
+                  "CAD/CAM Milled Metal Crown"
+                ],
+                "Implant Prosthesis": [
+                  "Implant Screw-Retained Zirconia Crown (with Ti-Base)",
+                  "Implant Cement-Retained Zirconia Crown",
+                  "Implant Screw-Retained PFM / DMLS Crown",
+                  "Implant Cement-Retained PFM Crown",
+                  "Implant Ti-Base or Cement Retained E-max Crown",
+                  "Implant Custom Titanium Abutment + Zirconia Crown",
+                  "Implant Ti-Base Multi-Unit Bridge (Screw Retained)",
+                  "Implant MUA Supported Full Arch Zirconia / PFM (All-on-4/6)",
+                  "Implant Czar Ti-Hybrid Milled Bar (Screw Retained)",
+                  "Implant Hader / Dolder Bar Supported Overdenture",
+                  "Implant Ball / Locator Supported Overdenture",
+                  "Implant Temporary Crown (PMMA / Acrylic)"
+                ],
+                "Removable Dentures & Acrylics": [
+                  "Complete Denture - BPS High-Impact Injection Milled",
+                  "Complete Denture - Lucitone 199 Premium Acrylic",
+                  "Complete Denture - Standard High-Impact",
+                  "Flexible Partial Denture (Valplast / Lucitone FRS) - Bilateral",
+                  "Flexible Partial Denture - Unilateral",
+                  "Cast Partial Denture - Bego / Wironit Framework",
+                  "Cast Partial Denture (Only Framework)",
+                  "Cast Partial Denture with Precision Attachments"
+                ],
+                "Composite & Temporaries": [
+                  "Composite Crown / Onlay (Lab Milled)",
+                  "Composite Inlay",
+                  "Acrylic Restoration",
+                  "Temporary PMMA Milled Crown / Trial Bridge",
+                  "Maryland Resin-Bonded Bridge (Ceramic / Metal Wings)"
+                ],
+                "Orthodontic Appliances": [
+                  "Clear Aligners Setup / Retainer Splint",
+                  "Ortho Retainer - Transparent 3M (1.5mm / 1mm)",
+                  "Night Guard / Occlusal Splint (Dual Laminate) / 3mm",
+                  "Ortho Plate (Basic)",
+                  "Retention / Retraction Plate (with / without T.T Spikes)",
+                  "Anterior / Posterior Bite Plate",
+                  "Twin Block (Standard / With Expansion)",
+                  "Activator / Bionator",
+                  "Hyrax Screw (RME)",
+                  "Expansion Plate with Screws",
+                  "Band & Loop Space Maintainer"
+                ]
+              };
+
+              const groupedProsthesis: Record<string, string[]> = {};
+              const categorizedSet = new Set<string>();
+
+              Object.entries(PROSTHESIS_CATEGORY_MAP).forEach(([cat, items]) => {
+                groupedProsthesis[cat] = [];
+                items.forEach(item => {
+                  if (prosthesisTypes.includes(item)) {
+                    groupedProsthesis[cat].push(item);
+                    categorizedSet.add(item);
+                  }
+                });
+              });
+
+              // तुम्ही स्वतः जोडलेले नवीन ऑप्शन्स (जे वरील लिस्टमध्ये नाहीत)
+              const customProsthesis = prosthesisTypes.filter(pt => !categorizedSet.has(pt));
+              if (customProsthesis.length > 0) {
+                groupedProsthesis["Custom / Uncategorized"] = customProsthesis;
+              }
+
+              return (
+                <div className="flex flex-col gap-4 max-h-[450px] overflow-y-auto pr-2">
+                  {Object.entries(groupedProsthesis).map(([category, items]) => {
+                    if (items.length === 0) return null;
+                    return (
+                      <div key={category} className="space-y-2 border border-slate-200 rounded-xl p-3.5 bg-slate-50/50 shadow-2xs">
+                        <h4 className="font-extrabold text-[11px] text-indigo-950 uppercase tracking-wider border-b border-slate-200 pb-2">
+                          {category} <span className="text-slate-500 font-medium ml-1">({items.length})</span>
+                        </h4>
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          {items.map(pt => (
+                            <span
+                              key={pt}
+                              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-800 shadow-2xs hover:bg-slate-50 transition"
+                            >
+                              <span>{pt}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteProsthesisType(pt)}
+                                className="text-slate-400 hover:text-rose-600 font-extrabold cursor-pointer border-l border-slate-100 pl-1.5"
+                                title="काढून टाका"
+                              >
+                                ×
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
