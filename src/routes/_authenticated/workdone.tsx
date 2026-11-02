@@ -3311,7 +3311,7 @@ function WorkdoneClientOnly() {
                             labDispatchDate: todayIso,
                             labExpectedDate: expDate,
                             labStatus: "Impression Sent",
-                            labNotes: `Treatment Plan: ${r.procedureDone}`,
+                            labNotes: "", // 🌟 SQA FIX: Removed default text. Now it stays perfectly blank until you click the instruction pills.
                           };
                         });
 
