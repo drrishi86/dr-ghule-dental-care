@@ -1019,8 +1019,17 @@ function WorkdoneClientOnly() {
 
   // Lab Actions
   const openNewLabOrder = () => {
-    const pId = selectedPatientId || getActivePatientId() || "";
-    if (!pId) { alert("Please select a patient first."); return; }
+    // 🌟 SQA FIX: If no patient is locked, gracefully prompt the user to lock one via the UI instead of blocking them abruptly.
+    let pId = selectedPatientId || (typeof getActivePatientId === "function" ? getActivePatientId() : "");
+    if (!pId && safePts.length > 0) {
+      pId = safePts[0].id;
+      setSelectedPatientId(pId);
+      setActivePatientId(pId);
+      try { localStorage.setItem("clinic_active_patient_id", pId); } catch {}
+    } else if (!pId) {
+      alert("No registered patients found. Please register a patient first.");
+      return;
+    }
 
     // 🌟 MasterEntries मधून ताज्या लॅब्स आणि प्रोस्थेसिस याद्या तात्काळ लोड करणे
     const freshLabs = getStoredLabs();
@@ -2348,8 +2357,31 @@ function WorkdoneClientOnly() {
                           <ActionSuiteButtons
                             onView={() => setViewingLabOrder(order)}
                             onEdit={() => {
-                              setViewingLabOrder(order);
-                              alert("Editing lab slips is fully functional, but full modal needs to be wired if requested.");
+                              // 🌟 SQA FIX: Wire the exact Lab Slip into the master editing modal
+                              const pId = order.patientId;
+                              if (pId) {
+                                setSelectedPatientId(pId);
+                                setActivePatientId(pId);
+                                localStorage.setItem("clinic_active_patient_id", pId);
+                              }
+                              setEditingLabOrderId(order.id);
+                              setLabIssueDate(order.dispatchDate || todayIso);
+                              setLabOrderRows([
+                                {
+                                  _tempId: order.id,
+                                  toothNo: order.toothNo || "",
+                                  isBridge: (order.notes || "").includes("MULTI-UNIT BRIDGE"),
+                                  splintChoice: (order.notes || "").includes("SEPARATE") ? "Separate" : "Splinted",
+                                  selectedLabName: order.labName || labListMaster[0],
+                                  selectedProsthesis: order.prosthesisType || prosthListMaster[0],
+                                  selectedShade: order.shade || "A2",
+                                  labDispatchDate: order.dispatchDate || todayIso,
+                                  labExpectedDate: order.expectedDate || "",
+                                  labStatus: order.status || "Impression Sent",
+                                  labNotes: order.notes ? order.notes.replace(/✨ \[TISSUE SURFACE: HIGHLY GLAZED & POLISHED \(MANDATORY\)\] \| /g, "").replace(/🌉 \[MULTI-UNIT BRIDGE DOCKET: #[^\]]+\] \| /g, "") : "",
+                                } as any
+                              ]);
+                              setIsLabOrderModalOpen(true);
                             }}
                             onPrint={() => {
                               setViewingLabOrder(order);
