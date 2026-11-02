@@ -67,38 +67,80 @@ export const DEFAULT_DENTAL_LABS: DentalLabMasterItem[] = [
 ];
 
 export const DEFAULT_PROSTHESIS_TYPES: string[] = [
-  "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
+  // --- 1. Zirconia Restorations ---
+  "Zirconia Monolithic Crown (Multi-Layer Katana ML / Ivoclar Segmax)",
   "Zirconia Ultra-Translucent Anterior Aesthetic Crown",
   "Zirconia High-Strength Posterior Molar Crown (1200 MPa)",
   "Zirconia Multi-Unit Bridge (Solid Milled)",
-  "PFZ - Porcelain Veneered Zirconia (E-max Ceram Layered)",
-  "IPS E-max CAD Ceramic Crown / Monolithic",
+  "Zirconia Standard Monolithic Crown",
+  "Zirconia Premium Monolithic Crown",
+  "Zirconia Dentsply Cercon Monolithic Crown",
+  "Zirconia Inlay / Onlay / Veneer (Multilayered)",
+  "PFZ - Porcelain Veneered Zirconia (Zirconia with Layering)",
+  "PFZ - Zirconia with E-max Ceram Layering",
+  "PFZ - Zirconia Dentsply Cercon with E-max Layering",
+
+  // --- 2. E-max (Lithium Disilicate) Restorations ---
+  "IPS E-max CAD / Pressable Ceramic Crown",
   "IPS E-max Aesthetic Veneer / Laminate",
   "IPS E-max Ceramic Inlay / Onlay",
+  "IPS E-max TableTop / Endocrown",
+  "IPS E-max ZirCAD Monolithic Crown",
+  "IPS E-max ZirCAD with E-max Layering",
+
+  // --- 3. PFM & Metal Restorations ---
   "DMLS PFM Crown (Laser Sintered Cobalt-Chrome)",
   "Premium Ceramic PFM Crown (CAD/CAM Milled)",
+  "Standard PFM Crown / PFM Facing",
+  "Tilite PFM Crown",
   "Full Cast Metal Crown (Nickel-Free / Co-Cr)",
   "Full Cast Metal Multi-Unit Bridge",
-  "Temporary PMMA Milled Crown / Trial Bridge",
-  "Maryland Resin-Bonded Bridge (Ceramic / Metal Wings)",
+  "CAD/CAM Milled Metal Crown",
+
+  // --- 4. Implant Prosthetics ---
   "Implant Screw-Retained Zirconia Crown (with Ti-Base)",
   "Implant Cement-Retained Zirconia Crown",
-  "Implant Screw-Retained PFM Crown",
+  "Implant Screw-Retained PFM / DMLS Crown",
   "Implant Cement-Retained PFM Crown",
+  "Implant Ti-Base or Cement Retained E-max Crown",
   "Implant Custom Titanium Abutment + Zirconia Crown",
   "Implant Ti-Base Multi-Unit Bridge (Screw Retained)",
-  "Implant MUA Supported Full Arch Prosthesis (All-on-4/6)",
+  "Implant MUA Supported Full Arch Zirconia / PFM (All-on-4/6)",
   "Implant Czar Ti-Hybrid Milled Bar (Screw Retained)",
   "Implant Hader / Dolder Bar Supported Overdenture",
   "Implant Ball / Locator Supported Overdenture",
-  "Cast Partial Denture - Bego / Wironit Framework",
-  "Cast Partial Denture with Precision Attachments",
-  "Flexible Partial Denture (Valplast / Lucitone FRS)",
+  "Implant Temporary Crown (PMMA / Acrylic)",
+
+  // --- 5. Removable Dentures & Acrylics ---
   "Complete Denture - BPS High-Impact Injection Milled",
   "Complete Denture - Lucitone 199 Premium Acrylic",
   "Complete Denture - Standard High-Impact",
+  "Flexible Partial Denture (Valplast / Lucitone FRS) - Bilateral",
+  "Flexible Partial Denture - Unilateral",
+  "Cast Partial Denture - Bego / Wironit Framework",
+  "Cast Partial Denture (Only Framework)",
+  "Cast Partial Denture with Precision Attachments",
+
+  // --- 6. Composite Restorations (Lab Processed) ---
+  "Composite Crown / Onlay (Lab Milled)",
+  "Composite Inlay",
+
+  // --- 7. Orthodontic Appliances & Splints ---
   "Clear Aligners Setup / Retainer Splint",
-  "Night Guard / Occlusal Splint (Dual Laminate)"
+  "Ortho Retainer - Transparent 3M (1.5mm / 1mm)",
+  "Night Guard / Occlusal Splint (Dual Laminate) / 3mm",
+  "Ortho Plate (Basic)",
+  "Retention / Retraction Plate (with / without T.T Spikes)",
+  "Anterior / Posterior Bite Plate",
+  "Twin Block (Standard / With Expansion)",
+  "Activator / Bionator",
+  "Hyrax Screw (RME)",
+  "Expansion Plate with Screws",
+  "Band & Loop Space Maintainer",
+  
+  // --- 8. Temporaries & Bridges ---
+  "Temporary PMMA Milled Crown / Trial Bridge",
+  "Maryland Resin-Bonded Bridge (Ceramic / Metal Wings)"
 ];
 
 export const DEFAULT_IMPLANT_PROSTHESIS = [
