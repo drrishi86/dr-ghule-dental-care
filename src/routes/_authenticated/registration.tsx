@@ -85,6 +85,7 @@ export function RegistrationPage() {
   const invalidatePatients = useInvalidatePatients();
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
   const [loading, setLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false); // 🌟 SQA FIX: State to prevent double-clicks
 
   // Self-Registration Queue State & QR Modal
   const [selfCheckins, setSelfCheckins] = useState<any[]>([]);
@@ -682,9 +683,37 @@ export function RegistrationPage() {
       if (!confirm(confirmMsg)) return;
     }
 
+    // 🌟 SQA FIX: Disable button instantly to prevent multi-click duplicate entries
+    setIsSaving(true); 
+
+    // 🌟 SQA REG-ID FIX: Persistent Counter to prevent deleted IDs from being reused
+    const generateAndCommitRegId = (patientsList: any[]) => {
+      const currentYearMonth = new Date().toISOString().slice(0, 7);
+      let maxSeq = 0;
+      patientsList.forEach(p => {
+        const regId = p.registrationId || (p as any).reg_number || "";
+        if (regId.startsWith(currentYearMonth)) {
+          const parts = regId.split("-");
+          if (parts.length === 3) {
+            const seq = parseInt(parts[2], 10);
+            if (!isNaN(seq) && seq > maxSeq) maxSeq = seq;
+          }
+        }
+      });
+      const storedMax = parseInt(localStorage.getItem(`clinic_reg_counter_${currentYearMonth}`) || "0", 10);
+      const nextSeq = Math.max(maxSeq, storedMax) + 1;
+      localStorage.setItem(`clinic_reg_counter_${currentYearMonth}`, nextSeq.toString());
+      
+      // Background sync to cloud to establish strict truth
+      supabase.from("clinic_settings").upsert({ key: `reg_counter_${currentYearMonth}`, value: nextSeq.toString() }).then();
+      
+      return `${currentYearMonth}-${String(nextSeq).padStart(4, "0")}`;
+    };
+
     const nextRegId = editingPatient
       ? (editingPatient.registrationId || (editingPatient as any).reg_number)
-      : generateRegistrationId(patients);
+      : generateAndCommitRegId(patients);
+      
     const syncedCost = editingPatient ? fetchPatientTreatmentPlanCost(editingPatient.id) : 0;
     const treatCharges = waiveTreatment ? 0 : (editingPatient ? syncedCost : 0);
     
@@ -918,6 +947,9 @@ export function RegistrationPage() {
         window.dispatchEvent(new Event("clinic_trigger_treatment_plan_modal"));
       }, 100);
     }
+    
+    // 🌟 Release lock
+    setIsSaving(false);
   };
 
   const handleDeletePatient = async (patientId: string) => {
@@ -1824,7 +1856,22 @@ export function RegistrationPage() {
                   <div className="flex items-center gap-2">
                     <span>New Patient Registration</span>
                     <span className="px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-700 font-mono text-xs font-black border border-blue-200">
-                      {editingPatient ? (editingPatient as any).registrationId : generateRegistrationId(patients)}
+                      {(() => {
+                        const currentYearMonth = new Date().toISOString().slice(0, 7);
+                        let maxSeq = 0;
+                        patients.forEach(p => {
+                          const regId = p.registrationId || (p as any).reg_number || "";
+                          if (regId.startsWith(currentYearMonth)) {
+                            const parts = regId.split("-");
+                            if (parts.length === 3) {
+                              const seq = parseInt(parts[2], 10);
+                              if (!isNaN(seq) && seq > maxSeq) maxSeq = seq;
+                            }
+                          }
+                        });
+                        const storedMax = parseInt(localStorage.getItem(`clinic_reg_counter_${currentYearMonth}`) || "0", 10);
+                        return `${currentYearMonth}-${String(Math.max(maxSeq, storedMax) + 1).padStart(4, "0")}`;
+                      })()}
                     </span>
                   </div>
                 )}
@@ -2123,16 +2170,16 @@ export function RegistrationPage() {
                     <button
                       type="button"
                       onClick={() => handleSavePatient("exam")}
-                      disabled={isRegBlocked}
+                      disabled={isRegBlocked || isSaving}
                       className={`rounded-xl px-5 py-2.5 text-xs font-extrabold text-white shadow-md transition flex items-center gap-2 ${
-                        isRegBlocked
+                        isRegBlocked || isSaving
                           ? "bg-slate-300 text-slate-500 cursor-not-allowed shadow-none"
                           : "bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-blue-500/20 cursor-pointer"
                       }`}
                       title={isRegBlocked ? "पुढे जाण्यासाठी Consult Fee चे 'Collect Now' किंवा 'Waive' निवडा" : "Save & Proceed"}
                     >
-                      <Stethoscope className="size-4" />
-                      <span>Save & Proceed to Clinical Exam →</span>
+                      {isSaving ? <Loader2 className="size-4 animate-spin" /> : <Stethoscope className="size-4" />}
+                      <span>{isSaving ? "Saving Patient..." : "Save & Proceed to Clinical Exam →"}</span>
                     </button>
                   );
                 })()}
