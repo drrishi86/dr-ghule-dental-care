@@ -856,7 +856,7 @@ export function ReportsPage() {
             </div>
 
             {/* 🌟 3. INDEPENDENT NOTES BOX (FLEX-1 SCROLLABLE AREA - PREVENTS MODAL RESIZING) */}
-            <div className={`flex-1 overflow-y-auto pr-0.5 py-2 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
+            <div className={`flex-1 overflow-y-auto min-h-0 pr-0.5 py-2 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
               {reportType === "IOPA" && (
         <IopaInterpretationWidget
           onChange={(compiledSummary: string) => {

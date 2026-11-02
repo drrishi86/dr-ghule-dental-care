@@ -3289,8 +3289,8 @@ function WorkdoneClientOnly() {
                         <span className="text-[11px] font-extrabold text-purple-950 block">
                           लॅब वर्क आवश्यक प्रोसिजर्स आढळल्या आहेत ({detectedLabRows.length} दात/उपचार)
                         </span>
-                        <span className="text-[10px] text-purple-700 font-medium">
-                          {detectedLabRows.map((r) => `#${r.toothNo || "General"}: ${r.procedureDone}`).join(" | ")}
+                        <span className="text-[10px] text-purple-700 font-medium line-clamp-1">
+                          {detectedLabRows.map((r) => `#${r.toothNo || "General"}: ${(r.procedureDone || "").split("\n")[0]}`).join(" | ")}
                         </span>
                       </div>
                     </div>

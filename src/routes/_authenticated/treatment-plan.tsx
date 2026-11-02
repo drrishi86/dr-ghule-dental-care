@@ -524,13 +524,17 @@ function TreatmentPlanClientOnly() {
         // 🧠 कॉल क्लिनिकल डिसिजन इंजिन
         const resolved = resolveClinicalTreatmentOptions(toothStr, toothFinding, proceduresMaster);
 
+        // 🌟 SQA FIX: 100% Strict Live Master Matching for Exact Procedure Cost
+        const matchedProc = proceduresMaster.find(m => (m.name || "").trim().toLowerCase() === (resolved.primary.procedure || "").trim().toLowerCase());
+        const liveCost = matchedProc ? matchedProc.cost : resolved.primary.defaultCost;
+
         const summaryText = `${toothFinding.notes || ""} ${Array.isArray(toothFinding.cariousSurfaces) ? toothFinding.cariousSurfaces.join(",") : ""} ${toothFinding.tender ? "Tender" : ""}`.trim();
 
         generatedRows.push({
           id: `proc_${Date.now()}_${idx}`,
           toothNo: toothStr,
           procedure: resolved.primary.procedure,
-          cost: resolved.primary.defaultCost,
+          cost: liveCost,
           findingSummary: summaryText || resolved.primary.procedure,
         });
       });

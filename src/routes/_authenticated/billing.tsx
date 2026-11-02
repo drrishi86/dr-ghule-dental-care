@@ -1032,14 +1032,18 @@ function BillingClientOnly() {
   };
 
   const handleUpdateSplitField = (field: keyof SplitPaymentDetail, val: number) => {
-    const updated = { ...splitDetails, [field]: val };
-    const newTotal = updated.cash + updated.upi + updated.card + updated.bank;
-    if (newTotal > maxAllowablePayment) {
-      alert(`Overpayment Blocked: Split sum cannot exceed remaining balance of ₹${maxAllowablePayment}.`);
-      return;
+    // 🌟 SQA FIX: Strict clamping for split modes. Prevents infinite adding and clamps total to max allowable due.
+    const otherSum = Object.entries(splitDetails).reduce((sum, [k, v]) => k === field ? sum : sum + Number(v), 0);
+    let allowedVal = Number(val) || 0;
+    
+    if (otherSum + allowedVal > maxAllowablePayment) {
+      allowedVal = Math.max(0, maxAllowablePayment - otherSum);
+      alert(`🚨 सुरक्षा अलर्ट: तुम्ही बिलाच्या उर्वरित रकमेपेक्षा (₹${maxAllowablePayment}) जास्त रक्कम भरू शकत नाही. रक्कम आपोआप मर्यादित केली आहे.`);
     }
+    
+    const updated = { ...splitDetails, [field]: allowedVal };
     setSplitDetails(updated);
-    setNewPaymentAmount(newTotal);
+    setNewPaymentAmount(updated.cash + updated.upi + updated.card + updated.bank);
   };
 
   const dynamicUpiQrUrl = useMemo(() => {

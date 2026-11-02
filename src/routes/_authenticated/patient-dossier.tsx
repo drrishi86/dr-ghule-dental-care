@@ -300,15 +300,17 @@ export default function PatientDossierPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer border shadow-2xs whitespace-nowrap ${
+                  className={`flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer border shadow-2xs min-w-0 ${
                     isActive
                       ? "bg-indigo-600 text-white border-indigo-700 shadow-xs"
                       : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:text-indigo-600"
                   }`}
                   title={tab.label}
                 >
-                  <Icon className="size-3.5 shrink-0" />
-                  <span className="font-bold tracking-tight">{tab.label}</span>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Icon className="size-3.5 shrink-0" />
+                    <span className="font-bold tracking-tight truncate">{tab.label}</span>
+                  </div>
                   <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-black shrink-0 ${
                     isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
                   }`}>
