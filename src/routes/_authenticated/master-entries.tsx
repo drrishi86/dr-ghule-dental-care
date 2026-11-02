@@ -2139,22 +2139,22 @@ export function MasterEntriesPage() {
               const currentItems = currentActiveTab ? groupedProsthesis[currentActiveTab] : [];
 
               return (
-                <div className="space-y-4">
-                  {/* Horizontal Tabs */}
-                  <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none border-b border-slate-100">
+                <div className="space-y-3">
+                  {/* Horizontal Tabs (SQA UI FIX: Reduced gap and padding to fit all tabs in one view) */}
+                  <div className="flex items-center gap-1 overflow-x-auto pb-2 scrollbar-none border-b border-slate-100">
                     {availableCategories.map((category) => (
                       <button
                         key={category}
                         type="button"
                         onClick={() => setActiveProsthesisTab(category)}
-                        className={`whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${
+                        className={`whitespace-nowrap px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer shadow-2xs flex items-center gap-1 ${
                           currentActiveTab === category
                             ? "bg-indigo-600 text-white border-indigo-700"
                             : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-indigo-600"
                         }`}
                       >
                         <span>{category}</span>
-                        <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                        <span className={`text-[9px] px-1.5 py-0.2 rounded-full font-mono ${
                           currentActiveTab === category ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
                         }`}>
                           {groupedProsthesis[category].length}
@@ -2165,8 +2165,17 @@ export function MasterEntriesPage() {
 
                   {/* Active Tab Content */}
                   {currentActiveTab && (
-                    <div className="p-3 bg-slate-50/50 rounded-xl border border-slate-200 shadow-inner max-h-[320px] overflow-y-auto">
-                      <div className="flex flex-wrap gap-2">
+                    <div className="bg-slate-50/50 rounded-xl border border-slate-200 shadow-inner max-h-[320px] overflow-y-auto flex flex-col">
+                      {/* Subtle but Prominent Heading */}
+                      <div className="sticky top-0 z-10 bg-indigo-100/90 backdrop-blur-sm border-b border-indigo-200 px-3.5 py-2 flex items-center justify-between shadow-2xs">
+                        <h4 className="font-black text-indigo-950 text-xs uppercase tracking-wider">
+                          {currentActiveTab}
+                        </h4>
+                        <span className="font-bold text-[10px] text-indigo-800 bg-white px-2 py-0.5 rounded-md border border-indigo-200 shadow-2xs">
+                          {currentItems.length} Options
+                        </span>
+                      </div>
+                      <div className="p-3.5 flex flex-wrap gap-2">
                         {currentItems.map(pt => (
                           <span
                             key={pt}

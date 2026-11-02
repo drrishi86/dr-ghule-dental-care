@@ -270,17 +270,6 @@ export const directLaunchClinicWhatsApp = async (
     return false;
   }
 
-  // 🛡️ SQA UX & POP-UP BLOCKER FIX: Open tab synchronously to bypass blockers, and inject a loading UI immediately
-  const waWindow = window.open("about:blank", "_blank", "noopener,noreferrer");
-  
-  if (waWindow) {
-    waWindow.document.write("<div style='display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;color:#334155;background:#f8fafc;'><h2>Securely loading clinical ledger & WhatsApp... Please wait.</h2></div>");
-  } else {
-    // 🛡️ SQA FALSE-POSITIVE FIX: If window is null, popup blocker caught it. Halt execution completely so no fake ledger records are generated.
-    alert("⚠️ WhatsApp blocked! Please disable your Pop-up Blocker for this site to send messages.");
-    return false;
-  }
-
   let secureExtraData = { ...extraData };
 
   // 🛡️ FINANCIAL SECURITY FIX: NEVER trust client-side extraData for balances.
@@ -340,11 +329,13 @@ export const directLaunchClinicWhatsApp = async (
 
     localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(history));
     window.dispatchEvent(new Event("clinic_wa_dispatched"));
-    // 🛡️ SQA SYSTEM INTEGRATION FIX: Removed reckless global "storage" event dispatch that forcefully unmounted sibling components causing silent clinical data loss
   } catch { }
 
-  // २. लोड होत असलेल्या टॅबमध्ये सुरक्षितपणे WhatsApp URL टाकणे
-  waWindow.location.href = waUrl;
+  // 🌟 SQA POPUP BLOCKER FIX: Directly open window at the end. For synchronous actions (like passbook), it executes immediately and bypasses blockers perfectly.
+  const opened = window.open(waUrl, "_blank", "noopener,noreferrer");
+  if (!opened) {
+    alert("⚠️ WhatsApp blocked! Please allow Pop-ups for this site in your browser settings to send messages.");
+  }
 
   return true;
 };
