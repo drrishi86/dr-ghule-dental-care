@@ -286,6 +286,7 @@ interface DraftLabOrder {
   isBridge: boolean;
   splintChoice?: "Splinted" | "Separate" | "";
   selectedLabName: string;
+  selectedCategory: string; // 🌟 NEW: Main Category
   selectedProsthesis: string;
   selectedShade: string;
   labDispatchDate: string;
@@ -1055,9 +1056,11 @@ function WorkdoneClientOnly() {
       toothNo: "", 
       isBridge: false, 
       splintChoice: "", 
-      selectedLabName: freshLabs[0] || "Sai Dental Lab Latur", 
-      prosthesis: freshProsth[0] || "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
-      prosthesisType: freshProsth[0] || "Zirconia Monolithic Crown (Multi-Layer / Katana ML)", 
+      selectedLabName: freshLabs[0] || "Sai Dental Lab Latur",
+      selectedCategory: "Zirconia Prosthesis", // 🌟 NEW DEFAULT
+      selectedProsthesis: "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
+      prosthesis: "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
+      prosthesisType: "Zirconia Monolithic Crown (Multi-Layer / Katana ML)", 
       shade: "A2", 
       stage: "Impression Sent", 
       dispatchDate: todayIso, 
@@ -1071,7 +1074,7 @@ function WorkdoneClientOnly() {
   const handleAddLabRow = () => {
     setLabOrderRows(prev => {
       const last = prev[prev.length - 1];
-      return [...prev, { _tempId: Date.now().toString() + Math.random().toString(36).substring(2, 6), toothNo: "", isBridge: false, selectedLabName: last?.selectedLabName || labListMaster[0], selectedProsthesis: last?.selectedProsthesis || prosthListMaster[0], selectedShade: last?.selectedShade || "A2", labDispatchDate: last?.labDispatchDate || todayIso, labExpectedDate: last?.labExpectedDate || "", labStatus: "Impression Sent", labNotes: "" }];
+      return [...prev, { _tempId: Date.now().toString() + Math.random().toString(36).substring(2, 6), toothNo: "", isBridge: false, selectedCategory: last?.selectedCategory || "Zirconia Prosthesis", selectedLabName: last?.selectedLabName || labListMaster[0], selectedProsthesis: last?.selectedProsthesis || prosthListMaster[0], selectedShade: last?.selectedShade || "A2", labDispatchDate: last?.labDispatchDate || todayIso, labExpectedDate: last?.labExpectedDate || "", labStatus: "Impression Sent", labNotes: "" }];
     });
   };
 
@@ -2373,6 +2376,7 @@ function WorkdoneClientOnly() {
                                   isBridge: (order.notes || "").includes("MULTI-UNIT BRIDGE"),
                                   splintChoice: (order.notes || "").includes("SEPARATE") ? "Separate" : "Splinted",
                                   selectedLabName: order.labName || labListMaster[0],
+                                  selectedCategory: "Zirconia Prosthesis", // 🌟 SQA FIX: Added missing property
                                   selectedProsthesis: order.prosthesisType || prosthListMaster[0],
                                   selectedShade: order.shade || "A2",
                                   labDispatchDate: order.dispatchDate || todayIso,
@@ -2574,25 +2578,135 @@ function WorkdoneClientOnly() {
                           </select>
                         </div>
 
-                        <div className="flex-1 min-w-[280px]">
-                    <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1 whitespace-nowrap">
-                      Prosthesis Type *
-                    </label>
-                    <select
-                      value={(row as any).prosthesis || (row as any).prosthesisType || getStoredProsthesis()[0]}
-                      onChange={(e) => {
-                        handleUpdateLabRow((row as any)._tempId, "prosthesis" as any, e.target.value);
-                        handleUpdateLabRow((row as any)._tempId, "prosthesisType" as any, e.target.value);
-                      }}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 shadow-2xs cursor-pointer"
-                    >
-                      {getStoredProsthesis().map((pt) => (
-                        <option key={pt} value={pt}>
-                          {pt}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                        {/* 🌟 2-Tier Prosthesis Selection (Category -> Specific Option) */}
+                        <div className="sm:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1 whitespace-nowrap">
+                              1. Main Category *
+                            </label>
+                            <select
+                              value={row.selectedCategory || "Zirconia Prosthesis"}
+                              onChange={(e) => {
+                                const newCat = e.target.value;
+                                handleUpdateLabRow(row._tempId, "selectedCategory", newCat);
+                                // जेव्हा कॅटेगरी बदलेल, तेव्हा दुसरा ड्रॉपडाउन आपोआप पहिल्या ऑप्शनवर रिसेट होईल
+                                import('@/lib/clinicStore').then(m => {
+                                  if ((m as any).DEFAULT_PROSTHESIS_CATEGORIES) {
+                                    const firstOpt = (m as any).DEFAULT_PROSTHESIS_CATEGORIES[newCat][0];
+                                    handleUpdateLabRow(row._tempId, "selectedProsthesis", firstOpt);
+                                    handleUpdateLabRow(row._tempId, "prosthesisType" as any, firstOpt);
+                                  }
+                                });
+                              }}
+                              className="w-full rounded-xl border border-slate-300 bg-indigo-50/50 px-3 py-2 text-xs font-extrabold text-indigo-950 outline-none focus:border-blue-500 shadow-2xs cursor-pointer"
+                            >
+                              <option value="Zirconia Prosthesis">Zirconia Prosthesis</option>
+                              <option value="E-Max (Lithium Disilicate)">E-Max (Lithium Disilicate)</option>
+                              <option value="PFM & Metal Prosthesis">PFM & Metal Prosthesis</option>
+                              <option value="Implant Prosthesis">Implant Prosthesis</option>
+                              <option value="Removable Dentures & Acrylics">Removable Dentures & Acrylics</option>
+                              <option value="Composite & Temporaries">Composite & Temporaries</option>
+                              <option value="Orthodontic Appliances">Orthodontic Appliances</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1 whitespace-nowrap">
+                              2. Specific Type *
+                            </label>
+                            <select
+                              value={(row as any).prosthesisType || row.selectedProsthesis || ""}
+                              onChange={(e) => {
+                                handleUpdateLabRow(row._tempId, "selectedProsthesis", e.target.value);
+                                handleUpdateLabRow(row._tempId, "prosthesisType" as any, e.target.value);
+                              }}
+                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 shadow-2xs cursor-pointer"
+                            >
+                              {(() => {
+                                const currentCat = row.selectedCategory || "Zirconia Prosthesis";
+                                let options: string[] = [];
+                                // Fallback mapping in case dynamic import takes time
+                                const fallbackMap: Record<string, string[]> = {
+                                  "Zirconia Prosthesis": [
+                                    "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
+                                    "Zirconia Ivoclar Segmax Monolithic Crown",
+                                    "Zirconia Ultra-Translucent Anterior Aesthetic Crown",
+                                    "Zirconia High-Strength Posterior Molar Crown (1200 MPa)",
+                                    "Zirconia Standard Monolithic Crown",
+                                    "Zirconia Premium Monolithic Crown",
+                                    "Zirconia Dentsply Cercon Monolithic Crown",
+                                    "Zirconia Multi-Unit Bridge (Solid Milled)",
+                                    "Zirconia Inlay / Onlay / Veneer (Multilayered)"
+                                  ],
+                                  "E-Max (Lithium Disilicate)": [
+                                    "IPS E-max CAD / Pressable Ceramic Crown",
+                                    "IPS E-max Aesthetic Veneer / Laminate",
+                                    "IPS E-max Ceramic Inlay / Onlay",
+                                    "IPS E-max TableTop / Endocrown",
+                                    "IPS E-max ZirCAD Monolithic Crown",
+                                    "IPS E-max ZirCAD with E-max Layering"
+                                  ],
+                                  "PFM & Metal Prosthesis": [
+                                    "DMLS PFM Crown (Laser Sintered Cobalt-Chrome)",
+                                    "Premium Ceramic PFM Crown (CAD/CAM Milled)",
+                                    "Standard PFM Crown / PFM Facing",
+                                    "Tilite PFM Crown",
+                                    "PFM Inlay",
+                                    "Full Cast Metal Crown (Nickel-Free / Co-Cr)",
+                                    "Full Cast Metal Multi-Unit Bridge",
+                                    "CAD/CAM Milled Metal Crown"
+                                  ],
+                                  "Implant Prosthesis": [
+                                    "Implant Screw-Retained Zirconia Crown (with Ti-Base)",
+                                    "Implant Cement-Retained Zirconia Crown",
+                                    "Implant Screw-Retained PFM / DMLS Crown",
+                                    "Implant Cement-Retained PFM Crown",
+                                    "Implant Ti-Base or Cement Retained E-max Crown",
+                                    "Implant Custom Titanium Abutment + Zirconia Crown",
+                                    "Implant Ti-Base Multi-Unit Bridge (Screw Retained)",
+                                    "Implant MUA Supported Full Arch Zirconia / PFM (All-on-4/6)",
+                                    "Implant Czar Ti-Hybrid Milled Bar (Screw Retained)",
+                                    "Implant Hader / Dolder Bar Supported Overdenture",
+                                    "Implant Ball / Locator Supported Overdenture",
+                                    "Implant Temporary Crown (PMMA / Acrylic)"
+                                  ],
+                                  "Removable Dentures & Acrylics": [
+                                    "Complete Denture - BPS High-Impact Injection Milled",
+                                    "Complete Denture - Lucitone 199 Premium Acrylic",
+                                    "Complete Denture - Standard High-Impact",
+                                    "Flexible Partial Denture (Valplast / Lucitone FRS) - Bilateral",
+                                    "Flexible Partial Denture - Unilateral",
+                                    "Cast Partial Denture - Bego / Wironit Framework",
+                                    "Cast Partial Denture (Only Framework)",
+                                    "Cast Partial Denture with Precision Attachments"
+                                  ],
+                                  "Composite & Temporaries": [
+                                    "Composite Crown / Onlay (Lab Milled)",
+                                    "Composite Inlay",
+                                    "Acrylic Restoration",
+                                    "Temporary PMMA Milled Crown / Trial Bridge",
+                                    "Maryland Resin-Bonded Bridge (Ceramic / Metal Wings)"
+                                  ],
+                                  "Orthodontic Appliances": [
+                                    "Clear Aligners Setup / Retainer Splint",
+                                    "Ortho Retainer - Transparent 3M (1.5mm / 1mm)",
+                                    "Night Guard / Occlusal Splint (Dual Laminate) / 3mm",
+                                    "Ortho Plate (Basic)",
+                                    "Retention / Retraction Plate (with / without T.T Spikes)",
+                                    "Anterior / Posterior Bite Plate",
+                                    "Twin Block (Standard / With Expansion)",
+                                    "Activator / Bionator",
+                                    "Hyrax Screw (RME)",
+                                    "Expansion Plate with Screws",
+                                    "Band & Loop Space Maintainer"
+                                  ]
+                                };
+                                options = fallbackMap[currentCat] || fallbackMap["Zirconia Prosthesis"];
+                                return options.map(opt => <option key={opt} value={opt}>{opt}</option>);
+                              })()}
+                            </select>
+                          </div>
+                        </div>
                       </div>
 
                       {/* Row 2: VITA Shade, Stage, Dispatch, Due */}
@@ -3338,6 +3452,7 @@ function WorkdoneClientOnly() {
                             isBridge,
                             splintChoice: isBridge ? "Splinted" : "",
                             selectedLabName: labListMaster[0] || "DentCare Dental Lab",
+                            selectedCategory: "Zirconia Prosthesis", // 🌟 SQA FIX: Added missing property
                             selectedProsthesis: defaultProsth,
                             selectedShade: "A2",
                             labDispatchDate: todayIso,
@@ -3354,7 +3469,8 @@ function WorkdoneClientOnly() {
                             isBridge: false,
                             splintChoice: "",
                             selectedLabName: labListMaster[0] || "DentCare Dental Lab",
-                            selectedProsthesis: prosthListMaster[0] || "Zirconia Monolithic Crown (Multi-Layer)",
+                            selectedCategory: "Zirconia Prosthesis", // 🌟 SQA FIX: Added missing property
+                            selectedProsthesis: prosthListMaster[0] || "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
                             selectedShade: "A2",
                             labDispatchDate: todayIso,
                             labExpectedDate: expDate,
