@@ -26,10 +26,14 @@ export function ConsultantPayoutsManager() {
       // १. मास्टर डिरेक्टरीमधून कन्सल्टंट्सची लिस्ट घेणे (Smart Link)
       const masterConsultants: ConsultantDoctorProfile[] = getLocalConsultantsDirectory();
 
-      // २. वर्कडोन टेबलमधून कन्सल्टंटचे ट्रीटमेंट रेकॉर्ड्स फेच करणे
+      // २. वर्कडोन टेबलमधून कन्सल्टंटचे ट्रीटमेंट रेकॉर्ड्स फेच करणे (Memory Bloat Fix: फक्त मागील ६ महिन्यांचा डेटा)
+      const sixMonthsAgo = new Date();
+      sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+      
       const { data: workdone, error } = await supabase
         .from("clinic_workdone")
-        .select("*");
+        .select("*")
+        .gte("date", sixMonthsAgo.toISOString().split("T")[0]);
 
       if (error) throw error;
 

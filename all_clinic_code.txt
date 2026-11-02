@@ -350,8 +350,15 @@ export function ActionSuiteButtons({
 
       {/* Centralized Password Confirmation Modal */}
       {showDeleteModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-lg rounded-3xl bg-white p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans">
+        <div 
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+          onClick={() => setShowDeleteModal(false)}
+        >
+          <div 
+            // ðŸ›¡ï¸ SQA TOUCH-HIJACK FIX: Enforced strictly bound onClick and stopPropagation logic alongside native overflow hiding
+            className="w-full max-w-lg rounded-3xl bg-white p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans overscroll-contain"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center gap-2.5 text-rose-600 font-extrabold text-sm">
               <div className="p-1.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-100">
                 <Lock className="size-4" />
@@ -1010,8 +1017,188 @@ export function ClinicLetterhead({
 }
 
 
+=== FILE: ConsultantPayoutsManager.tsx ===
+import React, { useState, useEffect } from "react";
+import { Users, IndianRupee, Calculator, CheckCircle, Plus, Calendar, Stethoscope, Link } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import { getLocalConsultantsDirectory, ConsultantDoctorProfile } from "@/lib/clinicStore";
+
+interface DoctorPayout {
+  id: string;
+  doctorName: string;
+  specialty: string;
+  shareDisplay: string;
+  totalCases: number;
+  totalGenerated: number;
+  doctorShare: number;
+  clinicShare: number;
+  isPaid: boolean;
+}
+
+export function ConsultantPayoutsManager() {
+  const [loading, setLoading] = useState(true);
+  const [payouts, setPayouts] = useState<DoctorPayout[]>([]);
+
+  // à¤•à¥à¤²à¤¿à¤¨à¤¿à¤•à¤®à¤§à¥€à¤² à¤µà¥à¤¹à¤¿à¤œà¤¿à¤Ÿà¤¿à¤‚à¤— à¤¡à¥‰à¤•à¥à¤Ÿà¤°à¤¾à¤‚à¤šà¤¾ à¤¹à¤¿à¤¶à¥‹à¤¬ à¤¡à¥‡à¤Ÿà¤¾à¤¬à¥‡à¤¸à¤µà¤°à¥‚à¤¨ à¤•à¥…à¤²à¥à¤•à¥à¤¯à¥à¤²à¥‡à¤Ÿ à¤•à¤°à¤£à¥‡
+  const fetchPayoutData = async () => {
+    setLoading(true);
+    try {
+      // à¥§. à¤®à¤¾à¤¸à¥à¤Ÿà¤° à¤¡à¤¿à¤°à¥‡à¤•à¥à¤Ÿà¤°à¥€à¤®à¤§à¥‚à¤¨ à¤•à¤¨à¥à¤¸à¤²à¥à¤Ÿà¤‚à¤Ÿà¥à¤¸à¤šà¥€ à¤²à¤¿à¤¸à¥à¤Ÿ à¤˜à¥‡à¤£à¥‡ (Smart Link)
+      const masterConsultants: ConsultantDoctorProfile[] = getLocalConsultantsDirectory();
+
+      // à¥¨. à¤µà¤°à¥à¤•à¤¡à¥‹à¤¨ à¤Ÿà¥‡à¤¬à¤²à¤®à¤§à¥‚à¤¨ à¤•à¤¨à¥à¤¸à¤²à¥à¤Ÿà¤‚à¤Ÿà¤šà¥‡ à¤Ÿà¥à¤°à¥€à¤Ÿà¤®à¥‡à¤‚à¤Ÿ à¤°à¥‡à¤•à¥‰à¤°à¥à¤¡à¥à¤¸ à¤«à¥‡à¤š à¤•à¤°à¤£à¥‡
+      const { data: workdone, error } = await supabase
+        .from("clinic_workdone")
+        .select("*");
+
+      if (error) throw error;
+
+      // à¥©. à¤°à¥‡à¤•à¥‰à¤°à¥à¤¡à¥à¤¸à¤µà¤°à¥‚à¤¨ à¤¡à¥‰à¤•à¥à¤Ÿà¤°à¤¾à¤‚à¤šà¥‡ à¤•à¥‡à¤¸à¥‡à¤¸ à¤†à¤£à¤¿ à¤°à¥‡à¤µà¥à¤¹à¥‡à¤¨à¥à¤¯à¥‚ à¤•à¥…à¤²à¥à¤•à¥à¤¯à¥à¤²à¥‡à¤Ÿ à¤•à¤°à¤£à¥‡
+      const docStats: Record<string, { cases: number; revenue: number }> = {};
+      
+      workdone?.forEach((item: any) => {
+        const doc = item.consultantDoctor || item.doctorName;
+        // à¤«à¤•à¥à¤¤ à¤µà¥à¤¹à¤¿à¤œà¤¿à¤Ÿà¤¿à¤‚à¤— à¤¡à¥‰à¤•à¥à¤Ÿà¤°à¥à¤¸à¤šà¥‡ à¤°à¥‡à¤•à¥‰à¤°à¥à¤¡à¥à¤¸ à¤˜à¥à¤¯à¤¾ (à¤®à¥à¤–à¥à¤¯ à¤¡à¥‰à¤•à¥à¤Ÿà¤° à¤¸à¥‹à¤¡à¥‚à¤¨)
+        if (doc && doc !== "Dr. Hrishikesh Ghule" && doc !== "Dr. Ashwini Shep Ghule") {
+          const cost = Number(item.cost || item.charges || 1500);
+          
+          if (!docStats[doc]) docStats[doc] = { cases: 0, revenue: 0 };
+          docStats[doc].cases += 1;
+          docStats[doc].revenue += cost;
+        }
+      });
+
+      // à¥ª. à¤®à¤¾à¤¸à¥à¤Ÿà¤° à¤¡à¤¿à¤°à¥‡à¤•à¥à¤Ÿà¤°à¥€à¤šà¥à¤¯à¤¾ à¤†à¤§à¤¾à¤°à¥‡ à¤«à¤¾à¤¯à¤¨à¤² à¤¹à¤¿à¤¶à¥‹à¤¬ (Business Logic)
+      const compiled: DoctorPayout[] = Object.keys(docStats).map((doc, idx) => {
+        const rev = docStats[doc].revenue;
+        const cases = docStats[doc].cases;
+        
+        // à¤®à¤¾à¤¸à¥à¤Ÿà¤° à¤¡à¤¿à¤°à¥‡à¤•à¥à¤Ÿà¤°à¥€ à¤¸à¥‹à¤¬à¤¤ à¤²à¤¿à¤‚à¤• à¤•à¤°à¤£à¥‡ (Smart Matching)
+        const matchedProfile = masterConsultants.find(c => c.name.trim().toLowerCase() === doc.trim().toLowerCase());
+        
+        let docEarnings = 0;
+        let shareDisplayStr = "";
+        let spec = "Visiting Consultant";
+
+        if (matchedProfile) {
+          spec = matchedProfile.specialty;
+          if (matchedProfile.payoutType === "fixed") {
+            const fee = matchedProfile.fixedFee || 0;
+            docEarnings = fee * cases; // à¤ªà¥à¤°à¤¤à¥à¤¯à¥‡à¤• à¤•à¥‡à¤¸ à¤®à¤¾à¤—à¥‡ à¤«à¤¿à¤•à¥à¤¸ à¤«à¥€
+            shareDisplayStr = `â‚¹${fee} Fixed / Case`;
+          } else {
+            const share = matchedProfile.defaultSharePercent || 0;
+            docEarnings = Math.round((rev * share) / 100);
+            shareDisplayStr = `${share}% Share`;
+          }
+        } else {
+          // à¤œà¤° à¤®à¤¾à¤¸à¥à¤Ÿà¤° à¤®à¤§à¥à¤¯à¥‡ à¤¨à¤¾à¤µ à¤¨à¤¸à¥‡à¤² à¤¤à¤° à¤¡à¥€à¤«à¥‰à¤²à¥à¤Ÿ à¥«à¥¦%
+          docEarnings = Math.round((rev * 50) / 100);
+          shareDisplayStr = "50% (Not in Master)";
+        }
+
+        const clinicEarnings = rev - docEarnings;
+
+        return {
+          id: `doc_${idx}`,
+          doctorName: doc,
+          specialty: spec,
+          shareDisplay: shareDisplayStr,
+          totalCases: cases,
+          totalGenerated: rev,
+          doctorShare: docEarnings,
+          clinicShare: clinicEarnings,
+          isPaid: false,
+        };
+      });
+
+      setPayouts(compiled);
+    } catch (err) {
+      console.error("Payout fetch error:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchPayoutData();
+  }, []);
+
+  return (
+    <div className="w-full bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-6 font-sans">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 border-b border-slate-100 pb-4">
+        <div>
+          <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
+            <Users className="size-5 text-indigo-600" />
+            Consultant Doctor Payouts & Revenue Sharing
+          </h2>
+          <p className="text-xs text-slate-500 font-medium flex items-center gap-1.5 mt-1">
+            <Link className="size-3 text-emerald-500" />
+            <span className="text-emerald-700 font-bold">Live Synced with Master Directory Profiles</span>
+          </p>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="py-12 text-center text-slate-400 text-xs font-semibold">
+          Calculating doctor payouts from master ledger...
+        </div>
+      ) : payouts.length === 0 ? (
+        <div className="py-12 text-center text-slate-400 text-xs font-semibold">
+          No consultant workdone records found yet.
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {payouts.map((p) => (
+              <div key={p.id} className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 space-y-3 hover:border-indigo-300 transition shadow-2xs">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-900">{p.doctorName}</h3>
+                    <p className="text-[10px] text-indigo-600 font-bold">{p.specialty}</p>
+                  </div>
+                  <span className="text-[10px] font-black bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full flex items-center gap-1">
+                    <CheckCircle className="size-3 text-indigo-600" />
+                    {p.shareDisplay}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200 text-center">
+                  <div className="bg-white p-2 rounded-xl border border-slate-200">
+                    <span className="text-[9px] text-slate-400 uppercase font-bold block">Total Cases</span>
+                    <strong className="text-sm font-black font-mono text-slate-800">{p.totalCases}</strong>
+                  </div>
+                  <div className="bg-white p-2 rounded-xl border border-slate-200">
+                    <span className="text-[9px] text-slate-400 uppercase font-bold block">Total Billing</span>
+                    <strong className="text-sm font-black font-mono text-slate-800">â‚¹{p.totalGenerated.toLocaleString("en-IN")}</strong>
+                  </div>
+                  <div className="bg-emerald-50 p-2 rounded-xl border border-emerald-200">
+                    <span className="text-[9px] text-emerald-800 uppercase font-bold block">Doctor Payout</span>
+                    <strong className="text-sm font-black font-mono text-emerald-700">â‚¹{p.doctorShare.toLocaleString("en-IN")}</strong>
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    onClick={() => alert(`Payout settlement receipt generated for ${p.doctorName}: â‚¹${p.doctorShare.toLocaleString("en-IN")}`)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                  >
+                    <CheckCircle className="size-3.5" />
+                    <span>Settle Payout</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
 === FILE: FollowUpModal.tsx ===
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   X,
   Search,
@@ -1059,6 +1246,12 @@ export function FollowUpModal({
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(
     () => defaultPatient || null
   );
+
+  // ðŸ›¡ï¸ SQA CROSS-CONTAMINATION FIX: Enforce strict modal re-binding. If parent forces a context switch while modal is mounted, instantly sync the active patient to prevent charting data to the wrong ledger.
+  useEffect(() => {
+    setSelectedPatient(defaultPatient || null);
+  }, [defaultPatient]);
+
   const [searchTerm, setSearchTerm] = useState("");
   
   // ðŸ›¡ï¸ SQA TIMEZONE FIX: Eliminating manual offset math. Relying on strict local parts extraction to prevent midnight edge-case desync.
@@ -1253,8 +1446,15 @@ export function FollowUpModal({
   });
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
-      <div className="w-full max-w-lg rounded-2xl bg-card p-5 shadow-2xl border border-indigo-200 dark:border-indigo-900 space-y-4 text-xs font-sans max-h-[94vh] overflow-y-auto">
+    // ðŸ›¡ï¸ SQA TOUCH-HIJACK FIX: Enforced strictly bound onClick and stopPropagation logic alongside native overflow hiding to prevent mobile scroll-bleed and Z-index freezing.
+    <div 
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3"
+      onClick={onClose}
+    >
+      <div 
+        className="w-full max-w-lg rounded-2xl bg-card p-5 shadow-2xl border border-indigo-200 dark:border-indigo-900 space-y-4 text-xs font-sans max-h-[94vh] overflow-y-auto overscroll-contain"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border pb-3">
           <div className="flex items-center gap-2">
@@ -3733,6 +3933,385 @@ export function OpgInterpretationWidget({ initialFindings, onChange }: OpgWidget
 }
 
 
+=== FILE: RetentionAnalyticsDashboard.tsx ===
+import React, { useState, useEffect, useMemo } from "react";
+import { 
+  TrendingDown, 
+  TrendingUp, 
+  AlertCircle, 
+  Users, 
+  IndianRupee, 
+  MessageCircle,
+  RefreshCw,
+  Loader2
+} from "lucide-react";
+import { supabase } from "@/lib/supabase";
+
+interface DropoutPatient {
+  id: string;
+  name: string;
+  mobile: string;
+  consultationDate: string;
+  proposedTreatment: string;
+  estimatedLostRevenue: number;
+}
+
+export function RetentionAnalyticsDashboard() {
+  const [isLoading, setIsLoading] = useState(true);
+  const [dropouts, setDropouts] = useState<DropoutPatient[]>([]);
+  const [metrics, setMetrics] = useState({
+    totalConsults: 0,
+    converted: 0,
+    conversionRate: 0,
+    totalLostRevenue: 0,
+  });
+
+  const fetchAnalytics = async () => {
+    setIsLoading(true);
+    try {
+      // ðŸ›¡ï¸ SQA BI LOGIC: Fetch patients with appointments in the last 45 days
+      const fortyFiveDaysAgo = new Date();
+      fortyFiveDaysAgo.setDate(fortyFiveDaysAgo.getDate() - 45);
+      
+      // Note: In a production DB, we would join appointments, patients, and treatment plans.
+      // Here we simulate the enterprise BI logic based on available Supabase tables.
+      const { data: appts, error: apptError } = await supabase
+        .from("clinic_appointments")
+        .select("patientId, visitType, date, status")
+        .gte("date", fortyFiveDaysAgo.toISOString().split("T")[0])
+        .neq("status", "Cancelled");
+
+      const { data: patients, error: patError } = await supabase
+        .from("patients")
+        .select("id, name, mobile, outstandingBalance");
+
+      if (apptError || patError) throw new Error("Failed to fetch BI data");
+
+      // ðŸ§  Business Intelligence Engine: Calculate Drop-outs
+      let consults = 0;
+      let convertedCount = 0;
+      let lostRev = 0;
+      const dropoutList: DropoutPatient[] = [];
+
+      // Group appointments by patient
+      const patientJourneys: Record<string, string[]> = {};
+      appts?.forEach((a) => {
+        if (!patientJourneys[a.patientId]) patientJourneys[a.patientId] = [];
+        patientJourneys[a.patientId].push(a.visitType?.toLowerCase() || "");
+      });
+
+      // Analyze each patient's journey
+      Object.keys(patientJourneys).forEach((pid) => {
+        const visits = patientJourneys[pid];
+        const hadConsultation = visits.some(v => v.includes("consultation") || v.includes("exam"));
+        const hadTreatment = visits.some(v => v.includes("treatment") || v.includes("rct") || v.includes("follow-up"));
+
+        if (hadConsultation) {
+          consults++;
+          if (hadTreatment) {
+            convertedCount++;
+          } else {
+            // Patient had a consult but NO treatment/follow-up -> DROPOUT
+            const pData = patients?.find(p => p.id === pid);
+            if (pData) {
+              // Estimate lost revenue (In real app, fetch from Treatment Plan table)
+              const estimatedLoss = 5000; // Baseline assumption for an average dropped treatment
+              lostRev += estimatedLoss;
+              
+              dropoutList.push({
+                id: pData.id,
+                name: pData.name,
+                mobile: pData.mobile,
+                consultationDate: appts?.find(a => a.patientId === pid)?.date || "Unknown",
+                proposedTreatment: "Pending Treatment Plan",
+                estimatedLostRevenue: estimatedLoss,
+              });
+            }
+          }
+        }
+      });
+
+      setMetrics({
+        totalConsults: consults,
+        converted: convertedCount,
+        conversionRate: consults > 0 ? Math.round((convertedCount / consults) * 100) : 0,
+        totalLostRevenue: lostRev,
+      });
+      setDropouts(dropoutList.sort((a, b) => b.estimatedLostRevenue - a.estimatedLostRevenue));
+
+    } catch (err) {
+      console.error("BI Engine Error:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchAnalytics();
+  }, []);
+
+  const sendRetentionWhatsApp = (patient: DropoutPatient) => {
+    const rawMobile = String(patient.mobile).replace(/\D/g, "");
+    const cleanMobile = rawMobile.length > 10 ? rawMobile.slice(-10) : rawMobile;
+    
+    if (cleanMobile.length !== 10) {
+      alert("Invalid mobile number for patient.");
+      return;
+    }
+
+    const msg = encodeURIComponent(`*Dr. Ghule Dental Care & Root Canal Centre*\n\nNamaste ${patient.name},\nWe noticed you visited us recently for a consultation on ${patient.consultationDate} but haven't started your treatment yet. Delaying dental treatments can lead to severe pain and higher costs later.\n\nWe are offering a *Free Follow-up Evaluation* for you this week. Reply 'YES' to book your slot, or call us at 9067801333.\n\n- Dr. Hrishikesh Ghule`);
+    window.open(`https://wa.me/91${cleanMobile}?text=${msg}`, "_blank");
+  };
+
+  if (isLoading) {
+    return (
+      <div className="w-full h-48 flex items-center justify-center bg-slate-50 rounded-2xl border border-slate-200">
+        <Loader2 className="size-6 animate-spin text-indigo-600" />
+        <span className="ml-2 text-sm font-semibold text-slate-600">Analyzing Patient Journeys...</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-6 font-sans">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div>
+          <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
+            <TrendingDown className="size-5 text-rose-500" />
+            Patient Retention & Drop-out Analytics
+          </h2>
+          <p className="text-xs text-slate-500 font-medium">Tracking lost revenue and treatment conversions (Last 45 Days)</p>
+        </div>
+        <button 
+          onClick={fetchAnalytics}
+          className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer"
+          title="Refresh Analytics"
+        >
+          <RefreshCw className="size-4" />
+        </button>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        <div className="bg-indigo-50 border border-indigo-100 p-4 rounded-2xl">
+          <div className="flex items-center gap-2 text-indigo-600 mb-2">
+            <Users className="size-4" />
+            <span className="text-xs font-bold uppercase tracking-wider">New Consultations</span>
+          </div>
+          <p className="text-2xl font-black text-indigo-950">{metrics.totalConsults}</p>
+        </div>
+
+        <div className="bg-emerald-50 border border-emerald-100 p-4 rounded-2xl">
+          <div className="flex items-center gap-2 text-emerald-600 mb-2">
+            <TrendingUp className="size-4" />
+            <span className="text-xs font-bold uppercase tracking-wider">Treatment Conversion</span>
+          </div>
+          <div className="flex items-end gap-2">
+            <p className="text-2xl font-black text-emerald-950">{metrics.conversionRate}%</p>
+            <span className="text-xs font-semibold text-emerald-700 mb-1">({metrics.converted} patients)</span>
+          </div>
+        </div>
+
+        <div className="bg-rose-50 border border-rose-100 p-4 rounded-2xl">
+          <div className="flex items-center gap-2 text-rose-600 mb-2">
+            <IndianRupee className="size-4" />
+            <span className="text-xs font-bold uppercase tracking-wider">Est. Lost Revenue</span>
+          </div>
+          <p className="text-2xl font-black text-rose-950">â‚¹{metrics.totalLostRevenue.toLocaleString("en-IN")}</p>
+        </div>
+      </div>
+
+      {/* Drop-out Patient List */}
+      <div className="border border-slate-200 rounded-2xl overflow-hidden">
+        <div className="bg-slate-50 border-b border-slate-200 p-3 flex items-center gap-2 text-xs font-bold text-slate-700">
+          <AlertCircle className="size-4 text-amber-500" />
+          Requires Immediate Follow-up ({dropouts.length} Patients)
+        </div>
+        
+        {dropouts.length === 0 ? (
+          <div className="p-8 text-center text-sm text-slate-500 font-semibold">
+            Great job! 100% of your consulted patients have started their treatment.
+          </div>
+        ) : (
+          <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">
+            {dropouts.map((p) => (
+              <div key={p.id} className="p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 transition">
+                <div>
+                  <h4 className="text-sm font-extrabold text-slate-900">{p.name}</h4>
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    Consulted on: <strong className="text-slate-700">{p.consultationDate}</strong> | Phone: {p.mobile}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs font-bold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200">
+                    Lost: â‚¹{p.estimatedLostRevenue.toLocaleString("en-IN")}
+                  </span>
+                  <button
+                    onClick={() => sendRetentionWhatsApp(p)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition shadow-xs cursor-pointer"
+                  >
+                    <MessageCircle className="size-3.5" />
+                    Recall Message
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+
+=== FILE: RvgAutoBridge.tsx ===
+import React, { useState } from "react";
+import { Monitor, Usb, Loader2, CheckCircle, AlertCircle, Image as ImageIcon } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+
+export function RvgAutoBridge({ patientId, patientName }: { patientId?: string, patientName?: string }) {
+  const [directoryHandle, setDirectoryHandle] = useState<any>(null);
+  const [isScanning, setIsScanning] = useState(false);
+  const [latestScan, setLatestScan] = useState<string | null>(null);
+  const [status, setStatus] = useState<"disconnected" | "connected" | "syncing" | "success" | "error">("disconnected");
+
+  // à¥§. à¤•à¥‰à¤®à¥à¤ªà¥à¤¯à¥à¤Ÿà¤°à¤šà¥à¤¯à¤¾ à¤²à¥‹à¤•à¤² RVG à¤«à¥‹à¤²à¥à¤¡à¤°à¤²à¤¾ à¤•à¥à¤°à¥‹à¤®à¤¸à¥‹à¤¬à¤¤ à¤œà¥‹à¤¡à¤£à¥‡ (The Bridge)
+  const connectToRvgFolder = async () => {
+    try {
+      if (!("showDirectoryPicker" in window)) {
+        alert("à¤¤à¥à¤®à¤šà¤¾ à¤¬à¥à¤°à¤¾à¤‰à¤à¤° File System API à¤¸à¤ªà¥‹à¤°à¥à¤Ÿ à¤•à¤°à¤¤ à¤¨à¤¾à¤¹à¥€. à¤•à¥ƒà¤ªà¤¯à¤¾ Google Chrome à¤µà¤¾à¤ªà¤°à¤¾.");
+        return;
+      }
+      // à¤¯à¥à¤à¤°à¤²à¤¾ C:\RVG_Scans à¤¸à¤¾à¤°à¤–à¥‡ à¤«à¥‹à¤²à¥à¤¡à¤° à¤¨à¤¿à¤µà¤¡à¤¾à¤¯à¤²à¤¾ à¤²à¤¾à¤µà¤£à¥‡
+      const dirHandle = await (window as any).showDirectoryPicker({
+        mode: "read",
+      });
+      setDirectoryHandle(dirHandle);
+      setStatus("connected");
+    } catch (error) {
+      console.error("Folder access denied:", error);
+      setStatus("error");
+    }
+  };
+
+  // à¥¨. à¤«à¥‹à¤²à¥à¤¡à¤°à¤®à¤§à¥‚à¤¨ à¤¸à¤°à¥à¤µà¤¾à¤¤ à¤¨à¤µà¥€à¤¨ à¤à¤•à¥à¤¸-à¤°à¥‡ (Latest Scan) à¤‰à¤šà¤²à¤£à¥‡
+  const syncLatestScan = async () => {
+    if (!directoryHandle || !patientId) return;
+    setIsScanning(true);
+    setStatus("syncing");
+
+    try {
+      let newestFile: File | null = null;
+      let newestTime = 0;
+
+      // à¤«à¥‹à¤²à¥à¤¡à¤°à¤®à¤§à¥€à¤² à¤¸à¤°à¥à¤µ à¤«à¤¾à¤ˆà¤²à¥à¤¸ à¤¤à¤ªà¤¾à¤¸à¤£à¥‡
+      for await (const entry of directoryHandle.values()) {
+        if (entry.kind === "file") {
+          const file = await entry.getFile();
+          // à¤«à¤•à¥à¤¤ à¤‡à¤®à¥‡à¤œà¥‡à¤¸ à¤˜à¥‡à¤£à¥‡ (JPG, PNG, TIFF)
+          if (file.type.startsWith("image/")) {
+            if (file.lastModified > newestTime) {
+              newestTime = file.lastModified;
+              newestFile = file;
+            }
+          }
+        }
+      }
+
+      if (newestFile) {
+        // à¥©. à¤¨à¤µà¥€à¤¨ à¤à¤•à¥à¤¸-à¤°à¥‡ à¤¸à¥à¤ªà¤¾à¤¬à¥‡à¤¸ à¤•à¥à¤²à¤¾à¤‰à¤¡à¤µà¤° à¤…à¤ªà¤²à¥‹à¤¡ à¤•à¤°à¤£à¥‡
+        const fileExt = newestFile.name.split('.').pop();
+        const fileName = `${patientId}_${Date.now()}.${fileExt}`;
+
+        // (à¤Ÿà¥€à¤ª: à¤ªà¥à¤°à¤¤à¥à¤¯à¤•à¥à¤·à¤¾à¤¤ à¤…à¤ªà¤²à¥‹à¤¡ à¤•à¤°à¤£à¥à¤¯à¤¾à¤ªà¥‚à¤°à¥à¤µà¥€ Supabase à¤®à¤§à¥à¤¯à¥‡ 'rvg_scans' à¤¨à¤¾à¤µà¤¾à¤šà¥‡ à¤¬à¤•à¥‡à¤Ÿ à¤…à¤¸à¤¾à¤µà¥‡ à¤²à¤¾à¤—à¤¤à¥‡)
+        const { data, error } = await supabase.storage
+          .from("rvg_scans")
+          .upload(fileName, newestFile);
+
+        if (error) {
+          throw error;
+        }
+
+        // à¤‡à¤®à¥‡à¤œ à¤¸à¥à¤•à¥à¤°à¥€à¤¨à¤µà¤° à¤¦à¤¾à¤–à¤µà¤£à¥à¤¯à¤¾à¤¸à¤¾à¤ à¥€ Local URL à¤¤à¤¯à¤¾à¤° à¤•à¤°à¤£à¥‡
+        const objectUrl = URL.createObjectURL(newestFile);
+        setLatestScan(objectUrl);
+        setStatus("success");
+      } else {
+        alert("à¤«à¥‹à¤²à¥à¤¡à¤°à¤®à¤§à¥à¤¯à¥‡ à¤•à¥‹à¤£à¤¤à¤¾à¤¹à¥€ à¤¨à¤µà¥€à¤¨ à¤à¤•à¥à¤¸-à¤°à¥‡ à¤¸à¤¾à¤ªà¤¡à¤²à¤¾ à¤¨à¤¾à¤¹à¥€.");
+        setStatus("connected");
+      }
+    } catch (err) {
+      console.error("Scan Sync Error:", err);
+      alert("à¤à¤•à¥à¤¸-à¤°à¥‡ à¤¸à¤¿à¤‚à¤• à¤•à¤°à¤¤à¤¾à¤¨à¤¾ à¤à¤°à¤° à¤†à¤²à¤¾. (Supabase Storage Bucket à¤¸à¥‡à¤Ÿ à¤•à¥‡à¤²à¥‡ à¤†à¤¹à¥‡ à¤•à¤¾ à¤¤à¤ªà¤¾à¤¸à¤¾).");
+      setStatus("error");
+    } finally {
+      setIsScanning(false);
+    }
+  };
+
+  return (
+    <div className="w-full rounded-2xl border border-indigo-200 bg-white p-4 shadow-sm font-sans">
+      <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
+        <div>
+          <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <Usb className="size-4 text-indigo-600" />
+            Hardware Bridge: RVG / OPG Sync
+          </h3>
+          <p className="text-[10px] text-slate-500 font-medium">
+            à¤¡à¤¾à¤¯à¤°à¥‡à¤•à¥à¤Ÿ à¤¸à¥‡à¤¨à¥à¤¸à¤° à¤«à¥‹à¤²à¥à¤¡à¤°à¤®à¤§à¥‚à¤¨ à¤ªà¥‡à¤¶à¤‚à¤Ÿà¤šà¥à¤¯à¤¾ à¤«à¤¾à¤ˆà¤²à¤®à¤§à¥à¤¯à¥‡ à¤à¤•à¥à¤¸-à¤°à¥‡ à¤“à¤¢à¥‚à¤¨ à¤˜à¥à¤¯à¤¾ (Zero manual upload)
+          </p>
+        </div>
+        <div className="px-2.5 py-1 rounded-full text-[10px] font-bold border flex items-center gap-1.5 shadow-2xs">
+          {status === "disconnected" && <><div className="size-2 rounded-full bg-rose-500 animate-pulse" />Disconnected</>}
+          {status === "connected" && <><div className="size-2 rounded-full bg-emerald-500" />Bridge Active</>}
+          {status === "syncing" && <><Loader2 className="size-3 animate-spin text-indigo-500" />Scanning...</>}
+          {status === "success" && <><CheckCircle className="size-3 text-emerald-600" />Synced</>}
+        </div>
+      </div>
+
+      <div className="flex flex-col sm:flex-row gap-4 items-start">
+        <div className="flex-1 space-y-3 w-full">
+          {!directoryHandle ? (
+            <button
+              onClick={connectToRvgFolder}
+              className="w-full py-3 rounded-xl border-2 border-dashed border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs flex flex-col items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <Monitor className="size-6 opacity-80" />
+              <span>Connect Local RVG Folder (à¤‰à¤¦à¤¾. C:\RVG_Scans)</span>
+            </button>
+          ) : (
+            <button
+              onClick={syncLatestScan}
+              disabled={isScanning || !patientId}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-extrabold text-xs flex items-center justify-center gap-2 transition shadow-md cursor-pointer disabled:opacity-50"
+            >
+              {isScanning ? <Loader2 className="size-4 animate-spin" /> : <Usb className="size-4" />}
+              <span>{isScanning ? "Scanning Folder..." : "Sync Latest X-Ray to Patient"}</span>
+            </button>
+          )}
+
+          <div className="text-[10px] text-slate-500 bg-slate-50 p-2 rounded-lg border border-slate-200">
+            <strong>Active Patient:</strong> {patientName ? <span className="text-indigo-700 font-bold">{patientName}</span> : <span className="text-rose-500 font-bold">None selected</span>}
+          </div>
+        </div>
+
+        {/* Preview Area */}
+        <div className="w-full sm:w-48 aspect-square bg-slate-100 rounded-xl border-2 border-slate-200 flex items-center justify-center overflow-hidden relative shadow-inner shrink-0">
+          {latestScan ? (
+            <img src={latestScan} alt="Latest RVG" className="w-full h-full object-cover" />
+          ) : (
+            <div className="text-center text-slate-400">
+              <ImageIcon className="size-8 mx-auto mb-1 opacity-50" />
+              <span className="text-[9px] font-bold uppercase tracking-widest">No X-Ray</span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
 === FILE: ToothSelectorModal.tsx ===
 import { useState } from "react";
 import { X, Check, RotateCcw, Baby } from "lucide-react";
@@ -3854,7 +4433,8 @@ export function ToothSelectorModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl max-h-[95vh] flex flex-col rounded-2xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4"
+        // ðŸ›¡ï¸ SQA TOUCH-HIJACK FIX: Added overscroll-contain to prevent mobile scroll-bleed and Z-index freezing
+        className="w-full max-w-2xl max-h-[95vh] flex flex-col rounded-2xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4 overscroll-contain"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -4409,7 +4989,13 @@ export const directLaunchClinicWhatsApp = async (
     rawMessage = `*${CLINIC_NAME}*\n\nNamaste ${patient.name},\nYour clinical details and treatment updates have been recorded. Thank you!\nðŸ“ž ${CLINIC_PHONE}`;
   }
 
-  const encoded = encodeURIComponent(rawMessage.trim());
+  // ðŸ›¡ï¸ SQA BOUNDARY VALUE FIX: Protect against URI Length exceptions (414 errors). Truncate excessively long clinical notes before URL encoding to guarantee delivery success.
+  let safeMessage = rawMessage.trim();
+  if (safeMessage.length > 1800) {
+    safeMessage = safeMessage.substring(0, 1800) + "...\n\n[Note truncated due to length. Contact clinic for full report]";
+  }
+
+  const encoded = encodeURIComponent(safeMessage);
   const waUrl = `https://wa.me/91${cleanMobile}?text=${encoded}`;
 
   // à¥§. à¤¹à¤¬ à¤†à¤£à¤¿ à¤ªà¥à¤°à¤¿à¤¸à¥à¤•à¥à¤°à¤¿à¤ªà¥à¤¶à¤¨ à¤²à¥‡à¤œà¤°à¤®à¤§à¥à¤¯à¥‡ à¤¤à¤¾à¤¤à¥à¤•à¤¾à¤³ à¤‘à¤Ÿà¥‹-à¤¨à¥‹à¤‚à¤¦ à¤•à¤°à¤£à¥‡
@@ -24744,6 +25330,8 @@ import {
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { supabase } from "@/lib/supabase";
+import { RetentionAnalyticsDashboard } from "@/components/RetentionAnalyticsDashboard";
+import { ConsultantPayoutsManager } from "@/components/ConsultantPayoutsManager";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: DashboardView,
@@ -25773,6 +26361,11 @@ export function DashboardView() {
         );
       })()}
 
+      {/* Business Intelligence & Patient Retention Module */}
+      <div className="mb-2">
+        <RetentionAnalyticsDashboard />
+      </div>
+
       {/* 4. NAVIGATION TABS */}
       <div className="flex flex-wrap items-center gap-1.5 bg-slate-100/70 p-1.5 rounded-xl border border-slate-200 w-full overflow-x-auto scrollbar-none">
         <button
@@ -26413,6 +27006,7 @@ import {
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { ConsultantPayoutsManager } from "@/components/ConsultantPayoutsManager";
 
 export const Route = createFileRoute("/_authenticated/expenses")({
   component: ExpensesView,
@@ -27209,6 +27803,14 @@ Tathagat Chowk, Ambajogai Â· +91 90678 01333`;
           </div>
         </div>
       </div>
+
+      {/* ENTERPRISE MODULE: CONSULTANT DOCTOR PAYOUTS */}
+      {!isReceptionist && (
+        <div className="mb-2 no-print">
+          <ConsultantPayoutsManager />
+        </div>
+      )}
+      
 
       {/* 3. CATEGORY FILTER CHIPS (Ledger View) */}
       {activeTab === "ledger" && (
@@ -37847,6 +38449,7 @@ import { IopaInterpretationWidget, CompleteIopaFindings } from "@/components/Iop
 import { BloodReportWidget } from "@/components/BloodReportWidget";
 import { OpgInterpretationWidget } from "@/components/OpgInterpretationWidget";
 import { CbctInterpretationWidget } from "@/components/CbctInterpretationWidget";
+import { RvgAutoBridge } from "@/components/RvgAutoBridge";
 
 
 
@@ -38277,6 +38880,13 @@ export function ReportsPage() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
+      {/* Hardware Integration: RVG/OPG Auto-Bridge */}
+      <div className="mb-2">
+        <RvgAutoBridge 
+          patientId={activePatient?.id} 
+          patientName={activePatient?.name} 
+        />
+      </div>
       {/* 1. TOP EXECUTIVE HEADER - SUBTITLE REMOVED */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
@@ -38652,40 +39262,12 @@ export function ReportsPage() {
             {/* ðŸŒŸ 3. INDEPENDENT NOTES BOX (FLEX-1 SCROLLABLE AREA - PREVENTS MODAL RESIZING) */}
             <div className={`flex-1 overflow-y-auto pr-0.5 py-2 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
               {reportType === "IOPA" && (
-                <IopaInterpretationWidget
-                  onChange={(findings: CompleteIopaFindings) => {
-                    const summary = [
-                      findings.cariesSurfaces.length > 0 ? `Caries: ${findings.cariesSurfaces.join(", ")}` : "",
-                      findings.cariesDepth.length > 0 ? `Involving: ${findings.cariesDepth.join(", ")}` : "",
-                      findings.cariesNotes ? `Caries Notes: ${findings.cariesNotes}` : "",
-                      findings.canalCount ? `Canals: ${findings.canalCount}` : "",
-                      findings.calcifications.length > 0 ? `Calcification: ${findings.calcifications.join(", ")}` : "",
-                      findings.canalSpace ? `Canal Space: ${findings.canalSpace}` : "",
-                      findings.canalCurvature.length > 0 ? `Curvature: ${findings.canalCurvature.join(", ")}` : "",
-                      findings.pulpCanalNotes ? `Pulp Notes: ${findings.pulpCanalNotes}` : "",
-                      findings.rootAnatomy.length > 0 ? `Root Arch: ${findings.rootAnatomy.join(", ")}` : "",
-                      findings.apicalClosure ? `Apical Closure: ${findings.apicalClosure}` : "",
-                      findings.rootArchNotes ? `Root Notes: ${findings.rootArchNotes}` : "",
-                      findings.boneLevel.length > 0 ? `Bone Support: ${findings.boneLevel.join(", ")} (${findings.boneAdequacy || "Unspecified"})` : "",
-                      findings.boneSupportNotes ? `Bone Notes: ${findings.boneSupportNotes}` : "",
-                      findings.impaction.length > 0 ? `Impaction: ${findings.impaction.join(", ")}` : "",
-                      findings.impactionNotes ? `Impaction Notes: ${findings.impactionNotes}` : "",
-                      findings.laminaDura ? `Lamina Dura: ${findings.laminaDura}` : "",
-                      findings.laminaDuraNotes ? `Lamina Dura Notes: ${findings.laminaDuraNotes}` : "",
-                      findings.proximity.length > 0 ? `Proximity: ${findings.proximity.join(", ")}` : "",
-                      findings.proximityNotes ? `Proximity Notes: ${findings.proximityNotes}` : "",
-                      findings.periapicalPathology.length > 0 ? `Periapical: ${findings.periapicalPathology.join(", ")}` : "",
-                      findings.periapicalNotes ? `Periapical Notes: ${findings.periapicalNotes}` : "",
-                      findings.priorTreatment.length > 0 ? `Prior Treatment: ${findings.priorTreatment.join(", ")} (Status: ${findings.treatmentQuality || "N/A"}${findings.hasSecondaryCaries ? ", Secondary Caries Present" : ""})` : "",
-                      findings.priorTreatmentNotes ? `Prior Work Notes: ${findings.priorTreatmentNotes}` : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" | ");
-
-                    setReportNotesByType((prev) => ({ ...prev, IOPA: summary }));
-                  }}
-                />
-              )}
+        <IopaInterpretationWidget
+          onChange={(compiledSummary: string) => {
+            setReportNotesByType((prev) => ({ ...prev, IOPA: compiledSummary }));
+          }}
+        />
+      )}
 
               {reportType === "OPG" && (
                 <OpgInterpretationWidget

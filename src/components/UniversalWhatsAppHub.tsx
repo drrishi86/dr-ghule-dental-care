@@ -159,7 +159,11 @@ ${livePassbookUrl}
       }
       financeSection += `💰 *Final Treatment Cost:* ₹${finalPayable.toLocaleString("en-IN")}\n`;
       financeSection += `💳 *Amount Received to Date:* ₹${amountPaid.toLocaleString("en-IN")}\n`;
-      financeSection += `⏳ *Outstanding Balance Due:* ₹${balanceDue.toLocaleString("en-IN")}`;
+      if (balanceDue < 0) {
+        financeSection += `🌟 *Advance Credit (जमा रक्कम):* ₹${Math.abs(balanceDue).toLocaleString("en-IN")}`;
+      } else {
+        financeSection += `⏳ *Outstanding Balance Due:* ₹${balanceDue.toLocaleString("en-IN")}`;
+      }
 
       return `*${CLINIC_NAME}*
 *TREATMENT BILL & PAYMENT INVOICE*
