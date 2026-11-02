@@ -921,22 +921,29 @@ export function RegistrationPage() {
   };
 
   const handleDeletePatient = async (patientId: string) => {
-    await deletePatientFromCloud(patientId);
-    const updatedWeights = { ...patientWeights };
-    delete updatedWeights[patientId];
-    setPatientWeights(updatedWeights);
-    localStorage.setItem(PATIENT_WEIGHTS_KEY, JSON.stringify(updatedWeights));
-    const activeId = localStorage.getItem("clinic_active_patient_id");
-    if (String(activeId) === String(patientId)) {
-      localStorage.removeItem("clinic_active_patient_id");
-      setActivePatientId("");
-      setActiveEpisodeId(null);
-      window.dispatchEvent(new Event("clinic_active_patient_changed"));
+    // 🌟 SQA FIX: Delete action is now passed down safely without racing with local popups.
+    // The ActionSuiteButtons component already handles the Admin Password verification.
+    try {
+      await deletePatientFromCloud(patientId);
+      const updatedWeights = { ...patientWeights };
+      delete updatedWeights[patientId];
+      setPatientWeights(updatedWeights);
+      localStorage.setItem(PATIENT_WEIGHTS_KEY, JSON.stringify(updatedWeights));
+      const activeId = localStorage.getItem("clinic_active_patient_id");
+      if (String(activeId) === String(patientId)) {
+        localStorage.removeItem("clinic_active_patient_id");
+        setActivePatientId("");
+        setActiveEpisodeId(null);
+        window.dispatchEvent(new Event("clinic_active_patient_changed"));
+      }
+      if (viewingPatientProfile?.id === patientId) {
+        setViewingPatientProfile(null);
+      }
+      invalidatePatients();
+    } catch (err) {
+      console.error("Delete operation failed:", err);
+      alert("पेशंट डिलीट करताना एरर आला. तुम्ही ॲडमिन (Owner) आहात याची खात्री करा.");
     }
-    if (viewingPatientProfile?.id === patientId) {
-      setViewingPatientProfile(null);
-    }
-    invalidatePatients();
   };
 
   const handleShareReceipt = (p: Patient) => {
@@ -1562,7 +1569,7 @@ export function RegistrationPage() {
                         <div>
                           <div className="text-[11px] font-bold text-slate-800">{ep.chiefComplaint}</div>
                           <div className="text-[9px] text-slate-500 font-mono mt-0.5">
-                            {new Date(ep.startDate).toLocaleDateString('en-IN')} • {(ep as any).episode_number || ep.id}
+                            {new Date(ep.startDate).toLocaleDateString('en-IN')}
                           </div>
                         </div>
                         <span className={`text-[9px] font-bold px-2 py-1 rounded-full ${ep.status === 'Active' ? 'bg-emerald-50 text-emerald-600 border border-emerald-200' : 'bg-slate-50 text-slate-500 border border-slate-200'}`}>
