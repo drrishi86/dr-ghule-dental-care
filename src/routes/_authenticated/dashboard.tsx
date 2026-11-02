@@ -1093,13 +1093,6 @@ export function DashboardView() {
         <RetentionAnalyticsDashboard />
       </div>
 
-      {/* Enterprise Module: Consultant Doctor Payouts */}
-      {!isReceptionist && (
-        <div className="mb-2 no-print">
-          <ConsultantPayoutsManager />
-        </div>
-      )}
-
       {/* 4. NAVIGATION TABS */}
       <div className="flex flex-wrap items-center gap-1.5 bg-slate-100/70 p-1.5 rounded-xl border border-slate-200 w-full overflow-x-auto scrollbar-none">
         <button
