@@ -58,6 +58,7 @@ import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { supabase } from "@/lib/supabase";
 import { RetentionAnalyticsDashboard } from "@/components/RetentionAnalyticsDashboard";
+import { ConsultantPayoutsManager } from "@/components/ConsultantPayoutsManager";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: DashboardView,
@@ -1091,6 +1092,13 @@ export function DashboardView() {
       <div className="mb-2">
         <RetentionAnalyticsDashboard />
       </div>
+
+      {/* Enterprise Module: Consultant Doctor Payouts */}
+      {!isReceptionist && (
+        <div className="mb-2 no-print">
+          <ConsultantPayoutsManager />
+        </div>
+      )}
 
       {/* 4. NAVIGATION TABS */}
       <div className="flex flex-wrap items-center gap-1.5 bg-slate-100/70 p-1.5 rounded-xl border border-slate-200 w-full overflow-x-auto scrollbar-none">

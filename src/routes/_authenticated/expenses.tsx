@@ -38,6 +38,7 @@ import {
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { ConsultantPayoutsManager } from "@/components/ConsultantPayoutsManager";
 
 export const Route = createFileRoute("/_authenticated/expenses")({
   component: ExpensesView,
@@ -834,6 +835,14 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
           </div>
         </div>
       </div>
+
+      {/* ENTERPRISE MODULE: CONSULTANT DOCTOR PAYOUTS */}
+      {!isReceptionist && (
+        <div className="mb-2 no-print">
+          <ConsultantPayoutsManager />
+        </div>
+      )}
+      
 
       {/* 3. CATEGORY FILTER CHIPS (Ledger View) */}
       {activeTab === "ledger" && (
