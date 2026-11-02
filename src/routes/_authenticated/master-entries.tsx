@@ -326,6 +326,7 @@ export function MasterEntriesPage() {
     return saved ? JSON.parse(saved) : DEFAULT_PROSTHESIS_TYPES;
   });
   const [newProsthesisName, setNewProsthesisName] = useState("");
+  const [activeProsthesisTab, setActiveProsthesisTab] = useState<string>("Zirconia Prosthesis"); // 🌟 SQA UI FIX: State for horizontal tabs
 
   const [shadeGuide, setShadeGuide] = useState<string[]>(() => {
     if (typeof window === "undefined") return DEFAULT_SHADE_GUIDE;
@@ -2031,7 +2032,7 @@ export function MasterEntriesPage() {
               </div>
             </div>
             {(() => {
-              // 🌟 SQA UI FIX: Dynamic Grouping for Better Readability in Master Entries
+              // 🌟 SQA UI FIX: Horizontal Tabs for Prosthesis Categories
               const PROSTHESIS_CATEGORY_MAP: Record<string, string[]> = {
                 "Zirconia Prosthesis": [
                   "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
@@ -2126,42 +2127,68 @@ export function MasterEntriesPage() {
                 });
               });
 
-              // तुम्ही स्वतः जोडलेले नवीन ऑप्शन्स (जे वरील लिस्टमध्ये नाहीत)
+              // Tumhi swatah jodlele navin options (je varil listmadhye nahit)
               const customProsthesis = prosthesisTypes.filter(pt => !categorizedSet.has(pt));
               if (customProsthesis.length > 0) {
                 groupedProsthesis["Custom / Uncategorized"] = customProsthesis;
               }
 
+              // Ensure active tab is valid, fallback to first available
+              const availableCategories = Object.keys(groupedProsthesis).filter(k => groupedProsthesis[k].length > 0);
+              const currentActiveTab = availableCategories.includes(activeProsthesisTab) ? activeProsthesisTab : availableCategories[0];
+              const currentItems = currentActiveTab ? groupedProsthesis[currentActiveTab] : [];
+
               return (
-                <div className="flex flex-col gap-4 max-h-[450px] overflow-y-auto pr-2">
-                  {Object.entries(groupedProsthesis).map(([category, items]) => {
-                    if (items.length === 0) return null;
-                    return (
-                      <div key={category} className="space-y-2 border border-slate-200 rounded-xl p-3.5 bg-slate-50/50 shadow-2xs">
-                        <h4 className="font-extrabold text-[11px] text-indigo-950 uppercase tracking-wider border-b border-slate-200 pb-2">
-                          {category} <span className="text-slate-500 font-medium ml-1">({items.length})</span>
-                        </h4>
-                        <div className="flex flex-wrap gap-2 pt-1">
-                          {items.map(pt => (
-                            <span
-                              key={pt}
-                              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-800 shadow-2xs hover:bg-slate-50 transition"
+                <div className="space-y-4">
+                  {/* Horizontal Tabs */}
+                  <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none border-b border-slate-100">
+                    {availableCategories.map((category) => (
+                      <button
+                        key={category}
+                        type="button"
+                        onClick={() => setActiveProsthesisTab(category)}
+                        className={`whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${
+                          currentActiveTab === category
+                            ? "bg-indigo-600 text-white border-indigo-700"
+                            : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-indigo-600"
+                        }`}
+                      >
+                        <span>{category}</span>
+                        <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                          currentActiveTab === category ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                        }`}>
+                          {groupedProsthesis[category].length}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Active Tab Content */}
+                  {currentActiveTab && (
+                    <div className="p-3 bg-slate-50/50 rounded-xl border border-slate-200 shadow-inner max-h-[320px] overflow-y-auto">
+                      <div className="flex flex-wrap gap-2">
+                        {currentItems.map(pt => (
+                          <span
+                            key={pt}
+                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-800 shadow-2xs hover:bg-slate-50 transition"
+                          >
+                            <span>{pt}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteProsthesisType(pt)}
+                              className="text-slate-400 hover:text-rose-600 font-extrabold cursor-pointer border-l border-slate-100 pl-1.5"
+                              title="Delete Option"
                             >
-                              <span>{pt}</span>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteProsthesisType(pt)}
-                                className="text-slate-400 hover:text-rose-600 font-extrabold cursor-pointer border-l border-slate-100 pl-1.5"
-                                title="काढून टाका"
-                              >
-                                ×
-                              </button>
-                            </span>
-                          ))}
-                        </div>
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                        {currentItems.length === 0 && (
+                          <span className="text-xs text-slate-400 italic p-2">No items in this category.</span>
+                        )}
                       </div>
-                    );
-                  })}
+                    </div>
+                  )}
                 </div>
               );
             })()}
