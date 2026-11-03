@@ -614,18 +614,26 @@ export default function PatientDossierPage() {
                           </button>
                         </div>
                         
-                        {/* Clean clinical step-by-step layout (No duplicate bold repeating) */}
+                        {/* Clean clinical step-by-step layout (🌟 SQA FIX: Bold Headings & Proper Formatting) */}
                         <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-200/80 space-y-1">
                           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
                             Procedure Log & Operative Details:
                           </span>
-                          <div className="space-y-1 text-slate-800">
-                            {detailLines.map((line: string, lIdx: number) => (
-                              <div key={lIdx} className="flex items-start gap-1.5 font-medium leading-relaxed">
-                                <span className="text-indigo-600 font-bold shrink-0">•</span>
-                                <span>{line.replace(/^•\s*/, "")}</span>
-                              </div>
-                            ))}
+                          <div className="text-slate-800">
+                            {(() => {
+                              let formattedProc = mainProcedure;
+                              formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "\n\n<strong class='text-slate-900 font-black'>$1</strong> ");
+                              formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900 font-black'>$1</strong>\n");
+                              formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900 font-black'>$1</strong>\n");
+                              formattedProc = formattedProc.replace(/ • /g, "\n• ");
+
+                              return (
+                                <div 
+                                  className="whitespace-pre-wrap leading-relaxed text-[11px]"
+                                  dangerouslySetInnerHTML={{ __html: formattedProc.trim() }}
+                                />
+                              );
+                            })()}
                           </div>
                         </div>
 

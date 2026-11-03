@@ -379,6 +379,8 @@ ${liveDossierUrl}`;
   const targetBills = filterByEpisode(bills);
   const targetReceipts = filterByEpisode(receipts);
 
+  let printCounter = 1; // 🌟 SQA FIX: Dynamic Counter
+
   // 🌟 SQA FIX: Safe dynamic serial numbering for print sections based on visibility
   const numDemo = printConfig.demographics ? 1 : 0;
   const numExam = numDemo + (printConfig.clinicalExam && targetExam ? 1 : 0);
@@ -770,7 +772,7 @@ ${liveDossierUrl}`;
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <User className="size-3.5" />
-                      {numDemo}. Patient Registration &amp; Demographic Profile
+                      {printCounter++}. Patient Registration &amp; Demographic Profile
                     </h3>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                       <p><span className="text-slate-500">Reg ID:</span> <strong className="font-mono font-bold text-slate-900">{viewingPatient.registrationId}</strong></p>
@@ -794,7 +796,7 @@ ${liveDossierUrl}`;
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center justify-between">
                       <span className="flex items-center gap-1.5">
                         <Stethoscope className="size-3.5" />
-                        {numExam}. Clinical Examination &amp; FDI Odontogram Findings
+                        {printCounter++}. Clinical Examination &amp; FDI Odontogram Findings
                       </span>
                       {targetExam.date && (
                         <span className="font-mono text-[10px] bg-slate-100 border border-slate-200 px-2 py-0.5 rounded text-slate-700 font-bold">{targetExam.date}</span>
@@ -859,7 +861,7 @@ ${liveDossierUrl}`;
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <FolderArchive className="size-3.5" />
-                      {numInv}. Diagnostic Investigations &amp; Scans
+                      {printCounter++}. Diagnostic Investigations &amp; Scans
                     </h3>
                     <div className="space-y-2">
                       {targetReports.map((rep, i) => (
@@ -891,7 +893,7 @@ ${liveDossierUrl}`;
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <FileText className="size-3.5" />
-                      {numRx}. Prescriptions Log (Rx)
+                      {printCounter++}. Prescriptions Log (Rx)
                     </h3>
                     {targetPrescriptions.map((pres, i) => {
                       const items = pres.items || (pres as any).medicines || [];
@@ -935,7 +937,7 @@ ${liveDossierUrl}`;
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <FlaskConical className="size-3.5" />
-                      {numPlan}. Treatment Plans &amp; Estimations
+                      {printCounter++}. Treatment Plans &amp; Estimations
                     </h3>
                     {targetPlans.map((tp, i) => {
                       const procs = tp.patientPreferredProcedures || tp.procedures || tp.items || [];
@@ -979,7 +981,7 @@ ${liveDossierUrl}`;
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <CheckSquare className="size-3.5" />
-                      {numWork}. Completed Treatments &amp; Procedure Log
+                      {printCounter++}. Completed Treatments &amp; Procedure Log
                     </h3>
                     <div className="space-y-2.5 pt-1">
                       {targetWorkdone.map((w, i) => {
@@ -1018,7 +1020,7 @@ ${liveDossierUrl}`;
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-2 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <Receipt className="size-3.5" />
-                      {numBill}. Financial Statement &amp; Receipts Ledger
+                      {printCounter++}. Financial Statement &amp; Receipts Ledger
                     </h3>
                     {targetBills.length > 0 ? (
                       targetBills.map((b, i) => {
