@@ -379,6 +379,15 @@ ${liveDossierUrl}`;
   const targetBills = filterByEpisode(bills);
   const targetReceipts = filterByEpisode(receipts);
 
+  // 🌟 SQA FIX: Safe dynamic serial numbering for print sections based on visibility
+  const numDemo = printConfig.demographics ? 1 : 0;
+  const numExam = numDemo + (printConfig.clinicalExam && targetExam ? 1 : 0);
+  const numInv = numExam + (printConfig.investigations && targetReports.length > 0 ? 1 : 0);
+  const numRx = numInv + (printConfig.prescriptions && targetPrescriptions.length > 0 ? 1 : 0);
+  const numPlan = numRx + (printConfig.treatmentPlan && targetPlans.length > 0 ? 1 : 0);
+  const numWork = numPlan + (printConfig.workdone && targetWorkdone.length > 0 ? 1 : 0);
+  const numBill = numWork + (printConfig.billing ? 1 : 0);
+
   return (
     <div className="space-y-6 font-sans text-xs">
       {/* 1. TOP EXECUTIVE HEADER */}
@@ -761,7 +770,7 @@ ${liveDossierUrl}`;
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <User className="size-3.5" />
-                      1. Patient Registration &amp; Demographic Profile
+                      {numDemo}. Patient Registration &amp; Demographic Profile
                     </h3>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                       <p><span className="text-slate-500">Reg ID:</span> <strong className="font-mono font-bold text-slate-900">{viewingPatient.registrationId}</strong></p>
@@ -785,10 +794,10 @@ ${liveDossierUrl}`;
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center justify-between">
                       <span className="flex items-center gap-1.5">
                         <Stethoscope className="size-3.5" />
-                        2. Clinical Examination &amp; FDI Odontogram Findings
+                        {numExam}. Clinical Examination &amp; FDI Odontogram Findings
                       </span>
                       {targetExam.date && (
-                        <span className="font-mono text-[10px] text-slate-600 font-semibold">Exam Date: {targetExam.date}</span>
+                        <span className="font-mono text-[10px] bg-slate-100 border border-slate-200 px-2 py-0.5 rounded text-slate-700 font-bold">{targetExam.date}</span>
                       )}
                     </h3>
                     <div className="space-y-1 text-xs leading-relaxed">
@@ -850,7 +859,7 @@ ${liveDossierUrl}`;
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <FolderArchive className="size-3.5" />
-                      3. Diagnostic Investigations &amp; Scans
+                      {numInv}. Diagnostic Investigations &amp; Scans
                     </h3>
                     <div className="space-y-2">
                       {targetReports.map((rep, i) => (
@@ -882,13 +891,16 @@ ${liveDossierUrl}`;
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <FileText className="size-3.5" />
-                      4. Prescriptions Log (Rx)
+                      {numRx}. Prescriptions Log (Rx)
                     </h3>
                     {targetPrescriptions.map((pres, i) => {
                       const items = pres.items || (pres as any).medicines || [];
                       return (
                         <div key={i} className="space-y-1">
-                          <p className="font-bold text-[10px] text-slate-600 uppercase">Issued on: {pres.date}</p>
+                          <div className="flex justify-between items-center mb-1">
+                            <span className="font-bold text-[10px] text-slate-600 uppercase">Medication List:</span>
+                            <span className="font-mono text-[10px] bg-slate-100 border border-slate-200 px-2 py-0.5 rounded text-slate-700 font-bold">{pres.date}</span>
+                          </div>
                           <table className="w-full text-left border-collapse border border-slate-400 text-xs">
                             <thead>
                               <tr style={{ backgroundColor: "#ffffff" }}>
@@ -923,7 +935,7 @@ ${liveDossierUrl}`;
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <FlaskConical className="size-3.5" />
-                      5. Treatment Plans &amp; Estimations
+                      {numPlan}. Treatment Plans &amp; Estimations
                     </h3>
                     {targetPlans.map((tp, i) => {
                       const procs = tp.patientPreferredProcedures || tp.procedures || tp.items || [];
@@ -967,28 +979,38 @@ ${liveDossierUrl}`;
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <CheckSquare className="size-3.5" />
-                      6. Workdone &amp; Clinical Procedures Performed
+                      {numWork}. Completed Treatments &amp; Procedure Log
                     </h3>
-                    <table className="w-full text-left border-collapse border border-slate-400 text-xs">
-                      <thead>
-                        <tr style={{ backgroundColor: "#ffffff" }}>
-                          <th className="p-1 w-28 border border-slate-400 font-bold text-slate-900">Date</th>
-                          <th className="p-1 border border-slate-400 font-bold text-slate-900">Clinical Procedures Executed</th>
-                          <th className="p-1 w-28 text-center border border-slate-400 font-bold text-slate-900">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {targetWorkdone.map((w, i) => (
-                          <tr key={i} style={{ backgroundColor: "#ffffff" }}>
-                            <td className="p-1 font-mono text-slate-700 font-medium border border-slate-400">{w.date}</td>
-                            <td className="p-1 font-semibold text-slate-900 border border-slate-400">
-                              {(w as any).procedures || (w as any).procedureDone || (w as any).procedureName || "—"}
-                            </td>
-                            <td className="p-1 font-bold text-center text-slate-900 border border-slate-400">{w.status}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                    <div className="space-y-2.5 pt-1">
+                      {targetWorkdone.map((w, i) => {
+                        const rawProc = (w.procedureDone || (w as any).procedures || (w as any).procedureName || "Dental Procedure");
+                        
+                        // 🌟 SQA FIX: Extract headings dynamically to make them bold and break lines
+                        let formattedProc = rawProc;
+                        formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10.5px]'>$1</strong> ");
+                        formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10.5px]'>$1</strong>\n");
+                        formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10.5px]'>$1</strong>\n");
+                        
+                        formattedProc = formattedProc.replace(/ • /g, "\n• ");
+
+                        return (
+                          <div key={i} className="text-[10.5px] bg-slate-50 p-2.5 rounded-lg border border-slate-200 break-inside-avoid">
+                            <div className="flex justify-between items-center border-b border-slate-200/80 pb-1 mb-1.5">
+                              <span className="font-extrabold text-blue-900 text-[11px]">
+                                Tooth #{w.toothNo || w.tooth_no || "General"}
+                              </span>
+                              <span className="font-mono text-slate-500 font-bold bg-white px-2 py-0.5 rounded border border-slate-200">
+                                {w.date}
+                              </span>
+                            </div>
+                            <div 
+                              className="whitespace-pre-wrap leading-relaxed text-slate-700"
+                              dangerouslySetInnerHTML={{ __html: formattedProc.trim() }}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
                 {/* 7. Billing & Receipts */}
@@ -996,7 +1018,7 @@ ${liveDossierUrl}`;
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-2 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <Receipt className="size-3.5" />
-                      7. Financial Statement &amp; Receipts Ledger
+                      {numBill}. Financial Statement &amp; Receipts Ledger
                     </h3>
                     {targetBills.length > 0 ? (
                       targetBills.map((b, i) => {

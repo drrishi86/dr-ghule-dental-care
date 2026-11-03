@@ -4839,26 +4839,44 @@ function WorkdoneClientOnly() {
                 gender: (safePts.find((p) => String(p?.id) === String(viewingRecord.patientId)))?.gender,
               }}
               issueDate={viewingRecord.date}
-              episodeId={viewingRecord.episodeId}
+              episodeId={undefined} // 🌟 SQA FIX: Removed internal Case/Episode ID from patient-facing print
             >
               <div className="space-y-3 pt-2 text-xs text-slate-850">
-                <div className="py-1 border-y border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent">
-                  Operative Work Done &amp; Treatment Summary
+                <div className="py-1 border-y border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent flex justify-between px-2">
+                  <span>OPERATIVE WORK DONE &amp; TREATMENT SUMMARY</span>
+                  <span className="font-mono font-bold">DATE: {viewingRecord.date}</span>
                 </div>
 
-                <div className="space-y-2 py-1 text-slate-800">
-                  <p>
-                    <strong className="text-slate-900 font-bold">Tooth / Region:</strong>{" "}
-                    <span className="font-mono font-bold text-blue-800">
+                <div className="space-y-3 py-1 text-slate-800">
+                  <div className="flex items-center gap-2 border-b border-slate-200 pb-1 mb-2">
+                    <strong className="text-slate-900 font-bold uppercase tracking-wider text-[10px]">Tooth / Region:</strong>{" "}
+                    <span className="font-mono font-extrabold text-blue-900 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 text-[11px]">
                       {viewingRecord.toothNo ? `#${viewingRecord.toothNo}` : "General / Multiple"}
                     </span>
-                  </p>
+                  </div>
+                  
                   <div>
-                    <strong className="text-slate-900 font-bold block mb-1">
+                    <strong className="text-slate-900 font-extrabold uppercase tracking-wider block mb-1.5 text-[10px]">
                       Procedure Performed &amp; Clinical Notes:
                     </strong>
-                    <div className="p-3 border border-slate-300 rounded-lg whitespace-pre-wrap leading-relaxed font-medium bg-transparent text-slate-900">
-                      {viewingRecord.procedureDone || "—"}
+                    <div className="p-3.5 border border-slate-300 rounded-xl bg-slate-50/50 shadow-inner">
+                      {(() => {
+                        const rawProc = viewingRecord.procedureDone || "—";
+                        // 🌟 Extract headings dynamically to make them bold and break lines
+                        let formattedProc = rawProc;
+                        formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "\n<strong class='text-slate-900 font-black uppercase text-[10.5px]'>$1</strong> ");
+                        formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10.5px]'>$1</strong>\n");
+                        formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10.5px]'>$1</strong>\n");
+                        
+                        formattedProc = formattedProc.replace(/ • /g, "\n• ");
+
+                        return (
+                          <div 
+                            className="whitespace-pre-wrap leading-relaxed text-slate-800 text-[11px]"
+                            dangerouslySetInnerHTML={{ __html: formattedProc.trim() }}
+                          />
+                        );
+                      })()}
                     </div>
                   </div>
                 </div>
