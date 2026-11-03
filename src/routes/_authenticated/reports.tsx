@@ -702,11 +702,10 @@ export function ReportsPage() {
         </div>
       </div>
 
-      {/* 4. UPLOAD / EDIT DIAGNOSTIC REPORT MODAL (PERMANENTLY FIXED HEIGHT & TABS) */}
+      {/* 4. UPLOAD / EDIT DIAGNOSTIC REPORT MODAL */}
       {isUploadModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-1 sm:p-2">
-          {/* Lock the modal height so it NEVER expands or shrinks */}
-          <div className="w-[99vw] max-w-[99vw] h-[96vh] rounded-3xl bg-card p-3 shadow-2xl border border-border flex flex-col overflow-hidden text-xs font-sans">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-6xl max-h-[92vh] rounded-3xl bg-white p-4 sm:p-5 shadow-2xl border border-slate-200 flex flex-col overflow-hidden text-xs font-sans">
 
             {/* Phase 3 Time Machine Banner */}
             {isHistoricalReadOnly && (
@@ -854,15 +853,54 @@ export function ReportsPage() {
               </div>
             </div>
 
-            {/* 🌟 3. INDEPENDENT NOTES BOX (FLEX-1 SCROLLABLE AREA - PREVENTS MODAL RESIZING) */}
-            <div className={`flex-1 overflow-y-auto min-h-0 pr-0.5 py-2 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
+            {/* 🌟 3. INDEPENDENT NOTES BOX */}
+            <div className={`flex-1 overflow-y-auto pr-1 py-1 space-y-2 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
               {reportType === "IOPA" && (
-        <IopaInterpretationWidget
-          onChange={(compiledSummary: string) => {
-            setReportNotesByType((prev) => ({ ...prev, IOPA: compiledSummary }));
-          }}
-        />
-      )}
+                <div className="space-y-2">
+                  {/* Tooth Selection Header for Multi-tooth IOPA */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-blue-50/80 rounded-xl border border-blue-200">
+                    <div className="flex items-center gap-2">
+                      <span className="font-extrabold text-[11px] text-blue-950 uppercase tracking-wider">
+                        🦷 Target Tooth / Region:
+                      </span>
+                      <input
+                        type="text"
+                        placeholder="Tooth # (e.g. 14, 16, 26)"
+                        value={reportNotesByType.IOPA_Tooth || ""}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setReportNotesByType((prev) => {
+                            const currentNote = prev.IOPA || "";
+                            const cleanNote = currentNote.replace(/^\[Tooth #[^\]]+\]\s*/i, "");
+                            const newToothTag = val.trim() ? `[Tooth #${val.trim()}] ` : "";
+                            return {
+                              ...prev,
+                              IOPA_Tooth: val,
+                              IOPA: `${newToothTag}${cleanNote}`,
+                            };
+                          });
+                        }}
+                        className="rounded-lg border border-blue-300 bg-white px-2.5 py-1 text-xs font-mono font-bold text-blue-900 outline-none w-44 shadow-inner"
+                      />
+                    </div>
+                    <div className="flex items-center gap-1 text-[10px] text-blue-700 font-semibold">
+                      <span>कॉमा (,) देऊन एकापेक्षा जास्त दात टाका (उदा. 16, 26, 46)</span>
+                    </div>
+                  </div>
+
+                  <IopaInterpretationWidget
+                    onChange={(compiledSummary: string) => {
+                      setReportNotesByType((prev) => {
+                        const toothPrefix = prev.IOPA_Tooth?.trim() ? `[Tooth #${prev.IOPA_Tooth.trim()}] ` : "";
+                        return {
+                          ...prev,
+                          IOPA: `${toothPrefix}${compiledSummary}`.trim(),
+                        };
+                      });
+                    }}
+                  />
+                </div>
+              )}
 
               {reportType === "OPG" && (
                 <OpgInterpretationWidget
@@ -975,8 +1013,8 @@ export function ReportsPage() {
                 )}
               </div>
 
-              {/* Action Buttons - Always Visible at the Bottom */}
-              <div className="flex items-center justify-between border-t border-slate-200 pt-2 mt-1.5 gap-2">
+              {/* Action Buttons - Safe from Bottom-Right Mic Overlay */}
+              <div className="flex flex-col sm:flex-row items-center justify-between border-t border-slate-200 pt-2.5 mt-2 gap-3 sm:pr-48">
                 <button
                   type="button"
                   onClick={() => {
@@ -993,7 +1031,7 @@ export function ReportsPage() {
                   <button
                     type="button"
                     onClick={() => setIsUploadModalOpen(false)}
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer shadow-2xs"
+                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer shadow-2xs"
                   >
                     Cancel
                   </button>
@@ -1003,7 +1041,7 @@ export function ReportsPage() {
                       <button
                         type="button"
                         onClick={() => handleSaveReport(false)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4 py-1.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4.5 py-2 text-xs font-bold text-white hover:bg-black cursor-pointer shadow-sm transition"
                       >
                         <Save className="size-3.5" />
                         Save Report
@@ -1011,13 +1049,13 @@ export function ReportsPage() {
                       <button
                         type="button"
                         onClick={() => handleSaveReport(true)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4.5 py-1.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer transition"
                       >
                         Save &amp; Prescription →
                       </button>
                     </>
                   ) : (
-                    <div className="px-4 py-1.5 bg-slate-100 text-slate-500 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-2">
+                    <div className="px-4 py-2 bg-slate-100 text-slate-500 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-2">
                       <FolderOpen className="size-3.5" />
                       Report Locked (Historical Archive)
                     </div>
