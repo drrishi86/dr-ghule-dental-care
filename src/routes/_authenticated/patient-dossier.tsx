@@ -28,6 +28,7 @@ export default function PatientDossierPage() {
   const [activeTab, setActiveTab] = useState<
     "clinical" | "reports" | "prescriptions" | "plans" | "consents" | "workdone" | "billing" | "labs"
   >("clinical");
+  
   // Patient Module Data States
   const [clinicalRecords, setClinicalRecords] = useState<any[]>([]);
   const [reports, setReports] = useState<any[]>([]);
@@ -104,6 +105,24 @@ export default function PatientDossierPage() {
       console.error("Error loading patient records:", e);
     }
   };
+
+  // 🌟 SQA FIX: Auto-Sync Clinical & Report Data across Tabs in real-time
+  useEffect(() => {
+    if (selectedPatient) {
+      handleSelectPatient(selectedPatient);
+    }
+    const handleStorageChange = () => {
+      if (selectedPatient) handleSelectPatient(selectedPatient);
+    };
+    window.addEventListener("clinic_charted_teeth_changed", handleStorageChange);
+    window.addEventListener("clinic_active_patient_changed", handleStorageChange);
+    window.addEventListener("clinic_reports_changed", handleStorageChange);
+    return () => {
+      window.removeEventListener("clinic_charted_teeth_changed", handleStorageChange);
+      window.removeEventListener("clinic_active_patient_changed", handleStorageChange);
+      window.removeEventListener("clinic_reports_changed", handleStorageChange);
+    };
+  }, [selectedPatient?.id]);
 
   // Direct Module Navigation Helpers
   const triggerEditClinical = (recId: string) => {
@@ -241,53 +260,85 @@ export default function PatientDossierPage() {
 
       {selectedPatient ? (
         <>
-          {/* Patient Profile Header (Avatar Removed, One below the other) */}
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-xs flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-1">
-              <h2 className="text-base sm:text-lg font-black text-slate-900 leading-tight">
-                {selectedPatient.name}
-              </h2>
-              <div className="text-xs font-medium text-slate-600">
-                {selectedPatient.age ? `${selectedPatient.age} yrs` : ""} {selectedPatient.gender ? `· ${selectedPatient.gender}` : ""}
-              </div>
-              <div className="flex items-center gap-1.5 font-mono text-xs text-slate-700 font-semibold">
-                <Phone className="size-3.5 text-slate-400" />
-                <span>{selectedPatient.mobile || "No Mobile"}</span>
-              </div>
-              <div className="pt-0.5">
-                <span className="inline-block bg-blue-50 text-blue-700 text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border border-blue-100">
+          {/* 🌟 SQA FIX: Uniformly distributed Single-Line Patient Profile, Change Patient & Case Selector */}
+          <div className="bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-xs flex flex-wrap items-center justify-between gap-3 mb-2">
+            
+            {/* 1. Patient Profile Details */}
+            <div className="flex-1 min-w-[240px] flex items-center gap-2 flex-wrap border-r border-slate-100 pr-3">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 shrink-0">
+                Patient Profile:
+              </span>
+              <div className="flex items-center gap-2">
+                <span className="font-extrabold text-sm text-primary">{selectedPatient.name}</span>
+                <span className="font-mono text-muted-foreground text-[10px] bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
                   ID: {selectedPatient.registrationId}
                 </span>
+                <span className="text-slate-600 font-semibold text-xs whitespace-nowrap">
+                  ({selectedPatient.age}y · {selectedPatient.gender} · 📞 {selectedPatient.mobile || "—"})
+                </span>
               </div>
-              {selectedPatient.address && (
-                <div className="flex items-center gap-1 text-[11px] text-slate-500 pt-0.5">
-                  <MapPin className="size-3 text-slate-400" />
-                  <span>{selectedPatient.address}</span>
-                </div>
-              )}
             </div>
 
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Outstanding Balance
-                </span>
-                <span className={`text-base font-black font-mono ${
-                  Number(selectedPatient.outstandingBalance || 0) > 0 ? "text-rose-600" : "text-emerald-600"
-                }`}>
-                  ₹{Number(selectedPatient.outstandingBalance || 0).toLocaleString("en-IN")}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsPrintModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs hover:bg-black transition shadow-xs cursor-pointer"
-                title="Print Patient Case Summary"
+            {/* 2. Change Patient Dropdown */}
+            <div className="flex-1 min-w-[200px] flex items-center gap-1.5 bg-slate-50 px-2.5 py-1.5 rounded-xl border border-slate-200 shadow-inner">
+              <span className="text-[10px] font-bold uppercase text-slate-500 shrink-0">Change:</span>
+              <select
+                value={selectedPatient.id}
+                onChange={(e) => {
+                  const pat = patients.find(p => String(p.id) === String(e.target.value));
+                  if (pat) handleSelectPatient(pat);
+                }}
+                className="bg-transparent text-xs font-semibold outline-none cursor-pointer w-full text-slate-700"
               >
-                <Printer className="size-3.5 text-amber-400" />
-                <span>Print Dossier</span>
-              </button>
+                {patients.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.registrationId})
+                  </option>
+                ))}
+              </select>
             </div>
+
+            {/* 3. Active Episode / Case Selector */}
+            <div className="flex-1 min-w-[220px] flex items-center gap-1.5 bg-amber-50 px-2.5 py-1.5 rounded-xl border border-amber-300 shadow-inner">
+              <span className="text-[10px] font-bold uppercase text-amber-900 shrink-0">Case:</span>
+              <select
+                value={typeof window !== "undefined" ? localStorage.getItem("clinic_active_episode_id") || "" : ""}
+                onChange={(e) => {
+                  if (typeof window !== "undefined") {
+                    localStorage.setItem("clinic_active_episode_id", e.target.value);
+                    window.dispatchEvent(new Event("storage"));
+                  }
+                }}
+                className="bg-transparent text-xs font-bold text-amber-950 outline-none cursor-pointer w-full"
+              >
+                <option value="">🟢 ACTIVE: 1st Visit - Initial Consultation</option>
+                <option value="legacy">-- Legacy / Global File --</option>
+              </select>
+            </div>
+            
+            {/* Outstanding Balance */}
+            <div className="text-right pl-3">
+              <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">
+                Balance Due
+              </span>
+              <span className={`text-sm font-black font-mono ${
+                Number(selectedPatient.outstandingBalance || 0) > 0 ? "text-rose-600" : "text-emerald-600"
+              }`}>
+                ₹{Number(selectedPatient.outstandingBalance || 0).toLocaleString("en-IN")}
+              </span>
+            </div>
+          </div>
+          
+          <div className="flex justify-end mb-4">
+            <button
+              type="button"
+              onClick={() => setIsPrintModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs hover:bg-black transition shadow-xs cursor-pointer"
+              title="Print Patient Case Summary"
+            >
+              <Printer className="size-3.5 text-amber-400" />
+              <span>Print Complete Dossier</span>
+            </button>
           </div>
 
           {/* Module Navigation Tabs - Full Width Single Line 8-Column Grid */}
@@ -593,7 +644,7 @@ export default function PatientDossierPage() {
             {activeTab === "workdone" && (
               <div className="space-y-3">
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  Clinical Workdone & Procedure History
+                  {idxWork}. Clinical Workdone & Procedure History
                 </h3>
                 {workdone.length === 0 ? (
                   <p className="text-xs text-slate-400 py-16 text-center font-medium">No clinical procedures logged yet.</p>
@@ -602,13 +653,6 @@ export default function PatientDossierPage() {
                     const toothDisplay = w.toothNo || w.tooth_no;
                     const mainProcedure = w.procedureDone || w.procedure_done || "Dental Procedure";
                     
-                    // Bullet points sut-sutit lines madhe split karne
-                    const detailLines = mainProcedure
-                      .split("\n")
-                      .flatMap((line: string) => line.split(" • "))
-                      .map((l: string) => l.trim())
-                      .filter(Boolean);
-
                     return (
                       <div key={w.id} className="p-4 rounded-xl border border-slate-200 bg-white space-y-2.5 text-xs shadow-2xs">
                         <div className="flex flex-wrap justify-between items-center border-b border-slate-100 pb-2 gap-2">
@@ -746,7 +790,7 @@ export default function PatientDossierPage() {
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
                           <span className="font-extrabold text-slate-900 text-sm">
-                            {lab.prosthesisType || "Dental Crown / Bridge"}
+                            {lab.prosthesisType || (lab as any).prosthesis_type || (lab as any).prosthesis || "Dental Crown / Bridge"}
                           </span>
                           <span className="font-mono text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded border border-blue-100 text-[11px]">
                             #{lab.toothNo || "General"}
@@ -890,7 +934,7 @@ export default function PatientDossierPage() {
                             <div className="grid grid-cols-2 gap-2 text-[10px]">
                               {labOrders.map((l, i) => (
                                 <div key={i} className="border border-slate-200 p-1.5 rounded">
-                                  <p className="font-bold text-slate-900">{l.prosthesisType} (#{l.toothNo || "Gen"})</p>
+                                  <p className="font-bold text-slate-900">{l.prosthesisType || (l as any).prosthesis_type || (l as any).prosthesis} (#{l.toothNo || "Gen"})</p>
                                   <p className="text-slate-600">Lab: {l.labName} | Shade: {l.shade || "A2"} | Status: {l.status}</p>
                                 </div>
                               ))}

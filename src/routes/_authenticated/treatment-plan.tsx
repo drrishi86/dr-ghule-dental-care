@@ -194,7 +194,6 @@ const ALL_PROTOCOL_PRESETS: { label: string; procedure: string }[] = [
 
 const DEFAULT_PROCEDURES: { name: string; cost: number }[] = [
   { name: "No Treatment Needed", cost: 0 },
-  { name: "Consultation", cost: 200 },
   { name: "IOPA Radiograph", cost: 200 },
   { name: "Scaling", cost: 1000 },
   { name: "SDF Application", cost: 500 },
@@ -1520,76 +1519,78 @@ function TreatmentPlanClientOnly() {
             </div>
             <div className={`p-5 space-y-5 overflow-y-auto ${isHistoricalReadOnly ? "opacity-90" : ""}`}>
               {/* 🌟 1. CONCISE SINGLE-LINE HERO STRIP (PROPERLY DISTRIBUTED) */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 flex flex-wrap items-center justify-between gap-3 shadow-2xs text-xs">
-                {/* Patient Profile Details */}
-                <div className="flex items-center gap-2 flex-wrap min-w-[220px]">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
-                    Selected Patient:
+              {/* 🌟 SQA FIX: Uniformly distributed Single-Line Patient Profile, Change Patient & Case Selector */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs text-xs">
+                
+                {/* 1. Patient Profile Details */}
+                <div className="flex-1 min-w-[240px] flex items-center gap-2 flex-wrap border-r border-slate-200 pr-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 shrink-0">
+                    Patient Profile:
                   </span>
                   {activePatient ? (
-                    <>
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-extrabold text-sm text-primary">{activePatient.name}</span>
                       <span className="font-mono text-muted-foreground text-[10px] bg-white px-2 py-0.5 rounded border border-slate-200">
-                        {activePatient.registrationId}
+                        ID: {activePatient.registrationId}
                       </span>
-                      <span className="text-slate-600 font-semibold text-xs">
-                        · {activePatient.age}y · {activePatient.gender}
+                      <span className="text-slate-600 font-semibold text-xs whitespace-nowrap">
+                        ({activePatient.age}y · {activePatient.gender})
                       </span>
-                    </>
+                    </div>
                   ) : (
                     <span className="text-rose-600 font-bold">No patient locked in</span>
                   )}
                 </div>
 
-                {/* Change Patient & Case Selector in Same Line */}
-                <div className="flex items-center gap-2 flex-wrap">
-                  <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-slate-300 shadow-2xs">
-                    <span className="text-[10px] font-bold uppercase text-slate-500">Change:</span>
+                {/* 2. Change Patient Dropdown */}
+                <div className="flex-1 min-w-[200px] flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-slate-300 shadow-inner">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 shrink-0">Change:</span>
+                  <select
+                    value={selectedPatientId}
+                    onChange={(e) => handlePatientSelectChange(e.target.value)}
+                    className="bg-transparent text-xs font-semibold outline-none cursor-pointer w-full text-slate-700 truncate"
+                  >
+                    <option value="">-- Choose Patient --</option>
+                    {patients.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({p.registrationId})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* 3. Active Episode / Case Selector */}
+                {selectedPatientId && (
+                  <div className="flex-1 min-w-[220px] flex items-center gap-1.5 bg-amber-50 px-2.5 py-1.5 rounded-xl border border-amber-300 shadow-inner">
+                    <span className="text-[10px] font-bold uppercase text-amber-900 shrink-0">Case:</span>
                     <select
-                      value={selectedPatientId}
-                      onChange={(e) => handlePatientSelectChange(e.target.value)}
-                      className="bg-transparent text-xs font-semibold outline-none cursor-pointer max-w-[190px] truncate"
+                      value={currentEpisodeId || "legacy"}
+                      onChange={(e) => {
+                        const val = e.target.value === "legacy" ? null : e.target.value;
+                        setCurrentEpisodeId(val);
+                        setActiveEpisodeId(val);
+                      }}
+                      className="bg-transparent text-xs font-bold text-amber-950 outline-none cursor-pointer w-full truncate"
                     >
-                      <option value="">-- Choose Patient --</option>
-                      {patients.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} ({p.registrationId})
+                      {Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
+                        <option value="">🟢 ACTIVE: 1st Visit - Initial Consultation</option>
+                      )}
+                      {Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).map((ep) => (
+                        <option key={ep.id} value={ep.id}>
+                          {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 30)}
                         </option>
                       ))}
+                      <option value="legacy">-- Legacy / Global File --</option>
                     </select>
                   </div>
-
-                  {selectedPatientId && (
-                    <div className="flex items-center gap-1.5 bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-300 shadow-2xs">
-                      <span className="text-[10px] font-bold uppercase text-amber-900">Case:</span>
-                      <select
-                        value={currentEpisodeId || ""}
-                        onChange={(e) => {
-                          setCurrentEpisodeId(e.target.value);
-                          setActiveEpisodeId(e.target.value);
-                        }}
-                        className="bg-transparent text-xs font-bold text-amber-950 outline-none cursor-pointer max-w-[220px] truncate"
-                      >
-                        {Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
-                          <option value="">🟢 ACTIVE: 1st Visit - Initial Consultation</option>
-                        )}
-                        {Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).map((ep) => (
-                          <option key={ep.id} value={ep.id}>
-                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 30)}
-                          </option>
-                        ))}
-                        <option value="">-- Legacy / Global File --</option>
-                      </select>
-                    </div>
-                  )}
-
-                  {activeAutofetchedTeethList.length > 0 && (
-                    <div className="bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg text-indigo-900 text-[11px] font-bold flex items-center gap-1 shadow-2xs">
-                      <Layers className="size-3 text-indigo-600 shrink-0" />
-                      <span>Charted: {activeAutofetchedTeethList.map((t) => `#${t}`).join(", ")}</span>
-                    </div>
-                  )}
-                </div>
+                )}
+                
+                {activeAutofetchedTeethList.length > 0 && (
+                  <div className="bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg text-indigo-900 text-[11px] font-bold flex items-center gap-1 shadow-2xs ml-auto">
+                    <Layers className="size-3 text-indigo-600 shrink-0" />
+                    <span>Charted: {activeAutofetchedTeethList.map((t) => `#${t}`).join(", ")}</span>
+                  </div>
+                )}
               </div>
 
               <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3 space-y-2 shadow-2xs">

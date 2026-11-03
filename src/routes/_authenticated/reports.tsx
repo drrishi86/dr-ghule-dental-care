@@ -736,85 +736,84 @@ export function ReportsPage() {
             {/* Top Fixed Area: Patient Selection & Tabs (Shrink-0 prevents them from moving) */}
             <div className={`shrink-0 space-y-1.5 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
               {/* 🌟 1. CONCISE SINGLE-LINE HERO STRIP: PATIENT, CHANGE PATIENT & CASE EPISODE */}
-              <div className="rounded-xl border border-border bg-slate-50 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shadow-2xs text-xs">
-                {/* Selected Patient Profile */}
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
-                    Selected Patient:
+              {/* 🌟 SQA FIX: Uniformly distributed Single-Line Patient Profile, Change Patient & Case Selector */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs text-xs">
+                
+                {/* 1. Patient Profile Details */}
+                <div className="flex-1 min-w-[240px] flex items-center gap-2 flex-wrap border-r border-slate-200 pr-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 shrink-0">
+                    Patient Profile:
                   </span>
                   {activePatient ? (
-                    <>
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-extrabold text-sm text-primary">{activePatient.name}</span>
-                      <span className="font-mono text-muted-foreground text-[10px] bg-white px-2 py-0.5 rounded border border-border/80">
-                        {activePatient.registrationId}
+                      <span className="font-mono text-muted-foreground text-[10px] bg-white px-2 py-0.5 rounded border border-slate-200">
+                        ID: {activePatient.registrationId}
                       </span>
-                      <span className="text-slate-600 font-semibold text-xs">
-                        · {activePatient.age}y · {activePatient.gender}
+                      <span className="text-slate-600 font-semibold text-xs whitespace-nowrap">
+                        ({activePatient.age}y · {activePatient.gender})
                       </span>
-                    </>
+                    </div>
                   ) : (
                     <span className="text-rose-600 font-bold">No patient locked in</span>
                   )}
                 </div>
 
-                {/* Change Patient & Case Selector in Same Line */}
-                <div className="flex items-center gap-2 flex-wrap">
-                  <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-slate-300 shadow-2xs">
-                    <span className="text-[10px] font-bold uppercase text-slate-500">Change:</span>
+                {/* 2. Change Patient Dropdown */}
+                <div className="flex-1 min-w-[200px] flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-slate-300 shadow-inner">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 shrink-0">Change:</span>
+                  <select
+                    value={selectedPatientId}
+                    onChange={(e) => {
+                      setSelectedPatientId(e.target.value);
+                      setActivePatientId(e.target.value);
+                      if (typeof window !== "undefined") localStorage.setItem("clinic_active_patient_id", e.target.value);
+                      const patEps = episodes.filter(ep => String(ep.patientId) === String(e.target.value));
+                      const activeEp = patEps.find(ep => ep.status === "Active") || patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
+                      if (activeEp) {
+                        setCurrentEpisodeId(activeEp.id);
+                        setActiveEpisodeId(activeEp.id);
+                      } else {
+                        setCurrentEpisodeId(null);
+                        setActiveEpisodeId(null);
+                      }
+                    }}
+                    className="bg-transparent text-xs font-semibold outline-none cursor-pointer w-full text-slate-700 truncate"
+                  >
+                    <option value="">-- Choose Patient --</option>
+                    {patients.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({p.registrationId})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* 3. Active Episode / Case Selector */}
+                {selectedPatientId && (
+                  <div className="flex-1 min-w-[220px] flex items-center gap-1.5 bg-amber-50 px-2.5 py-1.5 rounded-xl border border-amber-300 shadow-inner">
+                    <span className="text-[10px] font-bold uppercase text-amber-900 shrink-0">Case:</span>
                     <select
-                      value={selectedPatientId}
+                      value={currentEpisodeId || "legacy"}
                       onChange={(e) => {
-                        setSelectedPatientId(e.target.value);
-                        setActivePatientId(e.target.value);
-                        if (typeof window !== "undefined") {
-                          localStorage.setItem("clinic_active_patient_id", e.target.value);
-                        }
-                        const patEps = episodes.filter(ep => String(ep.patientId) === String(e.target.value));
-                        const activeEp = patEps.find(ep => ep.status === "Active") ||
-                          patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
-                        if (activeEp) {
-                          setCurrentEpisodeId(activeEp.id);
-                          setActiveEpisodeId(activeEp.id);
-                        } else {
-                          setCurrentEpisodeId(null);
-                          setActiveEpisodeId(null);
-                        }
+                        const val = e.target.value === "legacy" ? null : e.target.value;
+                        setCurrentEpisodeId(val);
+                        setActiveEpisodeId(val);
                       }}
-                      className="bg-transparent text-xs font-semibold outline-none cursor-pointer max-w-[180px] truncate"
+                      className="bg-transparent text-xs font-bold text-amber-950 outline-none cursor-pointer w-full truncate"
                     >
-                      <option value="">-- Choose Patient --</option>
-                      {patients.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} ({p.registrationId})
+                      {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
+                        <option value="">🟢 ACTIVE: 1st Visit - Initial Consultation</option>
+                      )}
+                      {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => (
+                        <option key={ep.id} value={ep.id}>
+                          {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 26)}
                         </option>
                       ))}
+                      <option value="legacy">-- Legacy / Global File --</option>
                     </select>
                   </div>
-
-                  {selectedPatientId && (
-                    <div className="flex items-center gap-1.5 bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-300 shadow-2xs">
-                      <span className="text-[10px] font-bold uppercase text-amber-900">Case:</span>
-                      <select
-                        value={currentEpisodeId || ""}
-                        onChange={(e) => {
-                          setCurrentEpisodeId(e.target.value);
-                          setActiveEpisodeId(e.target.value);
-                        }}
-                        className="bg-transparent text-xs font-bold text-amber-950 outline-none cursor-pointer max-w-[200px] truncate"
-                      >
-                        {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
-                          <option value="">🟢 ACTIVE: 1st Visit - Initial Consultation</option>
-                        )}
-                        {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => (
-                          <option key={ep.id} value={ep.id}>
-                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 26)}
-                          </option>
-                        ))}
-                        <option value="">-- Legacy / Global File --</option>
-                      </select>
-                    </div>
-                  )}
-                </div>
+                )}
               </div>
 
               {/* 🌟 2. REPORT TYPE SELECTOR (100% HORIZONTAL FIXED ROW - NEVER JUMPS) */}
