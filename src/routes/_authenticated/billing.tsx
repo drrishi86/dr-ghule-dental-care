@@ -363,7 +363,6 @@ function BillingClientOnly() {
       relevantReceipts = Array.isArray(targetBill.receipts) ? targetBill.receipts.filter(Boolean) : [];
     }
 
-    // 🌟 SQA FIX: Capture initial untracked payments (like Rs 200 consultation) even if new receipts exist, ensuring total paid matches history
     const priorBPaid = Number(targetBill?.paidAmount || (targetBill as any)?.paid_amount || 0);
     const sumOfReceipts = relevantReceipts.reduce((s, r) => s + (Number(r.amount) || 0), 0);
     
@@ -785,7 +784,6 @@ function BillingClientOnly() {
           try { localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(safePlans)); } catch { }
         }
 
-        // 🌟 BUG FIX: Fetch Procedures Master to prevent blank dropdowns on new devices
         const { data: procData } = await supabase
           .from("clinic_settings")
           .select("value")
@@ -1035,7 +1033,6 @@ function BillingClientOnly() {
   };
 
   const handleUpdateSplitField = (field: keyof SplitPaymentDetail, val: number) => {
-    // 🌟 SQA FIX: Strict clamping for split modes. Prevents infinite adding and clamps total to max allowable due.
     const otherSum = Object.entries(splitDetails).reduce((sum, [k, v]) => k === field ? sum : sum + Number(v), 0);
     let allowedVal = Number(val) || 0;
     
@@ -1088,14 +1085,14 @@ function BillingClientOnly() {
       alert("Please enter a valid amount.");
       return;
     }
-    // 🌟 SQA FIX: Correctly fetch ALL prior paid amounts including those recorded before a formal bill number was attached
     const episodeReceipts = Array.isArray(receipts)
       ? receipts.filter(
         (r) => r && String(r.patientId || r.patient_id) === String(fastCollectBill.patientId) &&
           (r.billNo === fastCollectBill.billNo || (r as any).bill_no === fastCollectBill.billNo || !r.billNo)
       )
       : [];
-    const priorPaid = episodeReceipts.length > 0
+    const priorPaid =
+      episodeReceipts.length > 0
         ? episodeReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0)
         : Number(fastCollectBill.paidAmount || (fastCollectBill as any).paid_amount || 0);
     const billTot = Number(fastCollectBill.totalAmount || (fastCollectBill as any).total_amount || 0);
@@ -1162,7 +1159,6 @@ function BillingClientOnly() {
 
       const activePat = patients.find(p => String(p.id) === String(fastCollectBill.patientId));
       if (activePat) {
-        // 🌟 BUG FIX: Recalculate exact balance strictly from all updated bills to prevent overpayment bleeding across unrelated bills
         const patAllBills = updatedBills.filter(b => String(b.patientId) === String(activePat.id));
         const exactTotalCharges = patAllBills.reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0);
         const exactTotalPaid = patAllBills.reduce((sum, b) => sum + (Number(b.paidAmount) || 0), 0);
@@ -1189,7 +1185,6 @@ function BillingClientOnly() {
       setFastCollectBill(null);
       syncCentralWhatsAppDispatch(fastCollectBill.patientId, newBalDue === 0 ? "cleared_receipt" : "due_reminder");
 
-      // 🌟 सर्व आर्थिक मॉड्यूल्स (Dashboard, Analysis, Ledger) त्वरित अपडेट होण्यासाठी इव्हेंट्स
       window.dispatchEvent(new Event("clinic_receipts_updated"));
       window.dispatchEvent(new Event("clinic_bills_updated"));
       window.dispatchEvent(new Event("clinic_expenses_changed"));
@@ -1356,13 +1351,11 @@ function BillingClientOnly() {
             .then(({ error }) => { if (error) console.error("Receipt save error:", error); });
         });
 
-        // 🌟 SQA FIX: Safely bind all historical and unlinked receipts to this exact bill to prevent dropped payments
         const episodeReceipts = updatedReceiptsList.filter(
           (r) => r && String(r.patientId || r.patient_id) === String(patId) &&
             (r.billNo === actualBillNo || (r as any).bill_no === actualBillNo || historicalReceipts.some(hr => hr.id === r.id) || !r.billNo)
         ).map(r => ({ ...r, billNo: actualBillNo, episodeId: currentEpisodeId || r.episodeId }));
         
-        // Re-integrate bound receipts into the master list to persist the link
         updatedReceiptsList = updatedReceiptsList.map(r => episodeReceipts.find(er => er.id === r.id) || r);
         
         const updatedEpisodePaid = episodeReceipts.reduce((s, r) => s + (Number(r?.amount) || 0), 0);
@@ -1570,6 +1563,7 @@ function BillingClientOnly() {
   const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
   const activeEp = selectedPatientId ? safeEps.find((e) => e?.id === currentEpisodeId) : null;
   const isHistoricalReadOnly = Boolean(selectedPatientId && activeEp?.status === "Closed");
+
   return (
     <div className="space-y-6 font-sans text-xs">
       {/* 1. TOP EXECUTIVE HEADER */}
@@ -1783,13 +1777,13 @@ function BillingClientOnly() {
                           <span className="text-emerald-700 font-extrabold">₹0</span>
                         )}
                       </td>
-                      <td className="px-4 py-3.5 text-center">
+                      <td className="px-4 py-3.5 text-center whitespace-nowrap">
                         {currentBalance > 0 ? (
-                          <span className="text-[10px] bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded font-bold">
+                          <span className="inline-flex items-center gap-1 text-[10px] bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-0.5 rounded-md font-bold whitespace-nowrap">
                             Pending
                           </span>
                         ) : (
-                          <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded font-bold">
+                          <span className="inline-flex items-center justify-center gap-1 text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-md font-bold whitespace-nowrap">
                             Paid ✓
                           </span>
                         )}
@@ -2017,9 +2011,7 @@ function BillingClientOnly() {
             
             <div className={`flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-white ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
               
-              {/* 🌟 SQA FIX: Uniformly distributed Single-Line Patient Profile, Change Patient & Case Selector */}
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs text-xs">
-                
                 {/* 1. Patient Profile Details */}
                 <div className="flex-1 min-w-[240px] flex items-center gap-2 flex-wrap border-r border-slate-200 pr-2">
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 shrink-0">
@@ -2063,7 +2055,7 @@ function BillingClientOnly() {
                   <div className="flex-1 min-w-[220px] flex items-center gap-1.5 bg-amber-50 px-2.5 py-1.5 rounded-xl border border-amber-300 shadow-inner">
                     <span className="text-[10px] font-bold uppercase text-amber-900 shrink-0">Case:</span>
                     <select
-                      value={currentEpisodeId || "legacy"}
+                      value={currentEpisodeId || ""}
                       onChange={(e) => {
                         const val = e.target.value === "legacy" ? null : e.target.value;
                         setCurrentEpisodeId(val);
@@ -2080,7 +2072,7 @@ function BillingClientOnly() {
                       }}
                       className="bg-transparent text-xs font-bold text-amber-950 outline-none cursor-pointer w-full truncate"
                     >
-                      {Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
+                      {(!currentEpisodeId || (Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).length === 0)) && (
                         <option value="">🟢 ACTIVE: 1st Visit - Initial Consultation</option>
                       )}
                       {Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).map((ep) => (
@@ -2337,11 +2329,16 @@ function BillingClientOnly() {
                             type="number"
                             min={0}
                             max={maxAllowablePayment}
-                            disabled={isSplitMode}
                             placeholder="₹0"
                             value={newPaymentAmount === 0 ? "" : newPaymentAmount}
-                            onChange={(e) => handlePaymentAmountChange(e.target.value)}
-                            className="w-full rounded-xl border-2 border-emerald-400 bg-emerald-50/30 px-3 py-1.5 text-base font-mono font-black outline-none focus:border-emerald-600 text-emerald-950 disabled:opacity-50"
+                            onChange={(e) => {
+                              handlePaymentAmountChange(e.target.value);
+                              const num = Number(e.target.value) || 0;
+                              if (isSplitMode) {
+                                setSplitDetails({ cash: num, upi: 0, card: 0, bank: 0 });
+                              }
+                            }}
+                            className="w-full rounded-xl border-2 border-emerald-400 bg-emerald-50/30 px-3 py-1.5 text-base font-mono font-black outline-none focus:border-emerald-600 text-emerald-950"
                           />
                         </div>
                       </div>
@@ -2684,8 +2681,9 @@ function BillingClientOnly() {
                 : [];
               const calculatedFromReceipts = billReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0);
               const totalPaid = Math.max(calculatedFromReceipts, Number(historyModalBill.paidAmount || (historyModalBill as any).paid_amount || 0));
-              
-              // 🌟 SQA FIX: If the actual total paid is higher than the receipts (e.g. from early registration/consultation fee), inject the missing receipt history so the patient ledger always matches.
+              const billTotal = Number(historyModalBill.totalAmount || (historyModalBill as any).total_amount || 0);
+              const balDue = Math.max(0, billTotal - totalPaid);
+
               if (calculatedFromReceipts < totalPaid) {
                 billReceipts.push({
                   id: `rec_init_${historyModalBill.patientId}`,
@@ -2696,8 +2694,6 @@ function BillingClientOnly() {
                 });
               }
               billReceipts.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-              const billTotal = Number(historyModalBill.totalAmount || (historyModalBill as any).total_amount || 0);
-              const balDue = Math.max(0, billTotal - totalPaid);
 
               return (
                 <div className="space-y-3">
