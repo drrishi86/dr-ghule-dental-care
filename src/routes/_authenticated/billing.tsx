@@ -363,15 +363,18 @@ function BillingClientOnly() {
       relevantReceipts = Array.isArray(targetBill.receipts) ? targetBill.receipts.filter(Boolean) : [];
     }
 
+    // 🌟 SQA FIX: Capture initial untracked payments (like Rs 200 consultation) even if new receipts exist, ensuring total paid matches history
     const priorBPaid = Number(targetBill?.paidAmount || (targetBill as any)?.paid_amount || 0);
-    if (relevantReceipts.length === 0 && priorBPaid > 0) {
-      relevantReceipts = [{
-        id: `rec_init_${patId}`,
-        receiptNo: `REC-REG-${patId.slice(-4)}`,
+    const sumOfReceipts = relevantReceipts.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    
+    if (sumOfReceipts < priorBPaid) {
+      relevantReceipts.push({
+        id: `rec_init_${patId}_${Date.now()}`,
+        receiptNo: `REC-INITIAL-${patId.slice(-4)}`,
         date: targetBill?.date || new Date().toISOString().split("T")[0],
-        amount: priorBPaid,
+        amount: priorBPaid - sumOfReceipts,
         modeOfPayment: "Cash",
-      }];
+      });
     }
 
     relevantReceipts.sort((a, b) => (a.receiptNo || "").localeCompare(b.receiptNo || ""));
@@ -1085,14 +1088,14 @@ function BillingClientOnly() {
       alert("Please enter a valid amount.");
       return;
     }
+    // 🌟 SQA FIX: Correctly fetch ALL prior paid amounts including those recorded before a formal bill number was attached
     const episodeReceipts = Array.isArray(receipts)
       ? receipts.filter(
         (r) => r && String(r.patientId || r.patient_id) === String(fastCollectBill.patientId) &&
-          (r.billNo === fastCollectBill.billNo || (r as any).bill_no === fastCollectBill.billNo)
+          (r.billNo === fastCollectBill.billNo || (r as any).bill_no === fastCollectBill.billNo || !r.billNo)
       )
       : [];
-    const priorPaid =
-      episodeReceipts.length > 0
+    const priorPaid = episodeReceipts.length > 0
         ? episodeReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0)
         : Number(fastCollectBill.paidAmount || (fastCollectBill as any).paid_amount || 0);
     const billTot = Number(fastCollectBill.totalAmount || (fastCollectBill as any).total_amount || 0);
@@ -1353,10 +1356,15 @@ function BillingClientOnly() {
             .then(({ error }) => { if (error) console.error("Receipt save error:", error); });
         });
 
+        // 🌟 SQA FIX: Safely bind all historical and unlinked receipts to this exact bill to prevent dropped payments
         const episodeReceipts = updatedReceiptsList.filter(
           (r) => r && String(r.patientId || r.patient_id) === String(patId) &&
-            (r.billNo === actualBillNo || (r as any).bill_no === actualBillNo)
-        );
+            (r.billNo === actualBillNo || (r as any).bill_no === actualBillNo || historicalReceipts.some(hr => hr.id === r.id) || !r.billNo)
+        ).map(r => ({ ...r, billNo: actualBillNo, episodeId: currentEpisodeId || r.episodeId }));
+        
+        // Re-integrate bound receipts into the master list to persist the link
+        updatedReceiptsList = updatedReceiptsList.map(r => episodeReceipts.find(er => er.id === r.id) || r);
+        
         const updatedEpisodePaid = episodeReceipts.reduce((s, r) => s + (Number(r?.amount) || 0), 0);
         const updatedBalanceDue = Math.max(0, totalAmount - updatedEpisodePaid);
 
@@ -2676,6 +2684,18 @@ function BillingClientOnly() {
                 : [];
               const calculatedFromReceipts = billReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0);
               const totalPaid = Math.max(calculatedFromReceipts, Number(historyModalBill.paidAmount || (historyModalBill as any).paid_amount || 0));
+              
+              // 🌟 SQA FIX: If the actual total paid is higher than the receipts (e.g. from early registration/consultation fee), inject the missing receipt history so the patient ledger always matches.
+              if (calculatedFromReceipts < totalPaid) {
+                billReceipts.push({
+                  id: `rec_init_${historyModalBill.patientId}`,
+                  receiptNo: `REC-INITIAL-${historyModalBill.patientId.slice(-4)}`,
+                  date: historyModalBill.date,
+                  amount: totalPaid - calculatedFromReceipts,
+                  modeOfPayment: "Cash",
+                });
+              }
+              billReceipts.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
               const billTotal = Number(historyModalBill.totalAmount || (historyModalBill as any).total_amount || 0);
               const balDue = Math.max(0, billTotal - totalPaid);
 
