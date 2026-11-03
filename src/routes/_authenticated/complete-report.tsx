@@ -747,7 +747,7 @@ ${liveDossierUrl}`;
                     gender: viewingPatient.gender,
                   }}
                   issueDate={new Date().toISOString().split("T")[0]}
-                  episodeId={currentEpisodeId || undefined}
+                  episodeId={undefined} // 🌟 SQA FIX: Removed UUID Case ID from Complete Report print header
                 />
                 {/* Standardized 2-Line Header Matching All Modules */}
                 <div className="-mt-3 mb-2.5 py-0.5 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent flex justify-between px-2 page-break-avoid">

@@ -448,17 +448,7 @@ export function AppointmentsPage() {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
     await upsertAppointmentToCloud(updated as any);
-
-    // जर स्टेटस 'Confirmed' केले तर १-क्लिक थेट WhatsApp डिस्पॅच
-    if (newStatus === "Confirmed") {
-      const pat = patients.find((p) => String(p.id) === String(app.patientId));
-      if (pat) {
-        directLaunchClinicWhatsApp(pat, "appt_confirm", {
-          appointmentDate: app.date,
-          appointmentTime: app.timeSlot,
-        });
-      }
-    }
+    // 🌟 SQA FIX: Removed automatic WhatsApp popup on status change. User will trigger it manually via the dedicated Hub button.
   };
 
   const handleConfirmAppointment = async () => {
@@ -2254,9 +2244,7 @@ export function AppointmentsPage() {
                   ))}
                 </div>
               </div>
-              {viewingAppointment.notes && (
-                <p><span className="text-muted-foreground">Notes:</span> <span>{viewingAppointment.notes}</span></p>
-              )}
+              {/* 🌟 SQA FIX: Removed long cluttered Workdone notes from Appointment Details UI */}
             </div>
 
             <div className="flex flex-col gap-2 pt-2 border-t border-border mt-2">
