@@ -812,20 +812,40 @@ export default function PatientDossierPage() {
                     </div>
                   )}
 
-                  {/* २. वर्क डन आणि उपचारांची नोंद */}
+                  {/* २. वर्क डन आणि उपचारांची नोंद (🌟 SQA FIX: Structured & Formatted Log) */}
                   {workdone.length > 0 && (
-                    <div className="space-y-1.5 border-b border-slate-200 pb-2.5">
+                    <div className="space-y-2 border-b border-slate-200 pb-3">
                       <span className="font-extrabold text-[11px] text-slate-900 uppercase block">2. Completed Treatments & Procedure Log:</span>
-                      <div className="space-y-1">
-                        {workdone.map((w, i) => (
-                          <div key={i} className="flex justify-between items-start text-[10.5px] bg-slate-50 p-1.5 rounded">
-                            <div>
-                              <span className="font-bold text-blue-900">#{w.toothNo || w.tooth_no || "General"}: </span>
-                              <span>{w.procedureDone || w.procedure_done}</span>
+                      <div className="space-y-2.5">
+                        {workdone.map((w, i) => {
+                          const rawProc = w.procedureDone || w.procedure_done || "";
+                          
+                          // 🌟 Extract headings dynamically to make them bold and break lines
+                          let formattedProc = rawProc;
+                          formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "\n\n<strong class='text-slate-900'>$1</strong> ");
+                          formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900'>$1</strong>\n");
+                          formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900'>$1</strong>\n");
+                          
+                          // Replace bullet dots with actual line breaks for cleaner reading
+                          formattedProc = formattedProc.replace(/ • /g, "\n• ");
+
+                          return (
+                            <div key={i} className="text-[10.5px] bg-slate-50 p-2.5 rounded-lg border border-slate-200 break-inside-avoid">
+                              <div className="flex justify-between items-center border-b border-slate-200/80 pb-1 mb-1.5">
+                                <span className="font-extrabold text-blue-900 text-[11px]">
+                                  Tooth #{w.toothNo || w.tooth_no || "General"}
+                                </span>
+                                <span className="font-mono text-slate-500 font-bold bg-white px-2 py-0.5 rounded border border-slate-200">
+                                  {w.date}
+                                </span>
+                              </div>
+                              <div 
+                                className="whitespace-pre-wrap leading-relaxed text-slate-700"
+                                dangerouslySetInnerHTML={{ __html: formattedProc.trim() }}
+                              />
                             </div>
-                            <span className="font-mono text-slate-500 font-semibold">{w.date}</span>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   )}
