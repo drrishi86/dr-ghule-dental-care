@@ -1158,11 +1158,19 @@ function ClinicalRecordsClientOnly() {
   // सेव्ह हँडलर
   const handleSaveClinicalRecord = async (targetDestination: "none" | "reports" | "treatment_plan" = "none") => {
     if (!selectedPatientId) {
-      alert("Please select or search a registered patient first.");
+      alert("कृपया आधी रुग्ण निवडा.");
       return;
     }
     if (!chiefComplaint.trim()) {
-      alert("Chief Complaint is mandatory (*).");
+      alert("⚠️ लक्ष द्या: 'Chief Complaint' भरणे अनिवार्य आहे (*).\n\nतुमचा इतर सर्व डेटा (HoPI, Medical History, Odontogram) सुरक्षित आहे. कृपया तक्रार नोंदवून पुन्हा सेव्ह करा.");
+      setExamActiveTab("history"); // 🌟 SQA FIX: Auto-switch to History tab without clearing other inputs
+      setTimeout(() => {
+        const ccInput = document.getElementById("clinical-chief-complaint-input");
+        if (ccInput) {
+          ccInput.focus();
+          ccInput.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }, 100);
       return;
     }
 
@@ -1811,7 +1819,11 @@ function ClinicalRecordsClientOnly() {
               </button>
               <button
                 type="button"
-                onClick={() => setExamActiveTab("odontogram")}
+                onClick={() => {
+                  setExamActiveTab("odontogram");
+                  const scrollArea = document.getElementById("clinical-exam-scroll-area");
+                  if (scrollArea) scrollArea.scrollTop = 0;
+                }}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${
                   examActiveTab === "odontogram"
                     ? "bg-indigo-600 text-white shadow-xs"
@@ -1881,7 +1893,7 @@ function ClinicalRecordsClientOnly() {
               </button>
             </div>
 
-            <div className={`flex-1 overflow-y-auto p-5 bg-slate-50/40 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
+            <div id="clinical-exam-scroll-area" className={`flex-1 overflow-y-auto p-5 bg-slate-50/40 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
               {/* 🌟 UNIVERSAL CENTRAL QUICK PILL MANAGER */}
               {isManagingPills && (
                 <div className="mb-4 p-3.5 bg-gradient-to-r from-blue-50/90 via-indigo-50/90 to-purple-50/90 rounded-2xl border-2 border-indigo-300 shadow-md space-y-2.5 animate-in fade-in">
@@ -2088,11 +2100,16 @@ function ClinicalRecordsClientOnly() {
                           </div>
                         </div>
                         <textarea
+                          id="clinical-chief-complaint-input"
                           required
                           placeholder="Click pills above to select/deselect, or type custom complaint..."
                           value={chiefComplaint}
                           onChange={(e) => setChiefComplaint(e.target.value)}
-                          className="w-full min-h-[90px] rounded-xl border border-border bg-slate-50 p-3 outline-none focus:border-primary font-medium resize-none text-xs leading-relaxed"
+                          className={`w-full min-h-[90px] rounded-xl p-3 outline-none font-medium resize-none text-xs leading-relaxed transition-all ${
+                            !chiefComplaint.trim() 
+                              ? "border-2 border-rose-400 bg-rose-50/20 focus:border-rose-600" 
+                              : "border border-border bg-slate-50 focus:border-primary"
+                          }`}
                         />
                       </div>
                     </div>
