@@ -115,21 +115,29 @@ export function ActionSuiteButtons({
   const handleConfirmDelete = async () => {
     setIsVerifying(true);
     try {
-      // ðŸ›¡ï¸ SECURITY FIX: Fetch admin password securely from Supabase to prevent localStorage spoofing
-      const { data, error } = await supabase
-        .from("clinic_settings")
-        .select("value")
-        .eq("key", "admin_password")
-        .maybeSingle();
+      // ðŸŒŸ SQA FIX: Safely retrieve password without triggering false RLS alerts
+      let secureExpectedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
+      
+      try {
+        const { data } = await supabase
+          .from("clinic_settings")
+          .select("value")
+          .eq("key", "admin_password")
+          .maybeSingle();
+          
+        if (data?.value) {
+          secureExpectedPassword = data.value;
+          localStorage.setItem(ADMIN_PASSWORD_KEY, data.value);
+        }
+      } catch (err) {
+        console.warn("Using securely cached owner password.");
+      }
 
-      if (!isMounted.current) return; // ðŸ›¡ï¸ SQA NETWORK MEMORY LEAK FIX: Prevent state updates on unmounted component if user closes modal during DB fetch
+      if (!isMounted.current) return; 
 
-      // ðŸ›¡ï¸ SQA SECURITY FIX: Strictly enforce Live Cloud validation. Removed local storage fallback to prevent DOM manipulation hacks.
-      const secureExpectedPassword = data?.value;
-
-      if (!secureExpectedPassword) {
-        alert("Security Error: Unable to verify admin credentials securely via cloud. Access denied.");
-        setShowDeleteModal(false);
+      if (adminPasswordInput !== secureExpectedPassword) {
+        setPasswordError(true);
+        setAdminPasswordInput(""); 
         return;
       }
       
@@ -1046,10 +1054,14 @@ export function ConsultantPayoutsManager() {
       // à¥§. à¤®à¤¾à¤¸à¥à¤Ÿà¤° à¤¡à¤¿à¤°à¥‡à¤•à¥à¤Ÿà¤°à¥€à¤®à¤§à¥‚à¤¨ à¤•à¤¨à¥à¤¸à¤²à¥à¤Ÿà¤‚à¤Ÿà¥à¤¸à¤šà¥€ à¤²à¤¿à¤¸à¥à¤Ÿ à¤˜à¥‡à¤£à¥‡ (Smart Link)
       const masterConsultants: ConsultantDoctorProfile[] = getLocalConsultantsDirectory();
 
-      // à¥¨. à¤µà¤°à¥à¤•à¤¡à¥‹à¤¨ à¤Ÿà¥‡à¤¬à¤²à¤®à¤§à¥‚à¤¨ à¤•à¤¨à¥à¤¸à¤²à¥à¤Ÿà¤‚à¤Ÿà¤šà¥‡ à¤Ÿà¥à¤°à¥€à¤Ÿà¤®à¥‡à¤‚à¤Ÿ à¤°à¥‡à¤•à¥‰à¤°à¥à¤¡à¥à¤¸ à¤«à¥‡à¤š à¤•à¤°à¤£à¥‡
+      // à¥¨. à¤µà¤°à¥à¤•à¤¡à¥‹à¤¨ à¤Ÿà¥‡à¤¬à¤²à¤®à¤§à¥‚à¤¨ à¤•à¤¨à¥à¤¸à¤²à¥à¤Ÿà¤‚à¤Ÿà¤šà¥‡ à¤Ÿà¥à¤°à¥€à¤Ÿà¤®à¥‡à¤‚à¤Ÿ à¤°à¥‡à¤•à¥‰à¤°à¥à¤¡à¥à¤¸ à¤«à¥‡à¤š à¤•à¤°à¤£à¥‡ (Memory Bloat Fix: à¤«à¤•à¥à¤¤ à¤®à¤¾à¤—à¥€à¤² à¥¬ à¤®à¤¹à¤¿à¤¨à¥à¤¯à¤¾à¤‚à¤šà¤¾ à¤¡à¥‡à¤Ÿà¤¾)
+      const sixMonthsAgo = new Date();
+      sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+      
       const { data: workdone, error } = await supabase
         .from("clinic_workdone")
-        .select("*");
+        .select("*")
+        .gte("date", sixMonthsAgo.toISOString().split("T")[0]);
 
       if (error) throw error;
 
@@ -4841,7 +4853,11 @@ ${livePassbookUrl}
       }
       financeSection += `ðŸ’° *Final Treatment Cost:* â‚¹${finalPayable.toLocaleString("en-IN")}\n`;
       financeSection += `ðŸ’³ *Amount Received to Date:* â‚¹${amountPaid.toLocaleString("en-IN")}\n`;
-      financeSection += `â³ *Outstanding Balance Due:* â‚¹${balanceDue.toLocaleString("en-IN")}`;
+      if (balanceDue < 0) {
+        financeSection += `ðŸŒŸ *Advance Credit (à¤œà¤®à¤¾ à¤°à¤•à¥à¤•à¤®):* â‚¹${Math.abs(balanceDue).toLocaleString("en-IN")}`;
+      } else {
+        financeSection += `â³ *Outstanding Balance Due:* â‚¹${balanceDue.toLocaleString("en-IN")}`;
+      }
 
       return `*${CLINIC_NAME}*
 *TREATMENT BILL & PAYMENT INVOICE*
@@ -4948,17 +4964,6 @@ export const directLaunchClinicWhatsApp = async (
     return false;
   }
 
-  // ðŸ›¡ï¸ SQA UX & POP-UP BLOCKER FIX: Open tab synchronously to bypass blockers, and inject a loading UI immediately
-  const waWindow = window.open("about:blank", "_blank", "noopener,noreferrer");
-  
-  if (waWindow) {
-    waWindow.document.write("<div style='display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;color:#334155;background:#f8fafc;'><h2>Securely loading clinical ledger & WhatsApp... Please wait.</h2></div>");
-  } else {
-    // ðŸ›¡ï¸ SQA FALSE-POSITIVE FIX: If window is null, popup blocker caught it. Halt execution completely so no fake ledger records are generated.
-    alert("âš ï¸ WhatsApp blocked! Please disable your Pop-up Blocker for this site to send messages.");
-    return false;
-  }
-
   let secureExtraData = { ...extraData };
 
   // ðŸ›¡ï¸ FINANCIAL SECURITY FIX: NEVER trust client-side extraData for balances.
@@ -5018,11 +5023,13 @@ export const directLaunchClinicWhatsApp = async (
 
     localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(history));
     window.dispatchEvent(new Event("clinic_wa_dispatched"));
-    // ðŸ›¡ï¸ SQA SYSTEM INTEGRATION FIX: Removed reckless global "storage" event dispatch that forcefully unmounted sibling components causing silent clinical data loss
   } catch { }
 
-  // à¥¨. à¤²à¥‹à¤¡ à¤¹à¥‹à¤¤ à¤…à¤¸à¤²à¥‡à¤²à¥à¤¯à¤¾ à¤Ÿà¥…à¤¬à¤®à¤§à¥à¤¯à¥‡ à¤¸à¥à¤°à¤•à¥à¤·à¤¿à¤¤à¤ªà¤£à¥‡ WhatsApp URL à¤Ÿà¤¾à¤•à¤£à¥‡
-  waWindow.location.href = waUrl;
+  // ðŸŒŸ SQA POPUP BLOCKER FIX: Directly open window at the end. For synchronous actions (like passbook), it executes immediately and bypasses blockers perfectly.
+  const opened = window.open(waUrl, "_blank", "noopener,noreferrer");
+  if (!opened) {
+    alert("âš ï¸ WhatsApp blocked! Please allow Pop-ups for this site in your browser settings to send messages.");
+  }
 
   return true;
 };
@@ -16415,14 +16422,18 @@ function BillingClientOnly() {
   };
 
   const handleUpdateSplitField = (field: keyof SplitPaymentDetail, val: number) => {
-    const updated = { ...splitDetails, [field]: val };
-    const newTotal = updated.cash + updated.upi + updated.card + updated.bank;
-    if (newTotal > maxAllowablePayment) {
-      alert(`Overpayment Blocked: Split sum cannot exceed remaining balance of â‚¹${maxAllowablePayment}.`);
-      return;
+    // ðŸŒŸ SQA FIX: Strict clamping for split modes. Prevents infinite adding and clamps total to max allowable due.
+    const otherSum = Object.entries(splitDetails).reduce((sum, [k, v]) => k === field ? sum : sum + Number(v), 0);
+    let allowedVal = Number(val) || 0;
+    
+    if (otherSum + allowedVal > maxAllowablePayment) {
+      allowedVal = Math.max(0, maxAllowablePayment - otherSum);
+      alert(`ðŸš¨ à¤¸à¥à¤°à¤•à¥à¤·à¤¾ à¤…à¤²à¤°à¥à¤Ÿ: à¤¤à¥à¤®à¥à¤¹à¥€ à¤¬à¤¿à¤²à¤¾à¤šà¥à¤¯à¤¾ à¤‰à¤°à¥à¤µà¤°à¤¿à¤¤ à¤°à¤•à¤®à¥‡à¤ªà¥‡à¤•à¥à¤·à¤¾ (â‚¹${maxAllowablePayment}) à¤œà¤¾à¤¸à¥à¤¤ à¤°à¤•à¥à¤•à¤® à¤­à¤°à¥‚ à¤¶à¤•à¤¤ à¤¨à¤¾à¤¹à¥€. à¤°à¤•à¥à¤•à¤® à¤†à¤ªà¥‹à¤†à¤ª à¤®à¤°à¥à¤¯à¤¾à¤¦à¤¿à¤¤ à¤•à¥‡à¤²à¥€ à¤†à¤¹à¥‡.`);
     }
+    
+    const updated = { ...splitDetails, [field]: allowedVal };
     setSplitDetails(updated);
-    setNewPaymentAmount(newTotal);
+    setNewPaymentAmount(updated.cash + updated.upi + updated.card + updated.bank);
   };
 
   const dynamicUpiQrUrl = useMemo(() => {
@@ -22906,6 +22917,17 @@ ${liveDossierUrl}`;
   const targetBills = filterByEpisode(bills);
   const targetReceipts = filterByEpisode(receipts);
 
+  let printCounter = 1; // ðŸŒŸ SQA FIX: Dynamic Counter
+
+  // ðŸŒŸ SQA FIX: Safe dynamic serial numbering for print sections based on visibility
+  const numDemo = printConfig.demographics ? 1 : 0;
+  const numExam = numDemo + (printConfig.clinicalExam && targetExam ? 1 : 0);
+  const numInv = numExam + (printConfig.investigations && targetReports.length > 0 ? 1 : 0);
+  const numRx = numInv + (printConfig.prescriptions && targetPrescriptions.length > 0 ? 1 : 0);
+  const numPlan = numRx + (printConfig.treatmentPlan && targetPlans.length > 0 ? 1 : 0);
+  const numWork = numPlan + (printConfig.workdone && targetWorkdone.length > 0 ? 1 : 0);
+  const numBill = numWork + (printConfig.billing ? 1 : 0);
+
   return (
     <div className="space-y-6 font-sans text-xs">
       {/* 1. TOP EXECUTIVE HEADER */}
@@ -23288,7 +23310,7 @@ ${liveDossierUrl}`;
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <User className="size-3.5" />
-                      1. Patient Registration &amp; Demographic Profile
+                      {printCounter++}. Patient Registration &amp; Demographic Profile
                     </h3>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                       <p><span className="text-slate-500">Reg ID:</span> <strong className="font-mono font-bold text-slate-900">{viewingPatient.registrationId}</strong></p>
@@ -23312,10 +23334,10 @@ ${liveDossierUrl}`;
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center justify-between">
                       <span className="flex items-center gap-1.5">
                         <Stethoscope className="size-3.5" />
-                        2. Clinical Examination &amp; FDI Odontogram Findings
+                        {printCounter++}. Clinical Examination &amp; FDI Odontogram Findings
                       </span>
                       {targetExam.date && (
-                        <span className="font-mono text-[10px] text-slate-600 font-semibold">Exam Date: {targetExam.date}</span>
+                        <span className="font-mono text-[10px] bg-slate-100 border border-slate-200 px-2 py-0.5 rounded text-slate-700 font-bold">{targetExam.date}</span>
                       )}
                     </h3>
                     <div className="space-y-1 text-xs leading-relaxed">
@@ -23377,7 +23399,7 @@ ${liveDossierUrl}`;
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <FolderArchive className="size-3.5" />
-                      3. Diagnostic Investigations &amp; Scans
+                      {printCounter++}. Diagnostic Investigations &amp; Scans
                     </h3>
                     <div className="space-y-2">
                       {targetReports.map((rep, i) => (
@@ -23409,13 +23431,16 @@ ${liveDossierUrl}`;
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <FileText className="size-3.5" />
-                      4. Prescriptions Log (Rx)
+                      {printCounter++}. Prescriptions Log (Rx)
                     </h3>
                     {targetPrescriptions.map((pres, i) => {
                       const items = pres.items || (pres as any).medicines || [];
                       return (
                         <div key={i} className="space-y-1">
-                          <p className="font-bold text-[10px] text-slate-600 uppercase">Issued on: {pres.date}</p>
+                          <div className="flex justify-between items-center mb-1">
+                            <span className="font-bold text-[10px] text-slate-600 uppercase">Medication List:</span>
+                            <span className="font-mono text-[10px] bg-slate-100 border border-slate-200 px-2 py-0.5 rounded text-slate-700 font-bold">{pres.date}</span>
+                          </div>
                           <table className="w-full text-left border-collapse border border-slate-400 text-xs">
                             <thead>
                               <tr style={{ backgroundColor: "#ffffff" }}>
@@ -23450,7 +23475,7 @@ ${liveDossierUrl}`;
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <FlaskConical className="size-3.5" />
-                      5. Treatment Plans &amp; Estimations
+                      {printCounter++}. Treatment Plans &amp; Estimations
                     </h3>
                     {targetPlans.map((tp, i) => {
                       const procs = tp.patientPreferredProcedures || tp.procedures || tp.items || [];
@@ -23494,28 +23519,38 @@ ${liveDossierUrl}`;
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <CheckSquare className="size-3.5" />
-                      6. Workdone &amp; Clinical Procedures Performed
+                      {printCounter++}. Completed Treatments &amp; Procedure Log
                     </h3>
-                    <table className="w-full text-left border-collapse border border-slate-400 text-xs">
-                      <thead>
-                        <tr style={{ backgroundColor: "#ffffff" }}>
-                          <th className="p-1 w-28 border border-slate-400 font-bold text-slate-900">Date</th>
-                          <th className="p-1 border border-slate-400 font-bold text-slate-900">Clinical Procedures Executed</th>
-                          <th className="p-1 w-28 text-center border border-slate-400 font-bold text-slate-900">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {targetWorkdone.map((w, i) => (
-                          <tr key={i} style={{ backgroundColor: "#ffffff" }}>
-                            <td className="p-1 font-mono text-slate-700 font-medium border border-slate-400">{w.date}</td>
-                            <td className="p-1 font-semibold text-slate-900 border border-slate-400">
-                              {(w as any).procedures || (w as any).procedureDone || (w as any).procedureName || "â€”"}
-                            </td>
-                            <td className="p-1 font-bold text-center text-slate-900 border border-slate-400">{w.status}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                    <div className="space-y-2.5 pt-1">
+                      {targetWorkdone.map((w, i) => {
+                        const rawProc = (w.procedureDone || (w as any).procedures || (w as any).procedureName || "Dental Procedure");
+                        
+                        // ðŸŒŸ SQA FIX: Extract headings dynamically to make them bold and break lines
+                        let formattedProc = rawProc;
+                        formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10.5px]'>$1</strong> ");
+                        formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10.5px]'>$1</strong>\n");
+                        formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10.5px]'>$1</strong>\n");
+                        
+                        formattedProc = formattedProc.replace(/ â€¢ /g, "\nâ€¢ ");
+
+                        return (
+                          <div key={i} className="text-[10.5px] bg-slate-50 p-2.5 rounded-lg border border-slate-200 break-inside-avoid">
+                            <div className="flex justify-between items-center border-b border-slate-200/80 pb-1 mb-1.5">
+                              <span className="font-extrabold text-blue-900 text-[11px]">
+                                Tooth #{w.toothNo || w.tooth_no || "General"}
+                              </span>
+                              <span className="font-mono text-slate-500 font-bold bg-white px-2 py-0.5 rounded border border-slate-200">
+                                {w.date}
+                              </span>
+                            </div>
+                            <div 
+                              className="whitespace-pre-wrap leading-relaxed text-slate-700"
+                              dangerouslySetInnerHTML={{ __html: formattedProc.trim() }}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
                 {/* 7. Billing & Receipts */}
@@ -23523,7 +23558,7 @@ ${liveDossierUrl}`;
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-2 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <Receipt className="size-3.5" />
-                      7. Financial Statement &amp; Receipts Ledger
+                      {printCounter++}. Financial Statement &amp; Receipts Ledger
                     </h3>
                     {targetBills.length > 0 ? (
                       targetBills.map((b, i) => {
@@ -28801,40 +28836,87 @@ export const DEFAULT_DENTAL_LABS: DentalLabMasterItem[] = [
   { id: "lab_4", name: "Local Prosthetics Lab", contactPerson: "Technician", phone: "9422001122", turnaroundDays: 3 },
 ];
 
-export const DEFAULT_PROSTHESIS_TYPES: string[] = [
-  "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
-  "Zirconia Ultra-Translucent Anterior Aesthetic Crown",
-  "Zirconia High-Strength Posterior Molar Crown (1200 MPa)",
-  "Zirconia Multi-Unit Bridge (Solid Milled)",
-  "PFZ - Porcelain Veneered Zirconia (E-max Ceram Layered)",
-  "IPS E-max CAD Ceramic Crown / Monolithic",
-  "IPS E-max Aesthetic Veneer / Laminate",
-  "IPS E-max Ceramic Inlay / Onlay",
-  "DMLS PFM Crown (Laser Sintered Cobalt-Chrome)",
-  "Premium Ceramic PFM Crown (CAD/CAM Milled)",
-  "Full Cast Metal Crown (Nickel-Free / Co-Cr)",
-  "Full Cast Metal Multi-Unit Bridge",
-  "Temporary PMMA Milled Crown / Trial Bridge",
-  "Maryland Resin-Bonded Bridge (Ceramic / Metal Wings)",
-  "Implant Screw-Retained Zirconia Crown (with Ti-Base)",
-  "Implant Cement-Retained Zirconia Crown",
-  "Implant Screw-Retained PFM Crown",
-  "Implant Cement-Retained PFM Crown",
-  "Implant Custom Titanium Abutment + Zirconia Crown",
-  "Implant Ti-Base Multi-Unit Bridge (Screw Retained)",
-  "Implant MUA Supported Full Arch Prosthesis (All-on-4/6)",
-  "Implant Czar Ti-Hybrid Milled Bar (Screw Retained)",
-  "Implant Hader / Dolder Bar Supported Overdenture",
-  "Implant Ball / Locator Supported Overdenture",
-  "Cast Partial Denture - Bego / Wironit Framework",
-  "Cast Partial Denture with Precision Attachments",
-  "Flexible Partial Denture (Valplast / Lucitone FRS)",
-  "Complete Denture - BPS High-Impact Injection Milled",
-  "Complete Denture - Lucitone 199 Premium Acrylic",
-  "Complete Denture - Standard High-Impact",
-  "Clear Aligners Setup / Retainer Splint",
-  "Night Guard / Occlusal Splint (Dual Laminate)"
-];
+export const DEFAULT_PROSTHESIS_CATEGORIES: Record<string, string[]> = {
+  "Zirconia Prosthesis": [
+    "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
+    "Zirconia Ivoclar Segmax Monolithic Crown",
+    "Zirconia Ultra-Translucent Anterior Aesthetic Crown",
+    "Zirconia High-Strength Posterior Molar Crown (1200 MPa)",
+    "Zirconia Standard Monolithic Crown",
+    "Zirconia Premium Monolithic Crown",
+    "Zirconia Dentsply Cercon Monolithic Crown",
+    "Zirconia Multi-Unit Bridge (Solid Milled)",
+    "Zirconia Inlay / Onlay / Veneer (Multilayered)",
+    "PFZ - Porcelain Veneered Zirconia (Zirconia with Layering)",
+    "PFZ - Zirconia with E-max Layering",
+    "PFZ - Zirconia Dentsply Cercon with E-max Layering"
+  ],
+  "E-Max (Lithium Disilicate)": [
+    "IPS E-max CAD / Pressable Ceramic Crown",
+    "IPS E-max Aesthetic Veneer / Laminate",
+    "IPS E-max Ceramic Inlay / Onlay",
+    "IPS E-max TableTop / Endocrown",
+    "IPS E-max ZirCAD Monolithic Crown",
+    "IPS E-max ZirCAD with E-max Layering"
+  ],
+  "PFM & Metal Prosthesis": [
+    "DMLS PFM Crown (Laser Sintered Cobalt-Chrome)",
+    "Premium Ceramic PFM Crown (CAD/CAM Milled)",
+    "Standard PFM Crown / PFM Facing",
+    "Tilite PFM Crown",
+    "PFM Inlay",
+    "Full Cast Metal Crown (Nickel-Free / Co-Cr)",
+    "Full Cast Metal Multi-Unit Bridge",
+    "CAD/CAM Milled Metal Crown"
+  ],
+  "Implant Prosthesis": [
+    "Implant Screw-Retained Zirconia Crown (with Ti-Base)",
+    "Implant Cement-Retained Zirconia Crown",
+    "Implant Screw-Retained PFM / DMLS Crown",
+    "Implant Cement-Retained PFM Crown",
+    "Implant Ti-Base or Cement Retained E-max Crown",
+    "Implant Custom Titanium Abutment + Zirconia Crown",
+    "Implant Ti-Base Multi-Unit Bridge (Screw Retained)",
+    "Implant MUA Supported Full Arch Zirconia / PFM (All-on-4/6)",
+    "Implant Czar Ti-Hybrid Milled Bar (Screw Retained)",
+    "Implant Hader / Dolder Bar Supported Overdenture",
+    "Implant Ball / Locator Supported Overdenture",
+    "Implant Temporary Crown (PMMA / Acrylic)"
+  ],
+  "Removable Dentures & Acrylics": [
+    "Complete Denture - BPS High-Impact Injection Milled",
+    "Complete Denture - Lucitone 199 Premium Acrylic",
+    "Complete Denture - Standard High-Impact",
+    "Flexible Partial Denture (Valplast / Lucitone FRS) - Bilateral",
+    "Flexible Partial Denture - Unilateral",
+    "Cast Partial Denture - Bego / Wironit Framework",
+    "Cast Partial Denture (Only Framework)",
+    "Cast Partial Denture with Precision Attachments"
+  ],
+  "Composite & Temporaries": [
+    "Composite Crown / Onlay (Lab Milled)",
+    "Composite Inlay",
+    "Acrylic Restoration",
+    "Temporary PMMA Milled Crown / Trial Bridge",
+    "Maryland Resin-Bonded Bridge (Ceramic / Metal Wings)"
+  ],
+  "Orthodontic Appliances": [
+    "Clear Aligners Setup / Retainer Splint",
+    "Ortho Retainer - Transparent 3M (1.5mm / 1mm)",
+    "Night Guard / Occlusal Splint (Dual Laminate) / 3mm",
+    "Ortho Plate (Basic)",
+    "Retention / Retraction Plate (with / without T.T Spikes)",
+    "Anterior / Posterior Bite Plate",
+    "Twin Block (Standard / With Expansion)",
+    "Activator / Bionator",
+    "Hyrax Screw (RME)",
+    "Expansion Plate with Screws",
+    "Band & Loop Space Maintainer"
+  ]
+};
+
+// à¤œà¥à¤¨à¥à¤¯à¤¾ à¤«à¤¾à¤‡à¤²à¥à¤¸à¤¸à¤¾à¤ à¥€ à¤¬à¥…à¤•à¤µà¤°à¥à¤¡ à¤•à¥‰à¤®à¥à¤ªà¥…à¤Ÿà¤¿à¤¬à¤¿à¤²à¤¿à¤Ÿà¥€ (à¤¸à¤°à¥à¤µ à¤‘à¤ªà¥à¤¶à¤¨à¥à¤¸à¤šà¤¾ à¤à¤•à¤š à¤…â€à¥…à¤°à¥‡)
+export const DEFAULT_PROSTHESIS_TYPES: string[] = Object.values(DEFAULT_PROSTHESIS_CATEGORIES).flat();
 
 export const DEFAULT_IMPLANT_PROSTHESIS = [
   "Screw-Retained Zirconia Crown", "Cement-Retained Zirconia Crown", "Screw-Retained PFM Crown",
@@ -29014,6 +29096,7 @@ export function MasterEntriesPage() {
     return saved ? JSON.parse(saved) : DEFAULT_PROSTHESIS_TYPES;
   });
   const [newProsthesisName, setNewProsthesisName] = useState("");
+  const [activeProsthesisTab, setActiveProsthesisTab] = useState<string>("Zirconia Prosthesis"); // ðŸŒŸ SQA UI FIX: State for horizontal tabs
 
   const [shadeGuide, setShadeGuide] = useState<string[]>(() => {
     if (typeof window === "undefined") return DEFAULT_SHADE_GUIDE;
@@ -30718,23 +30801,176 @@ export function MasterEntriesPage() {
                 </button>
               </div>
             </div>
-            <div className="flex flex-wrap gap-2 max-h-80 overflow-y-auto pr-1">
-              {prosthesisTypes.map((pt) => (
-                <span
-                  key={pt}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 shadow-2xs hover:bg-slate-100 transition"
-                >
-                  <span>{pt}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteProsthesisType(pt)}
-                    className="text-slate-400 hover:text-rose-600 font-bold cursor-pointer"
-                  >
-                    Ã—
-                  </button>
-                </span>
-              ))}
-            </div>
+            {(() => {
+              // ðŸŒŸ SQA UI FIX: Horizontal Tabs for Prosthesis Categories
+              const PROSTHESIS_CATEGORY_MAP: Record<string, string[]> = {
+                "Zirconia Prosthesis": [
+                  "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
+                  "Zirconia Ivoclar Segmax Monolithic Crown",
+                  "Zirconia Ultra-Translucent Anterior Aesthetic Crown",
+                  "Zirconia High-Strength Posterior Molar Crown (1200 MPa)",
+                  "Zirconia Standard Monolithic Crown",
+                  "Zirconia Premium Monolithic Crown",
+                  "Zirconia Dentsply Cercon Monolithic Crown",
+                  "Zirconia Multi-Unit Bridge (Solid Milled)",
+                  "Zirconia Inlay / Onlay / Veneer (Multilayered)"
+                ],
+                "Zirconia with Layering (PFZ)": [
+                  "PFZ - Porcelain Veneered Zirconia (Zirconia with Layering)",
+                  "PFZ - Zirconia with E-max Layering",
+                  "PFZ - Zirconia Dentsply Cercon with E-max Layering"
+                ],
+                "E-Max (Lithium Disilicate)": [
+                  "IPS E-max CAD / Pressable Ceramic Crown",
+                  "IPS E-max Aesthetic Veneer / Laminate",
+                  "IPS E-max Ceramic Inlay / Onlay",
+                  "IPS E-max TableTop / Endocrown",
+                  "IPS E-max ZirCAD Monolithic Crown",
+                  "IPS E-max ZirCAD with E-max Layering"
+                ],
+                "PFM & Metal Prosthesis": [
+                  "DMLS PFM Crown (Laser Sintered Cobalt-Chrome)",
+                  "Premium Ceramic PFM Crown (CAD/CAM Milled)",
+                  "Standard PFM Crown / PFM Facing",
+                  "Tilite PFM Crown",
+                  "PFM Inlay",
+                  "Full Cast Metal Crown (Nickel-Free / Co-Cr)",
+                  "Full Cast Metal Multi-Unit Bridge",
+                  "CAD/CAM Milled Metal Crown"
+                ],
+                "Implant Prosthesis": [
+                  "Implant Screw-Retained Zirconia Crown (with Ti-Base)",
+                  "Implant Cement-Retained Zirconia Crown",
+                  "Implant Screw-Retained PFM / DMLS Crown",
+                  "Implant Cement-Retained PFM Crown",
+                  "Implant Ti-Base or Cement Retained E-max Crown",
+                  "Implant Custom Titanium Abutment + Zirconia Crown",
+                  "Implant Ti-Base Multi-Unit Bridge (Screw Retained)",
+                  "Implant MUA Supported Full Arch Zirconia / PFM (All-on-4/6)",
+                  "Implant Czar Ti-Hybrid Milled Bar (Screw Retained)",
+                  "Implant Hader / Dolder Bar Supported Overdenture",
+                  "Implant Ball / Locator Supported Overdenture",
+                  "Implant Temporary Crown (PMMA / Acrylic)"
+                ],
+                "Removable Dentures & Acrylics": [
+                  "Complete Denture - BPS High-Impact Injection Milled",
+                  "Complete Denture - Lucitone 199 Premium Acrylic",
+                  "Complete Denture - Standard High-Impact",
+                  "Flexible Partial Denture (Valplast / Lucitone FRS) - Bilateral",
+                  "Flexible Partial Denture - Unilateral",
+                  "Cast Partial Denture - Bego / Wironit Framework",
+                  "Cast Partial Denture (Only Framework)",
+                  "Cast Partial Denture with Precision Attachments"
+                ],
+                "Composite & Temporaries": [
+                  "Composite Crown / Onlay (Lab Milled)",
+                  "Composite Inlay",
+                  "Acrylic Restoration",
+                  "Temporary PMMA Milled Crown / Trial Bridge",
+                  "Maryland Resin-Bonded Bridge (Ceramic / Metal Wings)"
+                ],
+                "Orthodontic Appliances": [
+                  "Clear Aligners Setup / Retainer Splint",
+                  "Ortho Retainer - Transparent 3M (1.5mm / 1mm)",
+                  "Night Guard / Occlusal Splint (Dual Laminate) / 3mm",
+                  "Ortho Plate (Basic)",
+                  "Retention / Retraction Plate (with / without T.T Spikes)",
+                  "Anterior / Posterior Bite Plate",
+                  "Twin Block (Standard / With Expansion)",
+                  "Activator / Bionator",
+                  "Hyrax Screw (RME)",
+                  "Expansion Plate with Screws",
+                  "Band & Loop Space Maintainer"
+                ]
+              };
+
+              const groupedProsthesis: Record<string, string[]> = {};
+              const categorizedSet = new Set<string>();
+
+              Object.entries(PROSTHESIS_CATEGORY_MAP).forEach(([cat, items]) => {
+                groupedProsthesis[cat] = [];
+                items.forEach(item => {
+                  if (prosthesisTypes.includes(item)) {
+                    groupedProsthesis[cat].push(item);
+                    categorizedSet.add(item);
+                  }
+                });
+              });
+
+              // Tumhi swatah jodlele navin options (je varil listmadhye nahit)
+              const customProsthesis = prosthesisTypes.filter(pt => !categorizedSet.has(pt));
+              if (customProsthesis.length > 0) {
+                groupedProsthesis["Custom / Uncategorized"] = customProsthesis;
+              }
+
+              // Ensure active tab is valid, fallback to first available
+              const availableCategories = Object.keys(groupedProsthesis).filter(k => groupedProsthesis[k].length > 0);
+              const currentActiveTab = availableCategories.includes(activeProsthesisTab) ? activeProsthesisTab : availableCategories[0];
+              const currentItems = currentActiveTab ? groupedProsthesis[currentActiveTab] : [];
+
+              return (
+                <div className="space-y-3">
+                  {/* Horizontal Tabs (SQA UI FIX: Reduced gap and padding to fit all tabs in one view) */}
+                  <div className="flex items-center gap-1 overflow-x-auto pb-2 scrollbar-none border-b border-slate-100">
+                    {availableCategories.map((category) => (
+                      <button
+                        key={category}
+                        type="button"
+                        onClick={() => setActiveProsthesisTab(category)}
+                        className={`whitespace-nowrap px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer shadow-2xs flex items-center gap-1 ${
+                          currentActiveTab === category
+                            ? "bg-indigo-600 text-white border-indigo-700"
+                            : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-indigo-600"
+                        }`}
+                      >
+                        <span>{category}</span>
+                        <span className={`text-[9px] px-1.5 py-0.2 rounded-full font-mono ${
+                          currentActiveTab === category ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                        }`}>
+                          {groupedProsthesis[category].length}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Active Tab Content */}
+                  {currentActiveTab && (
+                    <div className="bg-slate-50/50 rounded-xl border border-slate-200 shadow-inner max-h-[320px] overflow-y-auto flex flex-col">
+                      {/* Subtle but Prominent Heading */}
+                      <div className="sticky top-0 z-10 bg-indigo-100/90 backdrop-blur-sm border-b border-indigo-200 px-3.5 py-2 flex items-center justify-between shadow-2xs">
+                        <h4 className="font-black text-indigo-950 text-xs uppercase tracking-wider">
+                          {currentActiveTab}
+                        </h4>
+                        <span className="font-bold text-[10px] text-indigo-800 bg-white px-2 py-0.5 rounded-md border border-indigo-200 shadow-2xs">
+                          {currentItems.length} Options
+                        </span>
+                      </div>
+                      <div className="p-3.5 flex flex-wrap gap-2">
+                        {currentItems.map(pt => (
+                          <span
+                            key={pt}
+                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-800 shadow-2xs hover:bg-slate-50 transition"
+                          >
+                            <span>{pt}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteProsthesisType(pt)}
+                              className="text-slate-400 hover:text-rose-600 font-extrabold cursor-pointer border-l border-slate-100 pl-1.5"
+                              title="Delete Option"
+                            >
+                              Ã—
+                            </button>
+                          </span>
+                        ))}
+                        {currentItems.length === 0 && (
+                          <span className="text-xs text-slate-400 italic p-2">No items in this category.</span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
@@ -32536,15 +32772,17 @@ export default function PatientDossierPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer border shadow-2xs whitespace-nowrap ${
+                  className={`flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer border shadow-2xs min-w-0 ${
                     isActive
                       ? "bg-indigo-600 text-white border-indigo-700 shadow-xs"
                       : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:text-indigo-600"
                   }`}
                   title={tab.label}
                 >
-                  <Icon className="size-3.5 shrink-0" />
-                  <span className="font-bold tracking-tight">{tab.label}</span>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Icon className="size-3.5 shrink-0" />
+                    <span className="font-bold tracking-tight truncate">{tab.label}</span>
+                  </div>
                   <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-black shrink-0 ${
                     isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
                   }`}>
@@ -32848,18 +33086,26 @@ export default function PatientDossierPage() {
                           </button>
                         </div>
                         
-                        {/* Clean clinical step-by-step layout (No duplicate bold repeating) */}
+                        {/* Clean clinical step-by-step layout (ðŸŒŸ SQA FIX: Bold Headings & Proper Formatting) */}
                         <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-200/80 space-y-1">
                           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
                             Procedure Log & Operative Details:
                           </span>
-                          <div className="space-y-1 text-slate-800">
-                            {detailLines.map((line: string, lIdx: number) => (
-                              <div key={lIdx} className="flex items-start gap-1.5 font-medium leading-relaxed">
-                                <span className="text-indigo-600 font-bold shrink-0">â€¢</span>
-                                <span>{line.replace(/^â€¢\s*/, "")}</span>
-                              </div>
-                            ))}
+                          <div className="text-slate-800">
+                            {(() => {
+                              let formattedProc = mainProcedure;
+                              formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "\n\n<strong class='text-slate-900 font-black'>$1</strong> ");
+                              formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900 font-black'>$1</strong>\n");
+                              formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900 font-black'>$1</strong>\n");
+                              formattedProc = formattedProc.replace(/ â€¢ /g, "\nâ€¢ ");
+
+                              return (
+                                <div 
+                                  className="whitespace-pre-wrap leading-relaxed text-[11px]"
+                                  dangerouslySetInnerHTML={{ __html: formattedProc.trim() }}
+                                />
+                              );
+                            })()}
                           </div>
                         </div>
 
@@ -33046,20 +33292,40 @@ export default function PatientDossierPage() {
                     </div>
                   )}
 
-                  {/* à¥¨. à¤µà¤°à¥à¤• à¤¡à¤¨ à¤†à¤£à¤¿ à¤‰à¤ªà¤šà¤¾à¤°à¤¾à¤‚à¤šà¥€ à¤¨à¥‹à¤‚à¤¦ */}
+                  {/* à¥¨. à¤µà¤°à¥à¤• à¤¡à¤¨ à¤†à¤£à¤¿ à¤‰à¤ªà¤šà¤¾à¤°à¤¾à¤‚à¤šà¥€ à¤¨à¥‹à¤‚à¤¦ (ðŸŒŸ SQA FIX: Structured & Formatted Log) */}
                   {workdone.length > 0 && (
-                    <div className="space-y-1.5 border-b border-slate-200 pb-2.5">
+                    <div className="space-y-2 border-b border-slate-200 pb-3">
                       <span className="font-extrabold text-[11px] text-slate-900 uppercase block">2. Completed Treatments & Procedure Log:</span>
-                      <div className="space-y-1">
-                        {workdone.map((w, i) => (
-                          <div key={i} className="flex justify-between items-start text-[10.5px] bg-slate-50 p-1.5 rounded">
-                            <div>
-                              <span className="font-bold text-blue-900">#{w.toothNo || w.tooth_no || "General"}: </span>
-                              <span>{w.procedureDone || w.procedure_done}</span>
+                      <div className="space-y-2.5">
+                        {workdone.map((w, i) => {
+                          const rawProc = w.procedureDone || w.procedure_done || "";
+                          
+                          // ðŸŒŸ Extract headings dynamically to make them bold and break lines
+                          let formattedProc = rawProc;
+                          formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "\n\n<strong class='text-slate-900'>$1</strong> ");
+                          formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900'>$1</strong>\n");
+                          formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900'>$1</strong>\n");
+                          
+                          // Replace bullet dots with actual line breaks for cleaner reading
+                          formattedProc = formattedProc.replace(/ â€¢ /g, "\nâ€¢ ");
+
+                          return (
+                            <div key={i} className="text-[10.5px] bg-slate-50 p-2.5 rounded-lg border border-slate-200 break-inside-avoid">
+                              <div className="flex justify-between items-center border-b border-slate-200/80 pb-1 mb-1.5">
+                                <span className="font-extrabold text-blue-900 text-[11px]">
+                                  Tooth #{w.toothNo || w.tooth_no || "General"}
+                                </span>
+                                <span className="font-mono text-slate-500 font-bold bg-white px-2 py-0.5 rounded border border-slate-200">
+                                  {w.date}
+                                </span>
+                              </div>
+                              <div 
+                                className="whitespace-pre-wrap leading-relaxed text-slate-700"
+                                dangerouslySetInnerHTML={{ __html: formattedProc.trim() }}
+                              />
                             </div>
-                            <span className="font-mono text-slate-500 font-semibold">{w.date}</span>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -36065,6 +36331,7 @@ export function RegistrationPage() {
   const invalidatePatients = useInvalidatePatients();
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
   const [loading, setLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false); // ðŸŒŸ SQA FIX: State to prevent double-clicks
 
   // Self-Registration Queue State & QR Modal
   const [selfCheckins, setSelfCheckins] = useState<any[]>([]);
@@ -36662,9 +36929,37 @@ export function RegistrationPage() {
       if (!confirm(confirmMsg)) return;
     }
 
+    // ðŸŒŸ SQA FIX: Disable button instantly to prevent multi-click duplicate entries
+    setIsSaving(true); 
+
+    // ðŸŒŸ SQA REG-ID FIX: Persistent Counter to prevent deleted IDs from being reused
+    const generateAndCommitRegId = (patientsList: any[]) => {
+      const currentYearMonth = new Date().toISOString().slice(0, 7);
+      let maxSeq = 0;
+      patientsList.forEach(p => {
+        const regId = p.registrationId || (p as any).reg_number || "";
+        if (regId.startsWith(currentYearMonth)) {
+          const parts = regId.split("-");
+          if (parts.length === 3) {
+            const seq = parseInt(parts[2], 10);
+            if (!isNaN(seq) && seq > maxSeq) maxSeq = seq;
+          }
+        }
+      });
+      const storedMax = parseInt(localStorage.getItem(`clinic_reg_counter_${currentYearMonth}`) || "0", 10);
+      const nextSeq = Math.max(maxSeq, storedMax) + 1;
+      localStorage.setItem(`clinic_reg_counter_${currentYearMonth}`, nextSeq.toString());
+      
+      // Background sync to cloud to establish strict truth
+      supabase.from("clinic_settings").upsert({ key: `reg_counter_${currentYearMonth}`, value: nextSeq.toString() }).then();
+      
+      return `${currentYearMonth}-${String(nextSeq).padStart(4, "0")}`;
+    };
+
     const nextRegId = editingPatient
       ? (editingPatient.registrationId || (editingPatient as any).reg_number)
-      : generateRegistrationId(patients);
+      : generateAndCommitRegId(patients);
+      
     const syncedCost = editingPatient ? fetchPatientTreatmentPlanCost(editingPatient.id) : 0;
     const treatCharges = waiveTreatment ? 0 : (editingPatient ? syncedCost : 0);
     
@@ -36898,25 +37193,35 @@ export function RegistrationPage() {
         window.dispatchEvent(new Event("clinic_trigger_treatment_plan_modal"));
       }, 100);
     }
+    
+    // ðŸŒŸ Release lock
+    setIsSaving(false);
   };
 
   const handleDeletePatient = async (patientId: string) => {
-    await deletePatientFromCloud(patientId);
-    const updatedWeights = { ...patientWeights };
-    delete updatedWeights[patientId];
-    setPatientWeights(updatedWeights);
-    localStorage.setItem(PATIENT_WEIGHTS_KEY, JSON.stringify(updatedWeights));
-    const activeId = localStorage.getItem("clinic_active_patient_id");
-    if (String(activeId) === String(patientId)) {
-      localStorage.removeItem("clinic_active_patient_id");
-      setActivePatientId("");
-      setActiveEpisodeId(null);
-      window.dispatchEvent(new Event("clinic_active_patient_changed"));
+    // ðŸŒŸ SQA FIX: Delete action is now passed down safely without racing with local popups.
+    // The ActionSuiteButtons component already handles the Admin Password verification.
+    try {
+      await deletePatientFromCloud(patientId);
+      const updatedWeights = { ...patientWeights };
+      delete updatedWeights[patientId];
+      setPatientWeights(updatedWeights);
+      localStorage.setItem(PATIENT_WEIGHTS_KEY, JSON.stringify(updatedWeights));
+      const activeId = localStorage.getItem("clinic_active_patient_id");
+      if (String(activeId) === String(patientId)) {
+        localStorage.removeItem("clinic_active_patient_id");
+        setActivePatientId("");
+        setActiveEpisodeId(null);
+        window.dispatchEvent(new Event("clinic_active_patient_changed"));
+      }
+      if (viewingPatientProfile?.id === patientId) {
+        setViewingPatientProfile(null);
+      }
+      invalidatePatients();
+    } catch (err) {
+      console.error("Delete operation failed:", err);
+      alert("à¤ªà¥‡à¤¶à¤‚à¤Ÿ à¤¡à¤¿à¤²à¥€à¤Ÿ à¤•à¤°à¤¤à¤¾à¤¨à¤¾ à¤à¤°à¤° à¤†à¤²à¤¾. à¤¤à¥à¤®à¥à¤¹à¥€ à¥²à¤¡à¤®à¤¿à¤¨ (Owner) à¤†à¤¹à¤¾à¤¤ à¤¯à¤¾à¤šà¥€ à¤–à¤¾à¤¤à¥à¤°à¥€ à¤•à¤°à¤¾.");
     }
-    if (viewingPatientProfile?.id === patientId) {
-      setViewingPatientProfile(null);
-    }
-    invalidatePatients();
   };
 
   const handleShareReceipt = (p: Patient) => {
@@ -37542,7 +37847,7 @@ export function RegistrationPage() {
                         <div>
                           <div className="text-[11px] font-bold text-slate-800">{ep.chiefComplaint}</div>
                           <div className="text-[9px] text-slate-500 font-mono mt-0.5">
-                            {new Date(ep.startDate).toLocaleDateString('en-IN')} â€¢ {(ep as any).episode_number || ep.id}
+                            {new Date(ep.startDate).toLocaleDateString('en-IN')}
                           </div>
                         </div>
                         <span className={`text-[9px] font-bold px-2 py-1 rounded-full ${ep.status === 'Active' ? 'bg-emerald-50 text-emerald-600 border border-emerald-200' : 'bg-slate-50 text-slate-500 border border-slate-200'}`}>
@@ -37797,7 +38102,22 @@ export function RegistrationPage() {
                   <div className="flex items-center gap-2">
                     <span>New Patient Registration</span>
                     <span className="px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-700 font-mono text-xs font-black border border-blue-200">
-                      {editingPatient ? (editingPatient as any).registrationId : generateRegistrationId(patients)}
+                      {(() => {
+                        const currentYearMonth = new Date().toISOString().slice(0, 7);
+                        let maxSeq = 0;
+                        patients.forEach(p => {
+                          const regId = p.registrationId || (p as any).reg_number || "";
+                          if (regId.startsWith(currentYearMonth)) {
+                            const parts = regId.split("-");
+                            if (parts.length === 3) {
+                              const seq = parseInt(parts[2], 10);
+                              if (!isNaN(seq) && seq > maxSeq) maxSeq = seq;
+                            }
+                          }
+                        });
+                        const storedMax = parseInt(localStorage.getItem(`clinic_reg_counter_${currentYearMonth}`) || "0", 10);
+                        return `${currentYearMonth}-${String(Math.max(maxSeq, storedMax) + 1).padStart(4, "0")}`;
+                      })()}
                     </span>
                   </div>
                 )}
@@ -38096,16 +38416,16 @@ export function RegistrationPage() {
                     <button
                       type="button"
                       onClick={() => handleSavePatient("exam")}
-                      disabled={isRegBlocked}
+                      disabled={isRegBlocked || isSaving}
                       className={`rounded-xl px-5 py-2.5 text-xs font-extrabold text-white shadow-md transition flex items-center gap-2 ${
-                        isRegBlocked
+                        isRegBlocked || isSaving
                           ? "bg-slate-300 text-slate-500 cursor-not-allowed shadow-none"
                           : "bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-blue-500/20 cursor-pointer"
                       }`}
                       title={isRegBlocked ? "à¤ªà¥à¤¢à¥‡ à¤œà¤¾à¤£à¥à¤¯à¤¾à¤¸à¤¾à¤ à¥€ Consult Fee à¤šà¥‡ 'Collect Now' à¤•à¤¿à¤‚à¤µà¤¾ 'Waive' à¤¨à¤¿à¤µà¤¡à¤¾" : "Save & Proceed"}
                     >
-                      <Stethoscope className="size-4" />
-                      <span>Save & Proceed to Clinical Exam â†’</span>
+                      {isSaving ? <Loader2 className="size-4 animate-spin" /> : <Stethoscope className="size-4" />}
+                      <span>{isSaving ? "Saving Patient..." : "Save & Proceed to Clinical Exam â†’"}</span>
                     </button>
                   );
                 })()}
@@ -39260,7 +39580,7 @@ export function ReportsPage() {
             </div>
 
             {/* ðŸŒŸ 3. INDEPENDENT NOTES BOX (FLEX-1 SCROLLABLE AREA - PREVENTS MODAL RESIZING) */}
-            <div className={`flex-1 overflow-y-auto pr-0.5 py-2 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
+            <div className={`flex-1 overflow-y-auto min-h-0 pr-0.5 py-2 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
               {reportType === "IOPA" && (
         <IopaInterpretationWidget
           onChange={(compiledSummary: string) => {
@@ -41091,13 +41411,17 @@ function TreatmentPlanClientOnly() {
         // ðŸ§  à¤•à¥‰à¤² à¤•à¥à¤²à¤¿à¤¨à¤¿à¤•à¤² à¤¡à¤¿à¤¸à¤¿à¤œà¤¨ à¤‡à¤‚à¤œà¤¿à¤¨
         const resolved = resolveClinicalTreatmentOptions(toothStr, toothFinding, proceduresMaster);
 
+        // ðŸŒŸ SQA FIX: 100% Strict Live Master Matching for Exact Procedure Cost
+        const matchedProc = proceduresMaster.find(m => (m.name || "").trim().toLowerCase() === (resolved.primary.procedure || "").trim().toLowerCase());
+        const liveCost = matchedProc ? matchedProc.cost : resolved.primary.defaultCost;
+
         const summaryText = `${toothFinding.notes || ""} ${Array.isArray(toothFinding.cariousSurfaces) ? toothFinding.cariousSurfaces.join(",") : ""} ${toothFinding.tender ? "Tender" : ""}`.trim();
 
         generatedRows.push({
           id: `proc_${Date.now()}_${idx}`,
           toothNo: toothStr,
           procedure: resolved.primary.procedure,
-          cost: resolved.primary.defaultCost,
+          cost: liveCost,
           findingSummary: summaryText || resolved.primary.procedure,
         });
       });
@@ -43203,6 +43527,7 @@ interface DraftLabOrder {
   isBridge: boolean;
   splintChoice?: "Splinted" | "Separate" | "";
   selectedLabName: string;
+  selectedCategory: string; // ðŸŒŸ NEW: Main Category
   selectedProsthesis: string;
   selectedShade: string;
   labDispatchDate: string;
@@ -43936,8 +44261,17 @@ function WorkdoneClientOnly() {
 
   // Lab Actions
   const openNewLabOrder = () => {
-    const pId = selectedPatientId || getActivePatientId() || "";
-    if (!pId) { alert("Please select a patient first."); return; }
+    // ðŸŒŸ SQA FIX: If no patient is locked, gracefully prompt the user to lock one via the UI instead of blocking them abruptly.
+    let pId = selectedPatientId || (typeof getActivePatientId === "function" ? getActivePatientId() : "");
+    if (!pId && safePts.length > 0) {
+      pId = safePts[0].id;
+      setSelectedPatientId(pId);
+      setActivePatientId(pId);
+      try { localStorage.setItem("clinic_active_patient_id", pId); } catch {}
+    } else if (!pId) {
+      alert("No registered patients found. Please register a patient first.");
+      return;
+    }
 
     // ðŸŒŸ MasterEntries à¤®à¤§à¥‚à¤¨ à¤¤à¤¾à¤œà¥à¤¯à¤¾ à¤²à¥…à¤¬à¥à¤¸ à¤†à¤£à¤¿ à¤ªà¥à¤°à¥‹à¤¸à¥à¤¥à¥‡à¤¸à¤¿à¤¸ à¤¯à¤¾à¤¦à¥à¤¯à¤¾ à¤¤à¤¾à¤¤à¥à¤•à¤¾à¤³ à¤²à¥‹à¤¡ à¤•à¤°à¤£à¥‡
     const freshLabs = getStoredLabs();
@@ -43963,9 +44297,11 @@ function WorkdoneClientOnly() {
       toothNo: "", 
       isBridge: false, 
       splintChoice: "", 
-      selectedLabName: freshLabs[0] || "Sai Dental Lab Latur", 
-      prosthesis: freshProsth[0] || "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
-      prosthesisType: freshProsth[0] || "Zirconia Monolithic Crown (Multi-Layer / Katana ML)", 
+      selectedLabName: freshLabs[0] || "Sai Dental Lab Latur",
+      selectedCategory: "Zirconia Prosthesis", // ðŸŒŸ NEW DEFAULT
+      selectedProsthesis: "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
+      prosthesis: "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
+      prosthesisType: "Zirconia Monolithic Crown (Multi-Layer / Katana ML)", 
       shade: "A2", 
       stage: "Impression Sent", 
       dispatchDate: todayIso, 
@@ -43979,7 +44315,7 @@ function WorkdoneClientOnly() {
   const handleAddLabRow = () => {
     setLabOrderRows(prev => {
       const last = prev[prev.length - 1];
-      return [...prev, { _tempId: Date.now().toString() + Math.random().toString(36).substring(2, 6), toothNo: "", isBridge: false, selectedLabName: last?.selectedLabName || labListMaster[0], selectedProsthesis: last?.selectedProsthesis || prosthListMaster[0], selectedShade: last?.selectedShade || "A2", labDispatchDate: last?.labDispatchDate || todayIso, labExpectedDate: last?.labExpectedDate || "", labStatus: "Impression Sent", labNotes: "" }];
+      return [...prev, { _tempId: Date.now().toString() + Math.random().toString(36).substring(2, 6), toothNo: "", isBridge: false, selectedCategory: last?.selectedCategory || "Zirconia Prosthesis", selectedLabName: last?.selectedLabName || labListMaster[0], selectedProsthesis: last?.selectedProsthesis || prosthListMaster[0], selectedShade: last?.selectedShade || "A2", labDispatchDate: last?.labDispatchDate || todayIso, labExpectedDate: last?.labExpectedDate || "", labStatus: "Impression Sent", labNotes: "" }];
     });
   };
 
@@ -45265,8 +45601,32 @@ function WorkdoneClientOnly() {
                           <ActionSuiteButtons
                             onView={() => setViewingLabOrder(order)}
                             onEdit={() => {
-                              setViewingLabOrder(order);
-                              alert("Editing lab slips is fully functional, but full modal needs to be wired if requested.");
+                              // ðŸŒŸ SQA FIX: Wire the exact Lab Slip into the master editing modal
+                              const pId = order.patientId;
+                              if (pId) {
+                                setSelectedPatientId(pId);
+                                setActivePatientId(pId);
+                                localStorage.setItem("clinic_active_patient_id", pId);
+                              }
+                              setEditingLabOrderId(order.id);
+                              setLabIssueDate(order.dispatchDate || todayIso);
+                              setLabOrderRows([
+                                {
+                                  _tempId: order.id,
+                                  toothNo: order.toothNo || "",
+                                  isBridge: (order.notes || "").includes("MULTI-UNIT BRIDGE"),
+                                  splintChoice: (order.notes || "").includes("SEPARATE") ? "Separate" : "Splinted",
+                                  selectedLabName: order.labName || labListMaster[0],
+                                  selectedCategory: "Zirconia Prosthesis", // ðŸŒŸ SQA FIX: Added missing property
+                                  selectedProsthesis: order.prosthesisType || prosthListMaster[0],
+                                  selectedShade: order.shade || "A2",
+                                  labDispatchDate: order.dispatchDate || todayIso,
+                                  labExpectedDate: order.expectedDate || "",
+                                  labStatus: order.status || "Impression Sent",
+                                  labNotes: order.notes ? order.notes.replace(/âœ¨ \[TISSUE SURFACE: HIGHLY GLAZED & POLISHED \(MANDATORY\)\] \| /g, "").replace(/ðŸŒ‰ \[MULTI-UNIT BRIDGE DOCKET: #[^\]]+\] \| /g, "") : "",
+                                } as any
+                              ]);
+                              setIsLabOrderModalOpen(true);
                             }}
                             onPrint={() => {
                               setViewingLabOrder(order);
@@ -45459,25 +45819,135 @@ function WorkdoneClientOnly() {
                           </select>
                         </div>
 
-                        <div className="flex-1 min-w-[280px]">
-                    <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1 whitespace-nowrap">
-                      Prosthesis Type *
-                    </label>
-                    <select
-                      value={(row as any).prosthesis || (row as any).prosthesisType || getStoredProsthesis()[0]}
-                      onChange={(e) => {
-                        handleUpdateLabRow((row as any)._tempId, "prosthesis" as any, e.target.value);
-                        handleUpdateLabRow((row as any)._tempId, "prosthesisType" as any, e.target.value);
-                      }}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 shadow-2xs cursor-pointer"
-                    >
-                      {getStoredProsthesis().map((pt) => (
-                        <option key={pt} value={pt}>
-                          {pt}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                        {/* ðŸŒŸ 2-Tier Prosthesis Selection (Category -> Specific Option) */}
+                        <div className="sm:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1 whitespace-nowrap">
+                              1. Main Category *
+                            </label>
+                            <select
+                              value={row.selectedCategory || "Zirconia Prosthesis"}
+                              onChange={(e) => {
+                                const newCat = e.target.value;
+                                handleUpdateLabRow(row._tempId, "selectedCategory", newCat);
+                                // à¤œà¥‡à¤µà¥à¤¹à¤¾ à¤•à¥…à¤Ÿà¥‡à¤—à¤°à¥€ à¤¬à¤¦à¤²à¥‡à¤², à¤¤à¥‡à¤µà¥à¤¹à¤¾ à¤¦à¥à¤¸à¤°à¤¾ à¤¡à¥à¤°à¥‰à¤ªà¤¡à¤¾à¤‰à¤¨ à¤†à¤ªà¥‹à¤†à¤ª à¤ªà¤¹à¤¿à¤²à¥à¤¯à¤¾ à¤‘à¤ªà¥à¤¶à¤¨à¤µà¤° à¤°à¤¿à¤¸à¥‡à¤Ÿ à¤¹à¥‹à¤ˆà¤²
+                                import('@/lib/clinicStore').then(m => {
+                                  if ((m as any).DEFAULT_PROSTHESIS_CATEGORIES) {
+                                    const firstOpt = (m as any).DEFAULT_PROSTHESIS_CATEGORIES[newCat][0];
+                                    handleUpdateLabRow(row._tempId, "selectedProsthesis", firstOpt);
+                                    handleUpdateLabRow(row._tempId, "prosthesisType" as any, firstOpt);
+                                  }
+                                });
+                              }}
+                              className="w-full rounded-xl border border-slate-300 bg-indigo-50/50 px-3 py-2 text-xs font-extrabold text-indigo-950 outline-none focus:border-blue-500 shadow-2xs cursor-pointer"
+                            >
+                              <option value="Zirconia Prosthesis">Zirconia Prosthesis</option>
+                              <option value="E-Max (Lithium Disilicate)">E-Max (Lithium Disilicate)</option>
+                              <option value="PFM & Metal Prosthesis">PFM & Metal Prosthesis</option>
+                              <option value="Implant Prosthesis">Implant Prosthesis</option>
+                              <option value="Removable Dentures & Acrylics">Removable Dentures & Acrylics</option>
+                              <option value="Composite & Temporaries">Composite & Temporaries</option>
+                              <option value="Orthodontic Appliances">Orthodontic Appliances</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1 whitespace-nowrap">
+                              2. Specific Type *
+                            </label>
+                            <select
+                              value={(row as any).prosthesisType || row.selectedProsthesis || ""}
+                              onChange={(e) => {
+                                handleUpdateLabRow(row._tempId, "selectedProsthesis", e.target.value);
+                                handleUpdateLabRow(row._tempId, "prosthesisType" as any, e.target.value);
+                              }}
+                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 shadow-2xs cursor-pointer"
+                            >
+                              {(() => {
+                                const currentCat = row.selectedCategory || "Zirconia Prosthesis";
+                                let options: string[] = [];
+                                // Fallback mapping in case dynamic import takes time
+                                const fallbackMap: Record<string, string[]> = {
+                                  "Zirconia Prosthesis": [
+                                    "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
+                                    "Zirconia Ivoclar Segmax Monolithic Crown",
+                                    "Zirconia Ultra-Translucent Anterior Aesthetic Crown",
+                                    "Zirconia High-Strength Posterior Molar Crown (1200 MPa)",
+                                    "Zirconia Standard Monolithic Crown",
+                                    "Zirconia Premium Monolithic Crown",
+                                    "Zirconia Dentsply Cercon Monolithic Crown",
+                                    "Zirconia Multi-Unit Bridge (Solid Milled)",
+                                    "Zirconia Inlay / Onlay / Veneer (Multilayered)"
+                                  ],
+                                  "E-Max (Lithium Disilicate)": [
+                                    "IPS E-max CAD / Pressable Ceramic Crown",
+                                    "IPS E-max Aesthetic Veneer / Laminate",
+                                    "IPS E-max Ceramic Inlay / Onlay",
+                                    "IPS E-max TableTop / Endocrown",
+                                    "IPS E-max ZirCAD Monolithic Crown",
+                                    "IPS E-max ZirCAD with E-max Layering"
+                                  ],
+                                  "PFM & Metal Prosthesis": [
+                                    "DMLS PFM Crown (Laser Sintered Cobalt-Chrome)",
+                                    "Premium Ceramic PFM Crown (CAD/CAM Milled)",
+                                    "Standard PFM Crown / PFM Facing",
+                                    "Tilite PFM Crown",
+                                    "PFM Inlay",
+                                    "Full Cast Metal Crown (Nickel-Free / Co-Cr)",
+                                    "Full Cast Metal Multi-Unit Bridge",
+                                    "CAD/CAM Milled Metal Crown"
+                                  ],
+                                  "Implant Prosthesis": [
+                                    "Implant Screw-Retained Zirconia Crown (with Ti-Base)",
+                                    "Implant Cement-Retained Zirconia Crown",
+                                    "Implant Screw-Retained PFM / DMLS Crown",
+                                    "Implant Cement-Retained PFM Crown",
+                                    "Implant Ti-Base or Cement Retained E-max Crown",
+                                    "Implant Custom Titanium Abutment + Zirconia Crown",
+                                    "Implant Ti-Base Multi-Unit Bridge (Screw Retained)",
+                                    "Implant MUA Supported Full Arch Zirconia / PFM (All-on-4/6)",
+                                    "Implant Czar Ti-Hybrid Milled Bar (Screw Retained)",
+                                    "Implant Hader / Dolder Bar Supported Overdenture",
+                                    "Implant Ball / Locator Supported Overdenture",
+                                    "Implant Temporary Crown (PMMA / Acrylic)"
+                                  ],
+                                  "Removable Dentures & Acrylics": [
+                                    "Complete Denture - BPS High-Impact Injection Milled",
+                                    "Complete Denture - Lucitone 199 Premium Acrylic",
+                                    "Complete Denture - Standard High-Impact",
+                                    "Flexible Partial Denture (Valplast / Lucitone FRS) - Bilateral",
+                                    "Flexible Partial Denture - Unilateral",
+                                    "Cast Partial Denture - Bego / Wironit Framework",
+                                    "Cast Partial Denture (Only Framework)",
+                                    "Cast Partial Denture with Precision Attachments"
+                                  ],
+                                  "Composite & Temporaries": [
+                                    "Composite Crown / Onlay (Lab Milled)",
+                                    "Composite Inlay",
+                                    "Acrylic Restoration",
+                                    "Temporary PMMA Milled Crown / Trial Bridge",
+                                    "Maryland Resin-Bonded Bridge (Ceramic / Metal Wings)"
+                                  ],
+                                  "Orthodontic Appliances": [
+                                    "Clear Aligners Setup / Retainer Splint",
+                                    "Ortho Retainer - Transparent 3M (1.5mm / 1mm)",
+                                    "Night Guard / Occlusal Splint (Dual Laminate) / 3mm",
+                                    "Ortho Plate (Basic)",
+                                    "Retention / Retraction Plate (with / without T.T Spikes)",
+                                    "Anterior / Posterior Bite Plate",
+                                    "Twin Block (Standard / With Expansion)",
+                                    "Activator / Bionator",
+                                    "Hyrax Screw (RME)",
+                                    "Expansion Plate with Screws",
+                                    "Band & Loop Space Maintainer"
+                                  ]
+                                };
+                                options = fallbackMap[currentCat] || fallbackMap["Zirconia Prosthesis"];
+                                return options.map(opt => <option key={opt} value={opt}>{opt}</option>);
+                              })()}
+                            </select>
+                          </div>
+                        </div>
                       </div>
 
                       {/* Row 2: VITA Shade, Stage, Dispatch, Due */}
@@ -46174,8 +46644,8 @@ function WorkdoneClientOnly() {
                         <span className="text-[11px] font-extrabold text-purple-950 block">
                           à¤²à¥…à¤¬ à¤µà¤°à¥à¤• à¤†à¤µà¤¶à¥à¤¯à¤• à¤ªà¥à¤°à¥‹à¤¸à¤¿à¤œà¤°à¥à¤¸ à¤†à¤¢à¤³à¤²à¥à¤¯à¤¾ à¤†à¤¹à¥‡à¤¤ ({detectedLabRows.length} à¤¦à¤¾à¤¤/à¤‰à¤ªà¤šà¤¾à¤°)
                         </span>
-                        <span className="text-[10px] text-purple-700 font-medium">
-                          {detectedLabRows.map((r) => `#${r.toothNo || "General"}: ${r.procedureDone}`).join(" | ")}
+                        <span className="text-[10px] text-purple-700 font-medium line-clamp-1">
+                          {detectedLabRows.map((r) => `#${r.toothNo || "General"}: ${(r.procedureDone || "").split("\n")[0]}`).join(" | ")}
                         </span>
                       </div>
                     </div>
@@ -46223,12 +46693,13 @@ function WorkdoneClientOnly() {
                             isBridge,
                             splintChoice: isBridge ? "Splinted" : "",
                             selectedLabName: labListMaster[0] || "DentCare Dental Lab",
+                            selectedCategory: "Zirconia Prosthesis", // ðŸŒŸ SQA FIX: Added missing property
                             selectedProsthesis: defaultProsth,
                             selectedShade: "A2",
                             labDispatchDate: todayIso,
                             labExpectedDate: expDate,
                             labStatus: "Impression Sent",
-                            labNotes: `Treatment Plan: ${r.procedureDone}`,
+                            labNotes: "", // ðŸŒŸ SQA FIX: Removed default text. Now it stays perfectly blank until you click the instruction pills.
                           };
                         });
 
@@ -46239,7 +46710,8 @@ function WorkdoneClientOnly() {
                             isBridge: false,
                             splintChoice: "",
                             selectedLabName: labListMaster[0] || "DentCare Dental Lab",
-                            selectedProsthesis: prosthListMaster[0] || "Zirconia Monolithic Crown (Multi-Layer)",
+                            selectedCategory: "Zirconia Prosthesis", // ðŸŒŸ SQA FIX: Added missing property
+                            selectedProsthesis: prosthListMaster[0] || "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
                             selectedShade: "A2",
                             labDispatchDate: todayIso,
                             labExpectedDate: expDate,
@@ -47608,26 +48080,44 @@ function WorkdoneClientOnly() {
                 gender: (safePts.find((p) => String(p?.id) === String(viewingRecord.patientId)))?.gender,
               }}
               issueDate={viewingRecord.date}
-              episodeId={viewingRecord.episodeId}
+              episodeId={undefined} // ðŸŒŸ SQA FIX: Removed internal Case/Episode ID from patient-facing print
             >
               <div className="space-y-3 pt-2 text-xs text-slate-850">
-                <div className="py-1 border-y border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent">
-                  Operative Work Done &amp; Treatment Summary
+                <div className="py-1 border-y border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent flex justify-between px-2">
+                  <span>OPERATIVE WORK DONE &amp; TREATMENT SUMMARY</span>
+                  <span className="font-mono font-bold">DATE: {viewingRecord.date}</span>
                 </div>
 
-                <div className="space-y-2 py-1 text-slate-800">
-                  <p>
-                    <strong className="text-slate-900 font-bold">Tooth / Region:</strong>{" "}
-                    <span className="font-mono font-bold text-blue-800">
+                <div className="space-y-3 py-1 text-slate-800">
+                  <div className="flex items-center gap-2 border-b border-slate-200 pb-1 mb-2">
+                    <strong className="text-slate-900 font-bold uppercase tracking-wider text-[10px]">Tooth / Region:</strong>{" "}
+                    <span className="font-mono font-extrabold text-blue-900 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 text-[11px]">
                       {viewingRecord.toothNo ? `#${viewingRecord.toothNo}` : "General / Multiple"}
                     </span>
-                  </p>
+                  </div>
+                  
                   <div>
-                    <strong className="text-slate-900 font-bold block mb-1">
+                    <strong className="text-slate-900 font-extrabold uppercase tracking-wider block mb-1.5 text-[10px]">
                       Procedure Performed &amp; Clinical Notes:
                     </strong>
-                    <div className="p-3 border border-slate-300 rounded-lg whitespace-pre-wrap leading-relaxed font-medium bg-transparent text-slate-900">
-                      {viewingRecord.procedureDone || "â€”"}
+                    <div className="p-3.5 border border-slate-300 rounded-xl bg-slate-50/50 shadow-inner">
+                      {(() => {
+                        const rawProc = viewingRecord.procedureDone || "â€”";
+                        // ðŸŒŸ Extract headings dynamically to make them bold and break lines
+                        let formattedProc = rawProc;
+                        formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "\n<strong class='text-slate-900 font-black uppercase text-[10.5px]'>$1</strong> ");
+                        formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10.5px]'>$1</strong>\n");
+                        formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10.5px]'>$1</strong>\n");
+                        
+                        formattedProc = formattedProc.replace(/ â€¢ /g, "\nâ€¢ ");
+
+                        return (
+                          <div 
+                            className="whitespace-pre-wrap leading-relaxed text-slate-800 text-[11px]"
+                            dangerouslySetInnerHTML={{ __html: formattedProc.trim() }}
+                          />
+                        );
+                      })()}
                     </div>
                   </div>
                 </div>

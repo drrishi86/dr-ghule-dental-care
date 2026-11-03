@@ -323,12 +323,33 @@ export default function PatientDossierPage() {
 
           {/* Content Container */}
           <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs min-h-[420px]">
-            
-            {/* 1. Clinical Records */}
-            {activeTab === "clinical" && (
-              <div className="space-y-3">
+            {(() => {
+              // 🌟 SQA FIX: Calculate Serial Numbers dynamically based on available data 
+              let secIndex = 1;
+              const hasExams = clinicalRecords.length > 0;
+              const hasReps = reports.length > 0;
+              const hasRx = prescriptions.length > 0;
+              const hasPlans = treatmentPlans.length > 0;
+              const hasCons = consents.length > 0;
+              const hasWork = workdone.length > 0;
+              const hasLabs = labOrders.length > 0;
+              
+              const idxExam = hasExams ? secIndex++ : 0;
+              const idxReps = hasReps ? secIndex++ : 0;
+              const idxRx = hasRx ? secIndex++ : 0;
+              const idxPlans = hasPlans ? secIndex++ : 0;
+              const idxCons = hasCons ? secIndex++ : 0;
+              const idxWork = hasWork ? secIndex++ : 0;
+              const idxLabs = hasLabs ? secIndex++ : 0;
+              const idxBill = secIndex; // Billing is always visible
+
+              return (
+                <>
+                  {/* 1. Clinical Records */}
+                  {activeTab === "clinical" && (
+                    <div className="space-y-3">
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  Clinical Examination & Findings History
+                  {idxExam}. Clinical Examination & Findings History
                 </h3>
                 {clinicalRecords.length === 0 ? (
                   <p className="text-xs text-slate-400 py-16 text-center font-medium">No clinical records documented for this patient.</p>
@@ -367,7 +388,7 @@ export default function PatientDossierPage() {
             {activeTab === "reports" && (
               <div className="space-y-3">
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  Radiographs, IOPA & Diagnostic Reports
+                  {idxReps}. Radiographs, IOPA & Diagnostic Reports
                 </h3>
                 {reports.length === 0 ? (
                   <p className="text-xs text-slate-400 py-16 text-center font-medium">No digital radiographs or investigation reports available.</p>
@@ -418,7 +439,7 @@ export default function PatientDossierPage() {
             {activeTab === "prescriptions" && (
               <div className="space-y-3">
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  Prescription History (Rx)
+                  {idxRx}. Prescription History (Rx)
                 </h3>
                 {prescriptions.length === 0 ? (
                   <p className="text-xs text-slate-400 py-16 text-center font-medium">No prescriptions issued for this patient.</p>
@@ -494,7 +515,7 @@ export default function PatientDossierPage() {
             {activeTab === "plans" && (
               <div className="space-y-3">
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  Planned Treatment Sequencing & Estimates
+                  {idxPlans}. Planned Treatment Sequencing & Estimates
                 </h3>
                 {treatmentPlans.length === 0 ? (
                   <p className="text-xs text-slate-400 py-16 text-center font-medium">No active treatment plans recorded.</p>
@@ -538,7 +559,7 @@ export default function PatientDossierPage() {
             {activeTab === "consents" && (
               <div className="space-y-3">
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  Digitally Authenticated Consents
+                  {idxCons}. Digitally Authenticated Consents
                 </h3>
                 {consents.length === 0 ? (
                   <p className="text-xs text-slate-400 py-16 text-center font-medium">No informed digital consents on file.</p>
@@ -616,15 +637,15 @@ export default function PatientDossierPage() {
                         
                         {/* Clean clinical step-by-step layout (🌟 SQA FIX: Bold Headings & Proper Formatting) */}
                         <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-200/80 space-y-1">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1 border-b border-slate-200 pb-1">
                             Procedure Log & Operative Details:
                           </span>
                           <div className="text-slate-800">
                             {(() => {
                               let formattedProc = mainProcedure;
-                              formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "\n\n<strong class='text-slate-900 font-black'>$1</strong> ");
-                              formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900 font-black'>$1</strong>\n");
-                              formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900 font-black'>$1</strong>\n");
+                              formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong> ");
+                              formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong>\n");
+                              formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong>\n");
                               formattedProc = formattedProc.replace(/ • /g, "\n• ");
 
                               return (
@@ -655,7 +676,7 @@ export default function PatientDossierPage() {
               <div className="space-y-5">
                 <div className="space-y-2.5">
                   <h4 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                    Treatment Invoices & Bills
+                    {idxBill}. Treatment Invoices & Financial Ledger
                   </h4>
                   {bills.length === 0 ? (
                     <p className="text-xs text-slate-400 py-4 font-medium">No invoices generated for this patient.</p>
@@ -715,7 +736,7 @@ export default function PatientDossierPage() {
             {activeTab === "labs" && (
               <div className="space-y-3">
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  Dental Laboratory & Prosthesis Dockets
+                  {idxLabs}. Dental Laboratory & Prosthesis Dockets
                 </h3>
                 {labOrders.length === 0 ? (
                   <p className="text-xs text-slate-400 py-16 text-center font-medium">No dental laboratory slips issued for this patient.</p>
@@ -752,6 +773,9 @@ export default function PatientDossierPage() {
                 )}
               </div>
             )}
+                </>
+              );
+            })()}
           </div>
         </>
       ) : (
@@ -806,94 +830,101 @@ export default function PatientDossierPage() {
                     Comprehensive Patient Clinical Dossier & Treatment Summary
                   </div>
 
-                  {/* १. क्लिनिकल तपासणी */}
-                  {clinicalRecords.length > 0 && (
-                    <div className="space-y-1.5 border-b border-slate-200 pb-2.5">
-                      <span className="font-extrabold text-[11px] text-slate-900 uppercase block">1. Clinical Examination & Chief Complaints:</span>
-                      {clinicalRecords.map((c, i) => (
-                        <div key={i} className="pl-2 border-l-2 border-indigo-400 text-[10.5px]">
-                          <span className="font-bold">{c.date}: </span>
-                          <span>{c.chiefComplaint || c.chief_complaint || "Routine Checkup"}</span>
-                          {(c.clinicalNotes || c.notes) && <span className="text-slate-600"> — {c.clinicalNotes || c.notes}</span>}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* २. वर्क डन आणि उपचारांची नोंद (🌟 SQA FIX: Structured & Formatted Log) */}
-                  {workdone.length > 0 && (
-                    <div className="space-y-2 border-b border-slate-200 pb-3">
-                      <span className="font-extrabold text-[11px] text-slate-900 uppercase block">2. Completed Treatments & Procedure Log:</span>
-                      <div className="space-y-2.5">
-                        {workdone.map((w, i) => {
-                          const rawProc = w.procedureDone || w.procedure_done || "";
-                          
-                          // 🌟 Extract headings dynamically to make them bold and break lines
-                          let formattedProc = rawProc;
-                          formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "\n\n<strong class='text-slate-900'>$1</strong> ");
-                          formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900'>$1</strong>\n");
-                          formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900'>$1</strong>\n");
-                          
-                          // Replace bullet dots with actual line breaks for cleaner reading
-                          formattedProc = formattedProc.replace(/ • /g, "\n• ");
-
-                          return (
-                            <div key={i} className="text-[10.5px] bg-slate-50 p-2.5 rounded-lg border border-slate-200 break-inside-avoid">
-                              <div className="flex justify-between items-center border-b border-slate-200/80 pb-1 mb-1.5">
-                                <span className="font-extrabold text-blue-900 text-[11px]">
-                                  Tooth #{w.toothNo || w.tooth_no || "General"}
-                                </span>
-                                <span className="font-mono text-slate-500 font-bold bg-white px-2 py-0.5 rounded border border-slate-200">
-                                  {w.date}
-                                </span>
+                  {(() => {
+                    let printCounter = 1;
+                    return (
+                      <>
+                        {/* १. क्लिनिकल तपासणी */}
+                        {clinicalRecords.length > 0 && (
+                          <div className="space-y-1.5 border-b border-slate-200 pb-2.5">
+                            <span className="font-extrabold text-[11px] text-slate-900 uppercase block">{printCounter++}. Clinical Examination & Chief Complaints:</span>
+                            {clinicalRecords.map((c, i) => (
+                              <div key={i} className="pl-2 border-l-2 border-indigo-400 text-[10.5px]">
+                                <span className="font-bold">{c.date}: </span>
+                                <span>{c.chiefComplaint || c.chief_complaint || "Routine Checkup"}</span>
+                                {(c.clinicalNotes || c.notes) && <span className="text-slate-600"> — {c.clinicalNotes || c.notes}</span>}
                               </div>
-                              <div 
-                                className="whitespace-pre-wrap leading-relaxed text-slate-700"
-                                dangerouslySetInnerHTML={{ __html: formattedProc.trim() }}
-                              />
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* ३. लॅब आणि प्रोस्थेसिस तपशील */}
-                  {labOrders.length > 0 && (
-                    <div className="space-y-1.5 border-b border-slate-200 pb-2.5">
-                      <span className="font-extrabold text-[11px] text-slate-900 uppercase block">3. Dental Laboratory & Prosthesis Dockets:</span>
-                      <div className="grid grid-cols-2 gap-2 text-[10px]">
-                        {labOrders.map((l, i) => (
-                          <div key={i} className="border border-slate-200 p-1.5 rounded">
-                            <p className="font-bold text-slate-900">{l.prosthesisType} (#{l.toothNo || "Gen"})</p>
-                            <p className="text-slate-600">Lab: {l.labName} | Shade: {l.shade || "A2"} | Status: {l.status}</p>
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                        )}
 
-                  {/* ४. चालू औषधोपचार */}
-                  {prescriptions.length > 0 && (
-                    <div className="space-y-1.5 border-b border-slate-200 pb-2.5">
-                      <span className="font-extrabold text-[11px] text-slate-900 uppercase block">4. Prescribed Medications (Rx):</span>
-                      {prescriptions.slice(0, 2).map((rx, i) => {
-                        const mList = Array.isArray(rx.items) && rx.items.length > 0 ? rx.items : (Array.isArray(rx.medicines) ? rx.medicines : []);
-                        return (
-                          <div key={i} className="space-y-0.5 text-[10px]">
-                            <span className="text-slate-500 font-bold">Date: {rx.date}</span>
-                            <div className="grid grid-cols-2 gap-1">
-                              {mList.map((m: any, mIdx: number) => (
-                                <div key={mIdx} className="bg-slate-50 p-1 rounded">
-                                  • <strong>{m.name || m.medicineName}</strong> ({m.type || "Tab"}) - {m.freq || m.frequency} ({m.timing || "After Food"})
+                        {/* २. वर्क डन आणि उपचारांची नोंद */}
+                        {workdone.length > 0 && (
+                          <div className="space-y-2 border-b border-slate-200 pb-3">
+                            <span className="font-extrabold text-[11px] text-slate-900 uppercase block">{printCounter++}. Completed Treatments & Procedure Log:</span>
+                            <div className="space-y-2.5">
+                              {workdone.map((w, i) => {
+                                const rawProc = w.procedureDone || w.procedure_done || "";
+                                
+                                let formattedProc = rawProc;
+                                formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong> ");
+                                formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong>\n");
+                                formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong>\n");
+                                formattedProc = formattedProc.replace(/ • /g, "\n• ");
+
+                                return (
+                                  <div key={i} className="text-[10.5px] bg-slate-50 p-2.5 rounded-lg border border-slate-200 break-inside-avoid">
+                                    <div className="flex justify-between items-center border-b border-slate-200/80 pb-1 mb-1.5">
+                                      <span className="font-extrabold text-blue-900 text-[11px]">
+                                        Tooth #{w.toothNo || w.tooth_no || "General"}
+                                      </span>
+                                      <span className="font-mono text-slate-500 font-bold bg-white px-2 py-0.5 rounded border border-slate-200">
+                                        {w.date}
+                                      </span>
+                                    </div>
+                                    <div 
+                                      className="whitespace-pre-wrap leading-relaxed text-slate-700"
+                                      dangerouslySetInnerHTML={{ __html: formattedProc.trim() }}
+                                    />
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* ३. लॅब आणि प्रोस्थेसिस तपशील */}
+                        {labOrders.length > 0 && (
+                          <div className="space-y-1.5 border-b border-slate-200 pb-2.5">
+                            <span className="font-extrabold text-[11px] text-slate-900 uppercase block">{printCounter++}. Dental Laboratory & Prosthesis Dockets:</span>
+                            <div className="grid grid-cols-2 gap-2 text-[10px]">
+                              {labOrders.map((l, i) => (
+                                <div key={i} className="border border-slate-200 p-1.5 rounded">
+                                  <p className="font-bold text-slate-900">{l.prosthesisType} (#{l.toothNo || "Gen"})</p>
+                                  <p className="text-slate-600">Lab: {l.labName} | Shade: {l.shade || "A2"} | Status: {l.status}</p>
                                 </div>
                               ))}
                             </div>
                           </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                        )}
+
+                        {/* ४. चालू औषधोपचार */}
+                        {prescriptions.length > 0 && (
+                          <div className="space-y-1.5 border-b border-slate-200 pb-2.5">
+                            <span className="font-extrabold text-[11px] text-slate-900 uppercase block">{printCounter++}. Prescribed Medications (Rx):</span>
+                            {prescriptions.slice(0, 2).map((rx, i) => {
+                              const mList = Array.isArray(rx.items) && rx.items.length > 0 ? rx.items : (Array.isArray(rx.medicines) ? rx.medicines : []);
+                              return (
+                                <div key={i} className="space-y-0.5 text-[10px]">
+                                  <div className="flex justify-between items-center mb-1">
+                                    <span className="text-slate-500 font-bold">Medication List:</span>
+                                    <span className="font-mono text-[10px] bg-slate-100 border border-slate-200 px-2 py-0.5 rounded text-slate-700 font-bold">{rx.date}</span>
+                                  </div>
+                                  <div className="grid grid-cols-2 gap-1">
+                                    {mList.map((m: any, mIdx: number) => (
+                                      <div key={mIdx} className="bg-slate-50 p-1 rounded">
+                                        • <strong>{m.name || m.medicineName}</strong> ({m.type || "Tab"}) - {m.freq || m.frequency} ({m.timing || "After Food"})
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
 
                   {/* ५. बिलिंग व पेमेंट सारांश */}
                   <div className="pt-2 flex justify-between items-center text-[11px]">
