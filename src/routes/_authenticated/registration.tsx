@@ -1962,6 +1962,8 @@ export function RegistrationPage() {
                       <Calendar className="size-3.5 text-blue-600 pointer-events-none" />
                       <input
                         type="date"
+                        tabIndex={-1}
+                        aria-hidden="true"
                         value={dob}
                         onChange={(e) => handleDobChange(e.target.value)}
                         className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
