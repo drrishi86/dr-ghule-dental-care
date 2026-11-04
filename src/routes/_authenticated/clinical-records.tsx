@@ -1616,8 +1616,9 @@ function ClinicalRecordsClientOnly() {
 
   const safeSearchTerm = ledgerSearch.toLowerCase().trim();
   const filteredRecords = records.filter((r) => {
+    if (!r) return false;
     if (!safeSearchTerm) return true;
-    const pat = patients.find((p) => String(p.id) === String(r.patientId));
+    const pat = findPatientMatch(patients, r.patientId);
     return (
       (pat?.name || "").toLowerCase().includes(safeSearchTerm) ||
       (pat?.registrationId || "").toLowerCase().includes(safeSearchTerm) ||
@@ -1694,7 +1695,13 @@ function ClinicalRecordsClientOnly() {
                 </tr>
               ) : (
                 filteredRecords.map((rec, index) => {
-                  const pat = patients.find((p) => String(p.id) === String(rec.patientId));
+                  const pat = findPatientMatch(patients, rec.patientId) || {
+                    name: "Patient",
+                    registrationId: "—",
+                    age: "",
+                    gender: "",
+                    mobile: ""
+                  };
                   const teethKeys = Object.keys(rec.odontogramData || {})
                     .filter((k) => (rec.odontogramData as any)?.[k]?.selected)
                     .map((k) => `#${k}`);
