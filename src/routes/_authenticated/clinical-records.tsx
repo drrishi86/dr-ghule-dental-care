@@ -41,6 +41,7 @@ import {
   getActivePatientId,
   setActivePatientId,
   getLocalPatients,
+  getLocalClinicalRecords,
   Patient,
   ClinicalRecord,
   MASTER_CONDITIONS,
@@ -943,16 +944,31 @@ function ClinicalRecordsClientOnly() {
     } catch (e) { }
   };
 
-  // डेटा फेच व क्लाउड सिंक
+  // डेटा फेच व क्लाउड सिंक - आधी लोकल डेटा नंतर क्लाउड
   useEffect(() => {
+    // १. स्थानिक मेमरीमधून डेटा त्वरित स्क्रीनवर दाखवणे (Zero Lag)
+    const localRecs = getLocalClinicalRecords();
+    if (Array.isArray(localRecs) && localRecs.length > 0) {
+      setRecords(localRecs);
+    }
+    const localPts = getLocalPatients();
+    if (Array.isArray(localPts) && localPts.length > 0) {
+      setPatients(localPts);
+    }
+
     async function fetchData() {
       try {
         const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
-        const cloudRecs = await syncClinicalRecordsFromCloud().catch(() => []);
+        const cloudRecs = await syncClinicalRecordsFromCloud().catch(() => getLocalClinicalRecords());
         const cloudEps = await syncEpisodesFromCloud().catch(() => []);
-        setPatients(Array.isArray(cloudPts) ? cloudPts : []);
-        setRecords(Array.isArray(cloudRecs) ? cloudRecs : []);
-        setEpisodes(Array.isArray(cloudEps) ? cloudEps : []);
+        
+        if (Array.isArray(cloudPts) && cloudPts.length > 0) setPatients(cloudPts);
+        if (Array.isArray(cloudRecs) && cloudRecs.length > 0) {
+          setRecords(cloudRecs);
+        } else if (Array.isArray(localRecs) && localRecs.length > 0) {
+          setRecords(localRecs);
+        }
+        if (Array.isArray(cloudEps)) setEpisodes(cloudEps);
       } catch (e) {
         console.error("Failed to sync clinical data:", e);
       } finally {
@@ -1335,6 +1351,10 @@ function ClinicalRecordsClientOnly() {
 
     try {
       await upsertClinicalRecordToCloud(newRecord);
+      const freshCloudRecs = await syncClinicalRecordsFromCloud().catch(() => updatedRecords);
+      if (Array.isArray(freshCloudRecs) && freshCloudRecs.length > 0) {
+        setRecords(freshCloudRecs);
+      }
     } catch (e) {
       console.error("Cloud clinical record sync failed", e);
     }
