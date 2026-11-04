@@ -1696,18 +1696,16 @@ export async function upsertClinicalRecordToCloud(record: ClinicalRecord): Promi
     notes: record.clinicalNotes || "",
   };
 
-  await syncGuard.runSafeSync(`clinical_${record.id}`, async () => {
-    try {
-      const { error } = await supabase.from("clinical_records").upsert(payload, { onConflict: "id" });
-      if (error) {
-        console.error("Supabase clinical_records upsert error:", error);
-        addToSyncQueue("clinical_records", payload);
-      }
-    } catch (e) {
-      console.error("Cloud clinical record sync network failure:", e);
+  try {
+    const { error } = await supabase.from("clinical_records").upsert(payload, { onConflict: "id" });
+    if (error) {
+      console.error("Supabase clinical_records upsert error:", error);
       addToSyncQueue("clinical_records", payload);
     }
-  });
+  } catch (err) {
+    console.error("Cloud clinical record sync failure:", err);
+    addToSyncQueue("clinical_records", payload);
+  }
 }
 
 export async function deleteClinicalRecordFromCloud(recordId: string): Promise<void> {
