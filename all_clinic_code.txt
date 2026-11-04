@@ -13493,17 +13493,7 @@ export function AppointmentsPage() {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
     await upsertAppointmentToCloud(updated as any);
-
-    // à¤œà¤° à¤¸à¥à¤Ÿà¥‡à¤Ÿà¤¸ 'Confirmed' à¤•à¥‡à¤²à¥‡ à¤¤à¤° à¥§-à¤•à¥à¤²à¤¿à¤• à¤¥à¥‡à¤Ÿ WhatsApp à¤¡à¤¿à¤¸à¥à¤ªà¥…à¤š
-    if (newStatus === "Confirmed") {
-      const pat = patients.find((p) => String(p.id) === String(app.patientId));
-      if (pat) {
-        directLaunchClinicWhatsApp(pat, "appt_confirm", {
-          appointmentDate: app.date,
-          appointmentTime: app.timeSlot,
-        });
-      }
-    }
+    // ðŸŒŸ SQA FIX: Removed automatic WhatsApp popup on status change. User will trigger it manually via the dedicated Hub button.
   };
 
   const handleConfirmAppointment = async () => {
@@ -15299,9 +15289,7 @@ export function AppointmentsPage() {
                   ))}
                 </div>
               </div>
-              {viewingAppointment.notes && (
-                <p><span className="text-muted-foreground">Notes:</span> <span>{viewingAppointment.notes}</span></p>
-              )}
+              {/* ðŸŒŸ SQA FIX: Removed long cluttered Workdone notes from Appointment Details UI */}
             </div>
 
             <div className="flex flex-col gap-2 pt-2 border-t border-border mt-2">
@@ -15754,14 +15742,16 @@ function BillingClientOnly() {
     }
 
     const priorBPaid = Number(targetBill?.paidAmount || (targetBill as any)?.paid_amount || 0);
-    if (relevantReceipts.length === 0 && priorBPaid > 0) {
-      relevantReceipts = [{
-        id: `rec_init_${patId}`,
-        receiptNo: `REC-REG-${patId.slice(-4)}`,
+    const sumOfReceipts = relevantReceipts.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    
+    if (sumOfReceipts < priorBPaid) {
+      relevantReceipts.push({
+        id: `rec_init_${patId}_${Date.now()}`,
+        receiptNo: `REC-INITIAL-${patId.slice(-4)}`,
         date: targetBill?.date || new Date().toISOString().split("T")[0],
-        amount: priorBPaid,
+        amount: priorBPaid - sumOfReceipts,
         modeOfPayment: "Cash",
-      }];
+      });
     }
 
     relevantReceipts.sort((a, b) => (a.receiptNo || "").localeCompare(b.receiptNo || ""));
@@ -16172,7 +16162,6 @@ function BillingClientOnly() {
           try { localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(safePlans)); } catch { }
         }
 
-        // ðŸŒŸ BUG FIX: Fetch Procedures Master to prevent blank dropdowns on new devices
         const { data: procData } = await supabase
           .from("clinic_settings")
           .select("value")
@@ -16422,7 +16411,6 @@ function BillingClientOnly() {
   };
 
   const handleUpdateSplitField = (field: keyof SplitPaymentDetail, val: number) => {
-    // ðŸŒŸ SQA FIX: Strict clamping for split modes. Prevents infinite adding and clamps total to max allowable due.
     const otherSum = Object.entries(splitDetails).reduce((sum, [k, v]) => k === field ? sum : sum + Number(v), 0);
     let allowedVal = Number(val) || 0;
     
@@ -16478,7 +16466,7 @@ function BillingClientOnly() {
     const episodeReceipts = Array.isArray(receipts)
       ? receipts.filter(
         (r) => r && String(r.patientId || r.patient_id) === String(fastCollectBill.patientId) &&
-          (r.billNo === fastCollectBill.billNo || (r as any).bill_no === fastCollectBill.billNo)
+          (r.billNo === fastCollectBill.billNo || (r as any).bill_no === fastCollectBill.billNo || !r.billNo)
       )
       : [];
     const priorPaid =
@@ -16549,7 +16537,6 @@ function BillingClientOnly() {
 
       const activePat = patients.find(p => String(p.id) === String(fastCollectBill.patientId));
       if (activePat) {
-        // ðŸŒŸ BUG FIX: Recalculate exact balance strictly from all updated bills to prevent overpayment bleeding across unrelated bills
         const patAllBills = updatedBills.filter(b => String(b.patientId) === String(activePat.id));
         const exactTotalCharges = patAllBills.reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0);
         const exactTotalPaid = patAllBills.reduce((sum, b) => sum + (Number(b.paidAmount) || 0), 0);
@@ -16576,7 +16563,6 @@ function BillingClientOnly() {
       setFastCollectBill(null);
       syncCentralWhatsAppDispatch(fastCollectBill.patientId, newBalDue === 0 ? "cleared_receipt" : "due_reminder");
 
-      // ðŸŒŸ à¤¸à¤°à¥à¤µ à¤†à¤°à¥à¤¥à¤¿à¤• à¤®à¥‰à¤¡à¥à¤¯à¥‚à¤²à¥à¤¸ (Dashboard, Analysis, Ledger) à¤¤à¥à¤µà¤°à¤¿à¤¤ à¤…à¤ªà¤¡à¥‡à¤Ÿ à¤¹à¥‹à¤£à¥à¤¯à¤¾à¤¸à¤¾à¤ à¥€ à¤‡à¤µà¥à¤¹à¥‡à¤‚à¤Ÿà¥à¤¸
       window.dispatchEvent(new Event("clinic_receipts_updated"));
       window.dispatchEvent(new Event("clinic_bills_updated"));
       window.dispatchEvent(new Event("clinic_expenses_changed"));
@@ -16745,8 +16731,11 @@ function BillingClientOnly() {
 
         const episodeReceipts = updatedReceiptsList.filter(
           (r) => r && String(r.patientId || r.patient_id) === String(patId) &&
-            (r.billNo === actualBillNo || (r as any).bill_no === actualBillNo)
-        );
+            (r.billNo === actualBillNo || (r as any).bill_no === actualBillNo || historicalReceipts.some(hr => hr.id === r.id) || !r.billNo)
+        ).map(r => ({ ...r, billNo: actualBillNo, episodeId: currentEpisodeId || r.episodeId }));
+        
+        updatedReceiptsList = updatedReceiptsList.map(r => episodeReceipts.find(er => er.id === r.id) || r);
+        
         const updatedEpisodePaid = episodeReceipts.reduce((s, r) => s + (Number(r?.amount) || 0), 0);
         const updatedBalanceDue = Math.max(0, totalAmount - updatedEpisodePaid);
 
@@ -16952,6 +16941,7 @@ function BillingClientOnly() {
   const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
   const activeEp = selectedPatientId ? safeEps.find((e) => e?.id === currentEpisodeId) : null;
   const isHistoricalReadOnly = Boolean(selectedPatientId && activeEp?.status === "Closed");
+
   return (
     <div className="space-y-6 font-sans text-xs">
       {/* 1. TOP EXECUTIVE HEADER */}
@@ -17165,13 +17155,13 @@ function BillingClientOnly() {
                           <span className="text-emerald-700 font-extrabold">â‚¹0</span>
                         )}
                       </td>
-                      <td className="px-4 py-3.5 text-center">
+                      <td className="px-4 py-3.5 text-center whitespace-nowrap">
                         {currentBalance > 0 ? (
-                          <span className="text-[10px] bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded font-bold">
+                          <span className="inline-flex items-center gap-1 text-[10px] bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-0.5 rounded-md font-bold whitespace-nowrap">
                             Pending
                           </span>
                         ) : (
-                          <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded font-bold">
+                          <span className="inline-flex items-center justify-center gap-1 text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-md font-bold whitespace-nowrap">
                             Paid âœ“
                           </span>
                         )}
@@ -17399,78 +17389,79 @@ function BillingClientOnly() {
             
             <div className={`flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-white ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
               
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 flex flex-wrap items-center justify-between gap-3 shadow-2xs text-xs">
-                <div className="flex items-center gap-2 flex-wrap min-w-[220px]">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
-                    Selected Patient:
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs text-xs">
+                {/* 1. Patient Profile Details */}
+                <div className="flex-1 min-w-[240px] flex items-center gap-2 flex-wrap border-r border-slate-200 pr-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 shrink-0">
+                    Patient Profile:
                   </span>
                   {activePatient ? (
-                    <>
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-extrabold text-sm text-primary">{activePatient.name}</span>
                       <span className="font-mono text-muted-foreground text-[10px] bg-white px-2 py-0.5 rounded border border-slate-200">
-                        {activePatient.registrationId}
+                        ID: {activePatient.registrationId}
                       </span>
-                      <span className="text-slate-600 font-semibold text-xs">
-                        Â· {activePatient.age}y Â· {activePatient.gender}
+                      <span className="text-slate-600 font-semibold text-xs whitespace-nowrap">
+                        ({activePatient.age}y Â· {activePatient.gender})
                       </span>
-                    </>
+                    </div>
                   ) : (
                     <span className="text-rose-600 font-bold">No patient locked in</span>
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 flex-wrap">
-                  <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-slate-300 shadow-2xs">
-                    <span className="text-[10px] font-bold uppercase text-slate-500">Change:</span>
+                {/* 2. Change Patient Dropdown */}
+                <div className="flex-1 min-w-[200px] flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-slate-300 shadow-inner">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 shrink-0">Change:</span>
+                  <select
+                    value={selectedPatientId}
+                    onChange={(e) => handlePatientSelectChange(e.target.value)}
+                    className="bg-transparent text-xs font-semibold outline-none cursor-pointer w-full text-slate-700 truncate"
+                  >
+                    <option value="">-- Choose Patient --</option>
+                    {Array.isArray(patients) &&
+                      patients.filter(Boolean).map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({p.registrationId})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                {/* 3. Active Episode / Case Selector */}
+                {selectedPatientId && (
+                  <div className="flex-1 min-w-[220px] flex items-center gap-1.5 bg-amber-50 px-2.5 py-1.5 rounded-xl border border-amber-300 shadow-inner">
+                    <span className="text-[10px] font-bold uppercase text-amber-900 shrink-0">Case:</span>
                     <select
-                      value={selectedPatientId}
-                      onChange={(e) => handlePatientSelectChange(e.target.value)}
-                      className="bg-transparent text-xs font-semibold outline-none cursor-pointer max-w-[190px] truncate"
+                      value={currentEpisodeId || ""}
+                      onChange={(e) => {
+                        const val = e.target.value === "legacy" ? null : e.target.value;
+                        setCurrentEpisodeId(val);
+                        if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(val);
+                        const safeBills = Array.isArray(bills) ? bills.filter(Boolean) : [];
+                        const existingBill = getActiveOrLatestBillForPatient(safeBills, selectedPatientId, val);
+                        if (existingBill) {
+                          loadExistingBillIntoForm(existingBill);
+                        } else {
+                          setEditingBillNo(null);
+                          setActiveBillId(null);
+                          populateBillFormForPatient(selectedPatientId, null, undefined, undefined, undefined, val);
+                        }
+                      }}
+                      className="bg-transparent text-xs font-bold text-amber-950 outline-none cursor-pointer w-full truncate"
                     >
-                      <option value="">-- Choose Patient --</option>
-                      {Array.isArray(patients) &&
-                        patients.filter(Boolean).map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name} ({p.registrationId})
-                          </option>
-                        ))}
+                      {(!currentEpisodeId || (Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).length === 0)) && (
+                        <option value="">ðŸŸ¢ ACTIVE: 1st Visit - Initial Consultation</option>
+                      )}
+                      {Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).map((ep) => (
+                        <option key={ep.id} value={ep.id}>
+                          {ep.status === "Active" ? "ðŸŸ¢ ACTIVE:" : "â³ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 30)}
+                        </option>
+                      ))}
+                      <option value="legacy">-- Legacy / Global File --</option>
                     </select>
                   </div>
-
-                  {selectedPatientId && (
-                    <div className="flex items-center gap-1.5 bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-300 shadow-2xs">
-                      <span className="text-[10px] font-bold uppercase text-amber-900">Case:</span>
-                      <select
-                        value={currentEpisodeId || ""}
-                        onChange={(e) => {
-                          const val = e.target.value || null;
-                          setCurrentEpisodeId(val);
-                          if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(val);
-                          const safeBills = Array.isArray(bills) ? bills.filter(Boolean) : [];
-                          const existingBill = getActiveOrLatestBillForPatient(safeBills, selectedPatientId, val);
-                          if (existingBill) {
-                            loadExistingBillIntoForm(existingBill);
-                          } else {
-                            setEditingBillNo(null);
-                            setActiveBillId(null);
-                            populateBillFormForPatient(selectedPatientId, null, undefined, undefined, undefined, val);
-                          }
-                        }}
-                        className="bg-transparent text-xs font-bold text-amber-950 outline-none cursor-pointer max-w-[220px] truncate"
-                      >
-                        {Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
-                          <option value="">ðŸŸ¢ ACTIVE: 1st Visit - Initial Consultation</option>
-                        )}
-                        {Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).map((ep) => (
-                          <option key={ep.id} value={ep.id}>
-                            {ep.status === "Active" ? "ðŸŸ¢ ACTIVE:" : "â³ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 30)}
-                          </option>
-                        ))}
-                        <option value="">-- Legacy File --</option>
-                      </select>
-                    </div>
-                  )}
-                </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 bg-slate-50 p-3 rounded-2xl border border-slate-200 items-center">
@@ -17716,11 +17707,16 @@ function BillingClientOnly() {
                             type="number"
                             min={0}
                             max={maxAllowablePayment}
-                            disabled={isSplitMode}
                             placeholder="â‚¹0"
                             value={newPaymentAmount === 0 ? "" : newPaymentAmount}
-                            onChange={(e) => handlePaymentAmountChange(e.target.value)}
-                            className="w-full rounded-xl border-2 border-emerald-400 bg-emerald-50/30 px-3 py-1.5 text-base font-mono font-black outline-none focus:border-emerald-600 text-emerald-950 disabled:opacity-50"
+                            onChange={(e) => {
+                              handlePaymentAmountChange(e.target.value);
+                              const num = Number(e.target.value) || 0;
+                              if (isSplitMode) {
+                                setSplitDetails({ cash: num, upi: 0, card: 0, bank: 0 });
+                              }
+                            }}
+                            className="w-full rounded-xl border-2 border-emerald-400 bg-emerald-50/30 px-3 py-1.5 text-base font-mono font-black outline-none focus:border-emerald-600 text-emerald-950"
                           />
                         </div>
                       </div>
@@ -18065,6 +18061,17 @@ function BillingClientOnly() {
               const totalPaid = Math.max(calculatedFromReceipts, Number(historyModalBill.paidAmount || (historyModalBill as any).paid_amount || 0));
               const billTotal = Number(historyModalBill.totalAmount || (historyModalBill as any).total_amount || 0);
               const balDue = Math.max(0, billTotal - totalPaid);
+
+              if (calculatedFromReceipts < totalPaid) {
+                billReceipts.push({
+                  id: `rec_init_${historyModalBill.patientId}`,
+                  receiptNo: `REC-INITIAL-${historyModalBill.patientId.slice(-4)}`,
+                  date: historyModalBill.date,
+                  amount: totalPaid - calculatedFromReceipts,
+                  modeOfPayment: "Cash",
+                });
+              }
+              billReceipts.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
               return (
                 <div className="space-y-3">
@@ -19217,10 +19224,10 @@ function ClinicalRecordsClientOnly() {
 
   const handleOpenNewExam = (patIdToUse?: string, currentRecs = records) => {
     try {
-      const pId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
-      if (pId) {
-        setSelectedPatientId(pId);
-        syncGlobalPatientId(pId);
+      const pId = String(patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "").trim();
+    if (pId) {
+      setSelectedPatientId(pId);
+      syncGlobalPatientId(pId);
         let safeEps = Array.isArray(episodes) ? episodes : [];
         const patEps = safeEps.filter(e => String(e.patientId) === String(pId));
         const activeEp = patEps.find(e => e.status === "Active") ||
@@ -19305,11 +19312,19 @@ function ClinicalRecordsClientOnly() {
   // à¤¸à¥‡à¤µà¥à¤¹ à¤¹à¤à¤¡à¤²à¤°
   const handleSaveClinicalRecord = async (targetDestination: "none" | "reports" | "treatment_plan" = "none") => {
     if (!selectedPatientId) {
-      alert("Please select or search a registered patient first.");
+      alert("à¤•à¥ƒà¤ªà¤¯à¤¾ à¤†à¤§à¥€ à¤°à¥à¤—à¥à¤£ à¤¨à¤¿à¤µà¤¡à¤¾.");
       return;
     }
     if (!chiefComplaint.trim()) {
-      alert("Chief Complaint is mandatory (*).");
+      alert("âš ï¸ à¤²à¤•à¥à¤· à¤¦à¥à¤¯à¤¾: 'Chief Complaint' à¤­à¤°à¤£à¥‡ à¤…à¤¨à¤¿à¤µà¤¾à¤°à¥à¤¯ à¤†à¤¹à¥‡ (*).\n\nà¤¤à¥à¤®à¤šà¤¾ à¤‡à¤¤à¤° à¤¸à¤°à¥à¤µ à¤¡à¥‡à¤Ÿà¤¾ (HoPI, Medical History, Odontogram) à¤¸à¥à¤°à¤•à¥à¤·à¤¿à¤¤ à¤†à¤¹à¥‡. à¤•à¥ƒà¤ªà¤¯à¤¾ à¤¤à¤•à¥à¤°à¤¾à¤° à¤¨à¥‹à¤‚à¤¦à¤µà¥‚à¤¨ à¤ªà¥à¤¨à¥à¤¹à¤¾ à¤¸à¥‡à¤µà¥à¤¹ à¤•à¤°à¤¾.");
+      setExamActiveTab("history"); // ðŸŒŸ SQA FIX: Auto-switch to History tab without clearing other inputs
+      setTimeout(() => {
+        const ccInput = document.getElementById("clinical-chief-complaint-input");
+        if (ccInput) {
+          ccInput.focus();
+          ccInput.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }, 100);
       return;
     }
 
@@ -19405,13 +19420,21 @@ function ClinicalRecordsClientOnly() {
     };
 
     let updatedRecords: ClinicalRecord[];
-    if (editingRecordId) {
-      updatedRecords = records.map((r) => (r.id === editingRecordId ? newRecord : r));
+    const existingIdx = records.findIndex((r) => String(r.id) === String(recordId));
+    if (existingIdx >= 0) {
+      updatedRecords = records.map((r) => (String(r.id) === String(recordId) ? newRecord : r));
     } else {
       updatedRecords = [newRecord, ...records];
     }
     setRecords(updatedRecords);
-    localStorage.setItem(CLINICAL_RECORDS_KEY, JSON.stringify(updatedRecords));
+    try {
+      localStorage.setItem(CLINICAL_RECORDS_KEY, JSON.stringify(updatedRecords));
+      localStorage.setItem("clinic_clinical_records", JSON.stringify(updatedRecords));
+      window.dispatchEvent(new Event("clinic_clinical_records_changed"));
+      window.dispatchEvent(new Event("storage"));
+    } catch (e) {
+      console.error("Local storage clinical sync warning:", e);
+    }
 
     const activePat = patients.find(p => String(p.id) === String(selectedPatientId));
     if (activePat) {
@@ -19958,7 +19981,11 @@ function ClinicalRecordsClientOnly() {
               </button>
               <button
                 type="button"
-                onClick={() => setExamActiveTab("odontogram")}
+                onClick={() => {
+                  setExamActiveTab("odontogram");
+                  const scrollArea = document.getElementById("clinical-exam-scroll-area");
+                  if (scrollArea) scrollArea.scrollTop = 0;
+                }}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${
                   examActiveTab === "odontogram"
                     ? "bg-indigo-600 text-white shadow-xs"
@@ -20028,7 +20055,7 @@ function ClinicalRecordsClientOnly() {
               </button>
             </div>
 
-            <div className={`flex-1 overflow-y-auto p-5 bg-slate-50/40 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
+            <div id="clinical-exam-scroll-area" className={`flex-1 overflow-y-auto p-5 bg-slate-50/40 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
               {/* ðŸŒŸ UNIVERSAL CENTRAL QUICK PILL MANAGER */}
               {isManagingPills && (
                 <div className="mb-4 p-3.5 bg-gradient-to-r from-blue-50/90 via-indigo-50/90 to-purple-50/90 rounded-2xl border-2 border-indigo-300 shadow-md space-y-2.5 animate-in fade-in">
@@ -20235,11 +20262,16 @@ function ClinicalRecordsClientOnly() {
                           </div>
                         </div>
                         <textarea
+                          id="clinical-chief-complaint-input"
                           required
                           placeholder="Click pills above to select/deselect, or type custom complaint..."
                           value={chiefComplaint}
                           onChange={(e) => setChiefComplaint(e.target.value)}
-                          className="w-full min-h-[90px] rounded-xl border border-border bg-slate-50 p-3 outline-none focus:border-primary font-medium resize-none text-xs leading-relaxed"
+                          className={`w-full min-h-[90px] rounded-xl p-3 outline-none font-medium resize-none text-xs leading-relaxed transition-all ${
+                            !chiefComplaint.trim() 
+                              ? "border-2 border-rose-400 bg-rose-50/20 focus:border-rose-600" 
+                              : "border border-border bg-slate-50 focus:border-primary"
+                          }`}
                         />
                       </div>
                     </div>
@@ -23285,7 +23317,7 @@ ${liveDossierUrl}`;
                     gender: viewingPatient.gender,
                   }}
                   issueDate={new Date().toISOString().split("T")[0]}
-                  episodeId={currentEpisodeId || undefined}
+                  episodeId={undefined} // ðŸŒŸ SQA FIX: Removed UUID Case ID from Complete Report print header
                 />
                 {/* Standardized 2-Line Header Matching All Modules */}
                 <div className="-mt-3 mb-2.5 py-0.5 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent flex justify-between px-2 page-break-avoid">
@@ -32500,6 +32532,7 @@ export default function PatientDossierPage() {
   const [activeTab, setActiveTab] = useState<
     "clinical" | "reports" | "prescriptions" | "plans" | "consents" | "workdone" | "billing" | "labs"
   >("clinical");
+  
   // Patient Module Data States
   const [clinicalRecords, setClinicalRecords] = useState<any[]>([]);
   const [reports, setReports] = useState<any[]>([]);
@@ -32576,6 +32609,24 @@ export default function PatientDossierPage() {
       console.error("Error loading patient records:", e);
     }
   };
+
+  // ðŸŒŸ SQA FIX: Auto-Sync Clinical & Report Data across Tabs in real-time
+  useEffect(() => {
+    if (selectedPatient) {
+      handleSelectPatient(selectedPatient);
+    }
+    const handleStorageChange = () => {
+      if (selectedPatient) handleSelectPatient(selectedPatient);
+    };
+    window.addEventListener("clinic_charted_teeth_changed", handleStorageChange);
+    window.addEventListener("clinic_active_patient_changed", handleStorageChange);
+    window.addEventListener("clinic_reports_changed", handleStorageChange);
+    return () => {
+      window.removeEventListener("clinic_charted_teeth_changed", handleStorageChange);
+      window.removeEventListener("clinic_active_patient_changed", handleStorageChange);
+      window.removeEventListener("clinic_reports_changed", handleStorageChange);
+    };
+  }, [selectedPatient?.id]);
 
   // Direct Module Navigation Helpers
   const triggerEditClinical = (recId: string) => {
@@ -32713,53 +32764,85 @@ export default function PatientDossierPage() {
 
       {selectedPatient ? (
         <>
-          {/* Patient Profile Header (Avatar Removed, One below the other) */}
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-xs flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-1">
-              <h2 className="text-base sm:text-lg font-black text-slate-900 leading-tight">
-                {selectedPatient.name}
-              </h2>
-              <div className="text-xs font-medium text-slate-600">
-                {selectedPatient.age ? `${selectedPatient.age} yrs` : ""} {selectedPatient.gender ? `Â· ${selectedPatient.gender}` : ""}
-              </div>
-              <div className="flex items-center gap-1.5 font-mono text-xs text-slate-700 font-semibold">
-                <Phone className="size-3.5 text-slate-400" />
-                <span>{selectedPatient.mobile || "No Mobile"}</span>
-              </div>
-              <div className="pt-0.5">
-                <span className="inline-block bg-blue-50 text-blue-700 text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border border-blue-100">
+          {/* ðŸŒŸ SQA FIX: Uniformly distributed Single-Line Patient Profile, Change Patient & Case Selector */}
+          <div className="bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-xs flex flex-wrap items-center justify-between gap-3 mb-2">
+            
+            {/* 1. Patient Profile Details */}
+            <div className="flex-1 min-w-[240px] flex items-center gap-2 flex-wrap border-r border-slate-100 pr-3">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 shrink-0">
+                Patient Profile:
+              </span>
+              <div className="flex items-center gap-2">
+                <span className="font-extrabold text-sm text-primary">{selectedPatient.name}</span>
+                <span className="font-mono text-muted-foreground text-[10px] bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
                   ID: {selectedPatient.registrationId}
                 </span>
+                <span className="text-slate-600 font-semibold text-xs whitespace-nowrap">
+                  ({selectedPatient.age}y Â· {selectedPatient.gender} Â· ðŸ“ž {selectedPatient.mobile || "â€”"})
+                </span>
               </div>
-              {selectedPatient.address && (
-                <div className="flex items-center gap-1 text-[11px] text-slate-500 pt-0.5">
-                  <MapPin className="size-3 text-slate-400" />
-                  <span>{selectedPatient.address}</span>
-                </div>
-              )}
             </div>
 
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Outstanding Balance
-                </span>
-                <span className={`text-base font-black font-mono ${
-                  Number(selectedPatient.outstandingBalance || 0) > 0 ? "text-rose-600" : "text-emerald-600"
-                }`}>
-                  â‚¹{Number(selectedPatient.outstandingBalance || 0).toLocaleString("en-IN")}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsPrintModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs hover:bg-black transition shadow-xs cursor-pointer"
-                title="Print Patient Case Summary"
+            {/* 2. Change Patient Dropdown */}
+            <div className="flex-1 min-w-[200px] flex items-center gap-1.5 bg-slate-50 px-2.5 py-1.5 rounded-xl border border-slate-200 shadow-inner">
+              <span className="text-[10px] font-bold uppercase text-slate-500 shrink-0">Change:</span>
+              <select
+                value={selectedPatient.id}
+                onChange={(e) => {
+                  const pat = patients.find(p => String(p.id) === String(e.target.value));
+                  if (pat) handleSelectPatient(pat);
+                }}
+                className="bg-transparent text-xs font-semibold outline-none cursor-pointer w-full text-slate-700"
               >
-                <Printer className="size-3.5 text-amber-400" />
-                <span>Print Dossier</span>
-              </button>
+                {patients.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.registrationId})
+                  </option>
+                ))}
+              </select>
             </div>
+
+            {/* 3. Active Episode / Case Selector */}
+            <div className="flex-1 min-w-[220px] flex items-center gap-1.5 bg-amber-50 px-2.5 py-1.5 rounded-xl border border-amber-300 shadow-inner">
+              <span className="text-[10px] font-bold uppercase text-amber-900 shrink-0">Case:</span>
+              <select
+                value={typeof window !== "undefined" ? localStorage.getItem("clinic_active_episode_id") || "" : ""}
+                onChange={(e) => {
+                  if (typeof window !== "undefined") {
+                    localStorage.setItem("clinic_active_episode_id", e.target.value);
+                    window.dispatchEvent(new Event("storage"));
+                  }
+                }}
+                className="bg-transparent text-xs font-bold text-amber-950 outline-none cursor-pointer w-full"
+              >
+                <option value="">ðŸŸ¢ ACTIVE: 1st Visit - Initial Consultation</option>
+                <option value="legacy">-- Legacy / Global File --</option>
+              </select>
+            </div>
+            
+            {/* Outstanding Balance */}
+            <div className="text-right pl-3">
+              <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">
+                Balance Due
+              </span>
+              <span className={`text-sm font-black font-mono ${
+                Number(selectedPatient.outstandingBalance || 0) > 0 ? "text-rose-600" : "text-emerald-600"
+              }`}>
+                â‚¹{Number(selectedPatient.outstandingBalance || 0).toLocaleString("en-IN")}
+              </span>
+            </div>
+          </div>
+          
+          <div className="flex justify-end mb-4">
+            <button
+              type="button"
+              onClick={() => setIsPrintModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs hover:bg-black transition shadow-xs cursor-pointer"
+              title="Print Patient Case Summary"
+            >
+              <Printer className="size-3.5 text-amber-400" />
+              <span>Print Complete Dossier</span>
+            </button>
           </div>
 
           {/* Module Navigation Tabs - Full Width Single Line 8-Column Grid */}
@@ -32795,12 +32878,33 @@ export default function PatientDossierPage() {
 
           {/* Content Container */}
           <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs min-h-[420px]">
-            
-            {/* 1. Clinical Records */}
-            {activeTab === "clinical" && (
-              <div className="space-y-3">
+            {(() => {
+              // ðŸŒŸ SQA FIX: Calculate Serial Numbers dynamically based on available data 
+              let secIndex = 1;
+              const hasExams = clinicalRecords.length > 0;
+              const hasReps = reports.length > 0;
+              const hasRx = prescriptions.length > 0;
+              const hasPlans = treatmentPlans.length > 0;
+              const hasCons = consents.length > 0;
+              const hasWork = workdone.length > 0;
+              const hasLabs = labOrders.length > 0;
+              
+              const idxExam = hasExams ? secIndex++ : 0;
+              const idxReps = hasReps ? secIndex++ : 0;
+              const idxRx = hasRx ? secIndex++ : 0;
+              const idxPlans = hasPlans ? secIndex++ : 0;
+              const idxCons = hasCons ? secIndex++ : 0;
+              const idxWork = hasWork ? secIndex++ : 0;
+              const idxLabs = hasLabs ? secIndex++ : 0;
+              const idxBill = secIndex; // Billing is always visible
+
+              return (
+                <>
+                  {/* 1. Clinical Records */}
+                  {activeTab === "clinical" && (
+                    <div className="space-y-3">
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  Clinical Examination & Findings History
+                  {idxExam}. Clinical Examination & Findings History
                 </h3>
                 {clinicalRecords.length === 0 ? (
                   <p className="text-xs text-slate-400 py-16 text-center font-medium">No clinical records documented for this patient.</p>
@@ -32839,7 +32943,7 @@ export default function PatientDossierPage() {
             {activeTab === "reports" && (
               <div className="space-y-3">
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  Radiographs, IOPA & Diagnostic Reports
+                  {idxReps}. Radiographs, IOPA & Diagnostic Reports
                 </h3>
                 {reports.length === 0 ? (
                   <p className="text-xs text-slate-400 py-16 text-center font-medium">No digital radiographs or investigation reports available.</p>
@@ -32890,7 +32994,7 @@ export default function PatientDossierPage() {
             {activeTab === "prescriptions" && (
               <div className="space-y-3">
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  Prescription History (Rx)
+                  {idxRx}. Prescription History (Rx)
                 </h3>
                 {prescriptions.length === 0 ? (
                   <p className="text-xs text-slate-400 py-16 text-center font-medium">No prescriptions issued for this patient.</p>
@@ -32966,7 +33070,7 @@ export default function PatientDossierPage() {
             {activeTab === "plans" && (
               <div className="space-y-3">
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  Planned Treatment Sequencing & Estimates
+                  {idxPlans}. Planned Treatment Sequencing & Estimates
                 </h3>
                 {treatmentPlans.length === 0 ? (
                   <p className="text-xs text-slate-400 py-16 text-center font-medium">No active treatment plans recorded.</p>
@@ -33010,7 +33114,7 @@ export default function PatientDossierPage() {
             {activeTab === "consents" && (
               <div className="space-y-3">
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  Digitally Authenticated Consents
+                  {idxCons}. Digitally Authenticated Consents
                 </h3>
                 {consents.length === 0 ? (
                   <p className="text-xs text-slate-400 py-16 text-center font-medium">No informed digital consents on file.</p>
@@ -33044,7 +33148,7 @@ export default function PatientDossierPage() {
             {activeTab === "workdone" && (
               <div className="space-y-3">
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  Clinical Workdone & Procedure History
+                  {idxWork}. Clinical Workdone & Procedure History
                 </h3>
                 {workdone.length === 0 ? (
                   <p className="text-xs text-slate-400 py-16 text-center font-medium">No clinical procedures logged yet.</p>
@@ -33053,13 +33157,6 @@ export default function PatientDossierPage() {
                     const toothDisplay = w.toothNo || w.tooth_no;
                     const mainProcedure = w.procedureDone || w.procedure_done || "Dental Procedure";
                     
-                    // Bullet points sut-sutit lines madhe split karne
-                    const detailLines = mainProcedure
-                      .split("\n")
-                      .flatMap((line: string) => line.split(" â€¢ "))
-                      .map((l: string) => l.trim())
-                      .filter(Boolean);
-
                     return (
                       <div key={w.id} className="p-4 rounded-xl border border-slate-200 bg-white space-y-2.5 text-xs shadow-2xs">
                         <div className="flex flex-wrap justify-between items-center border-b border-slate-100 pb-2 gap-2">
@@ -33088,15 +33185,15 @@ export default function PatientDossierPage() {
                         
                         {/* Clean clinical step-by-step layout (ðŸŒŸ SQA FIX: Bold Headings & Proper Formatting) */}
                         <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-200/80 space-y-1">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1 border-b border-slate-200 pb-1">
                             Procedure Log & Operative Details:
                           </span>
                           <div className="text-slate-800">
                             {(() => {
                               let formattedProc = mainProcedure;
-                              formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "\n\n<strong class='text-slate-900 font-black'>$1</strong> ");
-                              formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900 font-black'>$1</strong>\n");
-                              formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900 font-black'>$1</strong>\n");
+                              formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong> ");
+                              formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong>\n");
+                              formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong>\n");
                               formattedProc = formattedProc.replace(/ â€¢ /g, "\nâ€¢ ");
 
                               return (
@@ -33127,7 +33224,7 @@ export default function PatientDossierPage() {
               <div className="space-y-5">
                 <div className="space-y-2.5">
                   <h4 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                    Treatment Invoices & Bills
+                    {idxBill}. Treatment Invoices & Financial Ledger
                   </h4>
                   {bills.length === 0 ? (
                     <p className="text-xs text-slate-400 py-4 font-medium">No invoices generated for this patient.</p>
@@ -33187,7 +33284,7 @@ export default function PatientDossierPage() {
             {activeTab === "labs" && (
               <div className="space-y-3">
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  Dental Laboratory & Prosthesis Dockets
+                  {idxLabs}. Dental Laboratory & Prosthesis Dockets
                 </h3>
                 {labOrders.length === 0 ? (
                   <p className="text-xs text-slate-400 py-16 text-center font-medium">No dental laboratory slips issued for this patient.</p>
@@ -33197,7 +33294,7 @@ export default function PatientDossierPage() {
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
                           <span className="font-extrabold text-slate-900 text-sm">
-                            {lab.prosthesisType || "Dental Crown / Bridge"}
+                            {lab.prosthesisType || (lab as any).prosthesis_type || (lab as any).prosthesis || "Dental Crown / Bridge"}
                           </span>
                           <span className="font-mono text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded border border-blue-100 text-[11px]">
                             #{lab.toothNo || "General"}
@@ -33224,6 +33321,9 @@ export default function PatientDossierPage() {
                 )}
               </div>
             )}
+                </>
+              );
+            })()}
           </div>
         </>
       ) : (
@@ -33278,94 +33378,101 @@ export default function PatientDossierPage() {
                     Comprehensive Patient Clinical Dossier & Treatment Summary
                   </div>
 
-                  {/* à¥§. à¤•à¥à¤²à¤¿à¤¨à¤¿à¤•à¤² à¤¤à¤ªà¤¾à¤¸à¤£à¥€ */}
-                  {clinicalRecords.length > 0 && (
-                    <div className="space-y-1.5 border-b border-slate-200 pb-2.5">
-                      <span className="font-extrabold text-[11px] text-slate-900 uppercase block">1. Clinical Examination & Chief Complaints:</span>
-                      {clinicalRecords.map((c, i) => (
-                        <div key={i} className="pl-2 border-l-2 border-indigo-400 text-[10.5px]">
-                          <span className="font-bold">{c.date}: </span>
-                          <span>{c.chiefComplaint || c.chief_complaint || "Routine Checkup"}</span>
-                          {(c.clinicalNotes || c.notes) && <span className="text-slate-600"> â€” {c.clinicalNotes || c.notes}</span>}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* à¥¨. à¤µà¤°à¥à¤• à¤¡à¤¨ à¤†à¤£à¤¿ à¤‰à¤ªà¤šà¤¾à¤°à¤¾à¤‚à¤šà¥€ à¤¨à¥‹à¤‚à¤¦ (ðŸŒŸ SQA FIX: Structured & Formatted Log) */}
-                  {workdone.length > 0 && (
-                    <div className="space-y-2 border-b border-slate-200 pb-3">
-                      <span className="font-extrabold text-[11px] text-slate-900 uppercase block">2. Completed Treatments & Procedure Log:</span>
-                      <div className="space-y-2.5">
-                        {workdone.map((w, i) => {
-                          const rawProc = w.procedureDone || w.procedure_done || "";
-                          
-                          // ðŸŒŸ Extract headings dynamically to make them bold and break lines
-                          let formattedProc = rawProc;
-                          formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "\n\n<strong class='text-slate-900'>$1</strong> ");
-                          formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900'>$1</strong>\n");
-                          formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900'>$1</strong>\n");
-                          
-                          // Replace bullet dots with actual line breaks for cleaner reading
-                          formattedProc = formattedProc.replace(/ â€¢ /g, "\nâ€¢ ");
-
-                          return (
-                            <div key={i} className="text-[10.5px] bg-slate-50 p-2.5 rounded-lg border border-slate-200 break-inside-avoid">
-                              <div className="flex justify-between items-center border-b border-slate-200/80 pb-1 mb-1.5">
-                                <span className="font-extrabold text-blue-900 text-[11px]">
-                                  Tooth #{w.toothNo || w.tooth_no || "General"}
-                                </span>
-                                <span className="font-mono text-slate-500 font-bold bg-white px-2 py-0.5 rounded border border-slate-200">
-                                  {w.date}
-                                </span>
+                  {(() => {
+                    let printCounter = 1;
+                    return (
+                      <>
+                        {/* à¥§. à¤•à¥à¤²à¤¿à¤¨à¤¿à¤•à¤² à¤¤à¤ªà¤¾à¤¸à¤£à¥€ */}
+                        {clinicalRecords.length > 0 && (
+                          <div className="space-y-1.5 border-b border-slate-200 pb-2.5">
+                            <span className="font-extrabold text-[11px] text-slate-900 uppercase block">{printCounter++}. Clinical Examination & Chief Complaints:</span>
+                            {clinicalRecords.map((c, i) => (
+                              <div key={i} className="pl-2 border-l-2 border-indigo-400 text-[10.5px]">
+                                <span className="font-bold">{c.date}: </span>
+                                <span>{c.chiefComplaint || c.chief_complaint || "Routine Checkup"}</span>
+                                {(c.clinicalNotes || c.notes) && <span className="text-slate-600"> â€” {c.clinicalNotes || c.notes}</span>}
                               </div>
-                              <div 
-                                className="whitespace-pre-wrap leading-relaxed text-slate-700"
-                                dangerouslySetInnerHTML={{ __html: formattedProc.trim() }}
-                              />
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* à¥©. à¤²à¥…à¤¬ à¤†à¤£à¤¿ à¤ªà¥à¤°à¥‹à¤¸à¥à¤¥à¥‡à¤¸à¤¿à¤¸ à¤¤à¤ªà¤¶à¥€à¤² */}
-                  {labOrders.length > 0 && (
-                    <div className="space-y-1.5 border-b border-slate-200 pb-2.5">
-                      <span className="font-extrabold text-[11px] text-slate-900 uppercase block">3. Dental Laboratory & Prosthesis Dockets:</span>
-                      <div className="grid grid-cols-2 gap-2 text-[10px]">
-                        {labOrders.map((l, i) => (
-                          <div key={i} className="border border-slate-200 p-1.5 rounded">
-                            <p className="font-bold text-slate-900">{l.prosthesisType} (#{l.toothNo || "Gen"})</p>
-                            <p className="text-slate-600">Lab: {l.labName} | Shade: {l.shade || "A2"} | Status: {l.status}</p>
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                        )}
 
-                  {/* à¥ª. à¤šà¤¾à¤²à¥‚ à¤”à¤·à¤§à¥‹à¤ªà¤šà¤¾à¤° */}
-                  {prescriptions.length > 0 && (
-                    <div className="space-y-1.5 border-b border-slate-200 pb-2.5">
-                      <span className="font-extrabold text-[11px] text-slate-900 uppercase block">4. Prescribed Medications (Rx):</span>
-                      {prescriptions.slice(0, 2).map((rx, i) => {
-                        const mList = Array.isArray(rx.items) && rx.items.length > 0 ? rx.items : (Array.isArray(rx.medicines) ? rx.medicines : []);
-                        return (
-                          <div key={i} className="space-y-0.5 text-[10px]">
-                            <span className="text-slate-500 font-bold">Date: {rx.date}</span>
-                            <div className="grid grid-cols-2 gap-1">
-                              {mList.map((m: any, mIdx: number) => (
-                                <div key={mIdx} className="bg-slate-50 p-1 rounded">
-                                  â€¢ <strong>{m.name || m.medicineName}</strong> ({m.type || "Tab"}) - {m.freq || m.frequency} ({m.timing || "After Food"})
+                        {/* à¥¨. à¤µà¤°à¥à¤• à¤¡à¤¨ à¤†à¤£à¤¿ à¤‰à¤ªà¤šà¤¾à¤°à¤¾à¤‚à¤šà¥€ à¤¨à¥‹à¤‚à¤¦ */}
+                        {workdone.length > 0 && (
+                          <div className="space-y-2 border-b border-slate-200 pb-3">
+                            <span className="font-extrabold text-[11px] text-slate-900 uppercase block">{printCounter++}. Completed Treatments & Procedure Log:</span>
+                            <div className="space-y-2.5">
+                              {workdone.map((w, i) => {
+                                const rawProc = w.procedureDone || w.procedure_done || "";
+                                
+                                let formattedProc = rawProc;
+                                formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong> ");
+                                formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong>\n");
+                                formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong>\n");
+                                formattedProc = formattedProc.replace(/ â€¢ /g, "\nâ€¢ ");
+
+                                return (
+                                  <div key={i} className="text-[10.5px] bg-slate-50 p-2.5 rounded-lg border border-slate-200 break-inside-avoid">
+                                    <div className="flex justify-between items-center border-b border-slate-200/80 pb-1 mb-1.5">
+                                      <span className="font-extrabold text-blue-900 text-[11px]">
+                                        Tooth #{w.toothNo || w.tooth_no || "General"}
+                                      </span>
+                                      <span className="font-mono text-slate-500 font-bold bg-white px-2 py-0.5 rounded border border-slate-200">
+                                        {w.date}
+                                      </span>
+                                    </div>
+                                    <div 
+                                      className="whitespace-pre-wrap leading-relaxed text-slate-700"
+                                      dangerouslySetInnerHTML={{ __html: formattedProc.trim() }}
+                                    />
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* à¥©. à¤²à¥…à¤¬ à¤†à¤£à¤¿ à¤ªà¥à¤°à¥‹à¤¸à¥à¤¥à¥‡à¤¸à¤¿à¤¸ à¤¤à¤ªà¤¶à¥€à¤² */}
+                        {labOrders.length > 0 && (
+                          <div className="space-y-1.5 border-b border-slate-200 pb-2.5">
+                            <span className="font-extrabold text-[11px] text-slate-900 uppercase block">{printCounter++}. Dental Laboratory & Prosthesis Dockets:</span>
+                            <div className="grid grid-cols-2 gap-2 text-[10px]">
+                              {labOrders.map((l, i) => (
+                                <div key={i} className="border border-slate-200 p-1.5 rounded">
+                                  <p className="font-bold text-slate-900">{l.prosthesisType || (l as any).prosthesis_type || (l as any).prosthesis} (#{l.toothNo || "Gen"})</p>
+                                  <p className="text-slate-600">Lab: {l.labName} | Shade: {l.shade || "A2"} | Status: {l.status}</p>
                                 </div>
                               ))}
                             </div>
                           </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                        )}
+
+                        {/* à¥ª. à¤šà¤¾à¤²à¥‚ à¤”à¤·à¤§à¥‹à¤ªà¤šà¤¾à¤° */}
+                        {prescriptions.length > 0 && (
+                          <div className="space-y-1.5 border-b border-slate-200 pb-2.5">
+                            <span className="font-extrabold text-[11px] text-slate-900 uppercase block">{printCounter++}. Prescribed Medications (Rx):</span>
+                            {prescriptions.slice(0, 2).map((rx, i) => {
+                              const mList = Array.isArray(rx.items) && rx.items.length > 0 ? rx.items : (Array.isArray(rx.medicines) ? rx.medicines : []);
+                              return (
+                                <div key={i} className="space-y-0.5 text-[10px]">
+                                  <div className="flex justify-between items-center mb-1">
+                                    <span className="text-slate-500 font-bold">Medication List:</span>
+                                    <span className="font-mono text-[10px] bg-slate-100 border border-slate-200 px-2 py-0.5 rounded text-slate-700 font-bold">{rx.date}</span>
+                                  </div>
+                                  <div className="grid grid-cols-2 gap-1">
+                                    {mList.map((m: any, mIdx: number) => (
+                                      <div key={mIdx} className="bg-slate-50 p-1 rounded">
+                                        â€¢ <strong>{m.name || m.medicineName}</strong> ({m.type || "Tab"}) - {m.freq || m.frequency} ({m.timing || "After Food"})
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
 
                   {/* à¥«. à¤¬à¤¿à¤²à¤¿à¤‚à¤— à¤µ à¤ªà¥‡à¤®à¥‡à¤‚à¤Ÿ à¤¸à¤¾à¤°à¤¾à¤‚à¤¶ */}
                   <div className="pt-2 flex justify-between items-center text-[11px]">
@@ -38208,6 +38315,8 @@ export function RegistrationPage() {
                       <Calendar className="size-3.5 text-blue-600 pointer-events-none" />
                       <input
                         type="date"
+                        tabIndex={-1}
+                        aria-hidden="true"
                         value={dob}
                         onChange={(e) => handleDobChange(e.target.value)}
                         className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
@@ -39426,11 +39535,10 @@ export function ReportsPage() {
         </div>
       </div>
 
-      {/* 4. UPLOAD / EDIT DIAGNOSTIC REPORT MODAL (PERMANENTLY FIXED HEIGHT & TABS) */}
+      {/* 4. UPLOAD / EDIT DIAGNOSTIC REPORT MODAL */}
       {isUploadModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-1 sm:p-2">
-          {/* Lock the modal height so it NEVER expands or shrinks */}
-          <div className="w-[99vw] max-w-[99vw] h-[96vh] rounded-3xl bg-card p-3 shadow-2xl border border-border flex flex-col overflow-hidden text-xs font-sans">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-6xl max-h-[92vh] rounded-3xl bg-white p-4 sm:p-5 shadow-2xl border border-slate-200 flex flex-col overflow-hidden text-xs font-sans">
 
             {/* Phase 3 Time Machine Banner */}
             {isHistoricalReadOnly && (
@@ -39460,85 +39568,84 @@ export function ReportsPage() {
             {/* Top Fixed Area: Patient Selection & Tabs (Shrink-0 prevents them from moving) */}
             <div className={`shrink-0 space-y-1.5 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
               {/* ðŸŒŸ 1. CONCISE SINGLE-LINE HERO STRIP: PATIENT, CHANGE PATIENT & CASE EPISODE */}
-              <div className="rounded-xl border border-border bg-slate-50 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shadow-2xs text-xs">
-                {/* Selected Patient Profile */}
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
-                    Selected Patient:
+              {/* ðŸŒŸ SQA FIX: Uniformly distributed Single-Line Patient Profile, Change Patient & Case Selector */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs text-xs">
+                
+                {/* 1. Patient Profile Details */}
+                <div className="flex-1 min-w-[240px] flex items-center gap-2 flex-wrap border-r border-slate-200 pr-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 shrink-0">
+                    Patient Profile:
                   </span>
                   {activePatient ? (
-                    <>
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-extrabold text-sm text-primary">{activePatient.name}</span>
-                      <span className="font-mono text-muted-foreground text-[10px] bg-white px-2 py-0.5 rounded border border-border/80">
-                        {activePatient.registrationId}
+                      <span className="font-mono text-muted-foreground text-[10px] bg-white px-2 py-0.5 rounded border border-slate-200">
+                        ID: {activePatient.registrationId}
                       </span>
-                      <span className="text-slate-600 font-semibold text-xs">
-                        Â· {activePatient.age}y Â· {activePatient.gender}
+                      <span className="text-slate-600 font-semibold text-xs whitespace-nowrap">
+                        ({activePatient.age}y Â· {activePatient.gender})
                       </span>
-                    </>
+                    </div>
                   ) : (
                     <span className="text-rose-600 font-bold">No patient locked in</span>
                   )}
                 </div>
 
-                {/* Change Patient & Case Selector in Same Line */}
-                <div className="flex items-center gap-2 flex-wrap">
-                  <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-slate-300 shadow-2xs">
-                    <span className="text-[10px] font-bold uppercase text-slate-500">Change:</span>
+                {/* 2. Change Patient Dropdown */}
+                <div className="flex-1 min-w-[200px] flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-slate-300 shadow-inner">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 shrink-0">Change:</span>
+                  <select
+                    value={selectedPatientId}
+                    onChange={(e) => {
+                      setSelectedPatientId(e.target.value);
+                      setActivePatientId(e.target.value);
+                      if (typeof window !== "undefined") localStorage.setItem("clinic_active_patient_id", e.target.value);
+                      const patEps = episodes.filter(ep => String(ep.patientId) === String(e.target.value));
+                      const activeEp = patEps.find(ep => ep.status === "Active") || patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
+                      if (activeEp) {
+                        setCurrentEpisodeId(activeEp.id);
+                        setActiveEpisodeId(activeEp.id);
+                      } else {
+                        setCurrentEpisodeId(null);
+                        setActiveEpisodeId(null);
+                      }
+                    }}
+                    className="bg-transparent text-xs font-semibold outline-none cursor-pointer w-full text-slate-700 truncate"
+                  >
+                    <option value="">-- Choose Patient --</option>
+                    {patients.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({p.registrationId})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* 3. Active Episode / Case Selector */}
+                {selectedPatientId && (
+                  <div className="flex-1 min-w-[220px] flex items-center gap-1.5 bg-amber-50 px-2.5 py-1.5 rounded-xl border border-amber-300 shadow-inner">
+                    <span className="text-[10px] font-bold uppercase text-amber-900 shrink-0">Case:</span>
                     <select
-                      value={selectedPatientId}
+                      value={currentEpisodeId || "legacy"}
                       onChange={(e) => {
-                        setSelectedPatientId(e.target.value);
-                        setActivePatientId(e.target.value);
-                        if (typeof window !== "undefined") {
-                          localStorage.setItem("clinic_active_patient_id", e.target.value);
-                        }
-                        const patEps = episodes.filter(ep => String(ep.patientId) === String(e.target.value));
-                        const activeEp = patEps.find(ep => ep.status === "Active") ||
-                          patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
-                        if (activeEp) {
-                          setCurrentEpisodeId(activeEp.id);
-                          setActiveEpisodeId(activeEp.id);
-                        } else {
-                          setCurrentEpisodeId(null);
-                          setActiveEpisodeId(null);
-                        }
+                        const val = e.target.value === "legacy" ? null : e.target.value;
+                        setCurrentEpisodeId(val);
+                        setActiveEpisodeId(val);
                       }}
-                      className="bg-transparent text-xs font-semibold outline-none cursor-pointer max-w-[180px] truncate"
+                      className="bg-transparent text-xs font-bold text-amber-950 outline-none cursor-pointer w-full truncate"
                     >
-                      <option value="">-- Choose Patient --</option>
-                      {patients.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} ({p.registrationId})
+                      {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
+                        <option value="">ðŸŸ¢ ACTIVE: 1st Visit - Initial Consultation</option>
+                      )}
+                      {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => (
+                        <option key={ep.id} value={ep.id}>
+                          {ep.status === "Active" ? "ðŸŸ¢ ACTIVE:" : "â³ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 26)}
                         </option>
                       ))}
+                      <option value="legacy">-- Legacy / Global File --</option>
                     </select>
                   </div>
-
-                  {selectedPatientId && (
-                    <div className="flex items-center gap-1.5 bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-300 shadow-2xs">
-                      <span className="text-[10px] font-bold uppercase text-amber-900">Case:</span>
-                      <select
-                        value={currentEpisodeId || ""}
-                        onChange={(e) => {
-                          setCurrentEpisodeId(e.target.value);
-                          setActiveEpisodeId(e.target.value);
-                        }}
-                        className="bg-transparent text-xs font-bold text-amber-950 outline-none cursor-pointer max-w-[200px] truncate"
-                      >
-                        {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
-                          <option value="">ðŸŸ¢ ACTIVE: 1st Visit - Initial Consultation</option>
-                        )}
-                        {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => (
-                          <option key={ep.id} value={ep.id}>
-                            {ep.status === "Active" ? "ðŸŸ¢ ACTIVE:" : "â³ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 26)}
-                          </option>
-                        ))}
-                        <option value="">-- Legacy / Global File --</option>
-                      </select>
-                    </div>
-                  )}
-                </div>
+                )}
               </div>
 
               {/* ðŸŒŸ 2. REPORT TYPE SELECTOR (100% HORIZONTAL FIXED ROW - NEVER JUMPS) */}
@@ -39579,15 +39686,84 @@ export function ReportsPage() {
               </div>
             </div>
 
-            {/* ðŸŒŸ 3. INDEPENDENT NOTES BOX (FLEX-1 SCROLLABLE AREA - PREVENTS MODAL RESIZING) */}
-            <div className={`flex-1 overflow-y-auto min-h-0 pr-0.5 py-2 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
+            {/* ðŸŒŸ 3. INDEPENDENT NOTES BOX */}
+            <div className={`flex-1 overflow-y-auto pr-1 py-1 space-y-2 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
               {reportType === "IOPA" && (
-        <IopaInterpretationWidget
-          onChange={(compiledSummary: string) => {
-            setReportNotesByType((prev) => ({ ...prev, IOPA: compiledSummary }));
-          }}
-        />
-      )}
+                <div className="space-y-2">
+                  {/* Multi-Tooth Row Builder */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between p-2.5 bg-blue-50 rounded-xl border border-blue-200">
+                      <div className="flex items-center gap-2">
+                        <span className="font-extrabold text-xs text-blue-950 uppercase tracking-wider">
+                          ðŸ¦· Tooth-Wise Interpretation:
+                        </span>
+                        <input
+                          type="text"
+                          placeholder="Tooth # (e.g. 16)"
+                          value={reportNotesByType.IOPA_ActiveTooth || ""}
+                          onChange={(e) => setReportNotesByType(prev => ({ ...prev, IOPA_ActiveTooth: e.target.value }))}
+                          className="w-24 px-2 py-1 bg-white border border-blue-300 rounded-lg text-xs font-mono font-bold outline-none text-center"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const t = (reportNotesByType.IOPA_ActiveTooth || "").trim();
+                          const currentFinding = (reportNotesByType.IOPA_Draft || "").trim();
+                          if (!t) {
+                            alert("à¤•à¥ƒà¤ªà¤¯à¤¾ à¤†à¤§à¥€ Tooth Number à¤Ÿà¤¾à¤•à¤¾ (à¤‰à¤¦à¤¾. 16).");
+                            return;
+                          }
+                          const newRowEntry = `[Tooth #${t}]: ${currentFinding || "Radiographically evaluated"}`;
+                          const existingIopa = (reportNotesByType.IOPA || "").trim();
+                          const updatedIopa = existingIopa ? `${existingIopa}\n${newRowEntry}` : newRowEntry;
+                          setReportNotesByType(prev => ({
+                            ...prev,
+                            IOPA: updatedIopa,
+                            IOPA_ActiveTooth: "",
+                            IOPA_Draft: "",
+                          }));
+                        }}
+                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1"
+                      >
+                        + Add Tooth Row
+                      </button>
+                    </div>
+
+                    {reportNotesByType.IOPA && (
+                      <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1 max-h-32 overflow-y-auto">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase block mb-1">
+                          Documented Teeth Log:
+                        </span>
+                        {reportNotesByType.IOPA.split("\n").filter(Boolean).map((line, lIdx) => (
+                          <div key={lIdx} className="flex items-center justify-between text-xs bg-white p-1.5 rounded-lg border border-slate-200">
+                            <span className="font-medium text-slate-800">{line}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const lines = reportNotesByType.IOPA.split("\n").filter((_, idx) => idx !== lIdx);
+                                setReportNotesByType(prev => ({ ...prev, IOPA: lines.join("\n") }));
+                              }}
+                              className="text-rose-500 hover:text-rose-700 font-bold px-1.5"
+                            >
+                              âœ•
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <IopaInterpretationWidget
+                      onChange={(compiledSummary: string) => {
+                        setReportNotesByType((prev) => ({
+                          ...prev,
+                          IOPA_Draft: compiledSummary,
+                        }));
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
 
               {reportType === "OPG" && (
                 <OpgInterpretationWidget
@@ -39700,8 +39876,8 @@ export function ReportsPage() {
                 )}
               </div>
 
-              {/* Action Buttons - Always Visible at the Bottom */}
-              <div className="flex items-center justify-between border-t border-slate-200 pt-2 mt-1.5 gap-2">
+              {/* Action Buttons - Safe from Bottom-Right Mic Overlay */}
+              <div className="flex flex-col sm:flex-row items-center justify-between border-t border-slate-200 pt-2.5 mt-2 gap-3 sm:pr-48">
                 <button
                   type="button"
                   onClick={() => {
@@ -39718,7 +39894,7 @@ export function ReportsPage() {
                   <button
                     type="button"
                     onClick={() => setIsUploadModalOpen(false)}
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer shadow-2xs"
+                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer shadow-2xs"
                   >
                     Cancel
                   </button>
@@ -39728,7 +39904,7 @@ export function ReportsPage() {
                       <button
                         type="button"
                         onClick={() => handleSaveReport(false)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4 py-1.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4.5 py-2 text-xs font-bold text-white hover:bg-black cursor-pointer shadow-sm transition"
                       >
                         <Save className="size-3.5" />
                         Save Report
@@ -39736,13 +39912,13 @@ export function ReportsPage() {
                       <button
                         type="button"
                         onClick={() => handleSaveReport(true)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4.5 py-1.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer transition"
                       >
                         Save &amp; Prescription â†’
                       </button>
                     </>
                   ) : (
-                    <div className="px-4 py-1.5 bg-slate-100 text-slate-500 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-2">
+                    <div className="px-4 py-2 bg-slate-100 text-slate-500 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-2">
                       <FolderOpen className="size-3.5" />
                       Report Locked (Historical Archive)
                     </div>
@@ -41081,7 +41257,6 @@ const ALL_PROTOCOL_PRESETS: { label: string; procedure: string }[] = [
 
 const DEFAULT_PROCEDURES: { name: string; cost: number }[] = [
   { name: "No Treatment Needed", cost: 0 },
-  { name: "Consultation", cost: 200 },
   { name: "IOPA Radiograph", cost: 200 },
   { name: "Scaling", cost: 1000 },
   { name: "SDF Application", cost: 500 },
@@ -42407,76 +42582,78 @@ function TreatmentPlanClientOnly() {
             </div>
             <div className={`p-5 space-y-5 overflow-y-auto ${isHistoricalReadOnly ? "opacity-90" : ""}`}>
               {/* ðŸŒŸ 1. CONCISE SINGLE-LINE HERO STRIP (PROPERLY DISTRIBUTED) */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 flex flex-wrap items-center justify-between gap-3 shadow-2xs text-xs">
-                {/* Patient Profile Details */}
-                <div className="flex items-center gap-2 flex-wrap min-w-[220px]">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
-                    Selected Patient:
+              {/* ðŸŒŸ SQA FIX: Uniformly distributed Single-Line Patient Profile, Change Patient & Case Selector */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs text-xs">
+                
+                {/* 1. Patient Profile Details */}
+                <div className="flex-1 min-w-[240px] flex items-center gap-2 flex-wrap border-r border-slate-200 pr-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 shrink-0">
+                    Patient Profile:
                   </span>
                   {activePatient ? (
-                    <>
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-extrabold text-sm text-primary">{activePatient.name}</span>
                       <span className="font-mono text-muted-foreground text-[10px] bg-white px-2 py-0.5 rounded border border-slate-200">
-                        {activePatient.registrationId}
+                        ID: {activePatient.registrationId}
                       </span>
-                      <span className="text-slate-600 font-semibold text-xs">
-                        Â· {activePatient.age}y Â· {activePatient.gender}
+                      <span className="text-slate-600 font-semibold text-xs whitespace-nowrap">
+                        ({activePatient.age}y Â· {activePatient.gender})
                       </span>
-                    </>
+                    </div>
                   ) : (
                     <span className="text-rose-600 font-bold">No patient locked in</span>
                   )}
                 </div>
 
-                {/* Change Patient & Case Selector in Same Line */}
-                <div className="flex items-center gap-2 flex-wrap">
-                  <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-slate-300 shadow-2xs">
-                    <span className="text-[10px] font-bold uppercase text-slate-500">Change:</span>
+                {/* 2. Change Patient Dropdown */}
+                <div className="flex-1 min-w-[200px] flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-slate-300 shadow-inner">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 shrink-0">Change:</span>
+                  <select
+                    value={selectedPatientId}
+                    onChange={(e) => handlePatientSelectChange(e.target.value)}
+                    className="bg-transparent text-xs font-semibold outline-none cursor-pointer w-full text-slate-700 truncate"
+                  >
+                    <option value="">-- Choose Patient --</option>
+                    {patients.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({p.registrationId})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* 3. Active Episode / Case Selector */}
+                {selectedPatientId && (
+                  <div className="flex-1 min-w-[220px] flex items-center gap-1.5 bg-amber-50 px-2.5 py-1.5 rounded-xl border border-amber-300 shadow-inner">
+                    <span className="text-[10px] font-bold uppercase text-amber-900 shrink-0">Case:</span>
                     <select
-                      value={selectedPatientId}
-                      onChange={(e) => handlePatientSelectChange(e.target.value)}
-                      className="bg-transparent text-xs font-semibold outline-none cursor-pointer max-w-[190px] truncate"
+                      value={currentEpisodeId || "legacy"}
+                      onChange={(e) => {
+                        const val = e.target.value === "legacy" ? null : e.target.value;
+                        setCurrentEpisodeId(val);
+                        setActiveEpisodeId(val);
+                      }}
+                      className="bg-transparent text-xs font-bold text-amber-950 outline-none cursor-pointer w-full truncate"
                     >
-                      <option value="">-- Choose Patient --</option>
-                      {patients.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} ({p.registrationId})
+                      {Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
+                        <option value="">ðŸŸ¢ ACTIVE: 1st Visit - Initial Consultation</option>
+                      )}
+                      {Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).map((ep) => (
+                        <option key={ep.id} value={ep.id}>
+                          {ep.status === "Active" ? "ðŸŸ¢ ACTIVE:" : "â³ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 30)}
                         </option>
                       ))}
+                      <option value="legacy">-- Legacy / Global File --</option>
                     </select>
                   </div>
-
-                  {selectedPatientId && (
-                    <div className="flex items-center gap-1.5 bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-300 shadow-2xs">
-                      <span className="text-[10px] font-bold uppercase text-amber-900">Case:</span>
-                      <select
-                        value={currentEpisodeId || ""}
-                        onChange={(e) => {
-                          setCurrentEpisodeId(e.target.value);
-                          setActiveEpisodeId(e.target.value);
-                        }}
-                        className="bg-transparent text-xs font-bold text-amber-950 outline-none cursor-pointer max-w-[220px] truncate"
-                      >
-                        {Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
-                          <option value="">ðŸŸ¢ ACTIVE: 1st Visit - Initial Consultation</option>
-                        )}
-                        {Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).map((ep) => (
-                          <option key={ep.id} value={ep.id}>
-                            {ep.status === "Active" ? "ðŸŸ¢ ACTIVE:" : "â³ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 30)}
-                          </option>
-                        ))}
-                        <option value="">-- Legacy / Global File --</option>
-                      </select>
-                    </div>
-                  )}
-
-                  {activeAutofetchedTeethList.length > 0 && (
-                    <div className="bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg text-indigo-900 text-[11px] font-bold flex items-center gap-1 shadow-2xs">
-                      <Layers className="size-3 text-indigo-600 shrink-0" />
-                      <span>Charted: {activeAutofetchedTeethList.map((t) => `#${t}`).join(", ")}</span>
-                    </div>
-                  )}
-                </div>
+                )}
+                
+                {activeAutofetchedTeethList.length > 0 && (
+                  <div className="bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg text-indigo-900 text-[11px] font-bold flex items-center gap-1 shadow-2xs ml-auto">
+                    <Layers className="size-3 text-indigo-600 shrink-0" />
+                    <span>Charted: {activeAutofetchedTeethList.map((t) => `#${t}`).join(", ")}</span>
+                  </div>
+                )}
               </div>
 
               <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3 space-y-2 shadow-2xs">

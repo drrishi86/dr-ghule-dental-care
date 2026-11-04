@@ -155,9 +155,32 @@ export const DEFAULT_IMPLANT_PROSTHESIS = [
   "Temporary PMMA Crown", "Cast Partial Denture over Implants"
 ];
 
+export const VITA_CLASSICAL_SHADES: string[] = [
+  "A1", "A2", "A3", "A3.5", "A4",
+  "B1", "B2", "B3", "B4",
+  "C1", "C2", "C3", "C4",
+  "D2", "D3", "D4"
+];
+
+export const VITA_3D_MASTER_SHADES: string[] = [
+  // Group 0 (Bleach)
+  "0M1", "0M2", "0M3",
+  // Group 1
+  "1M1", "1M2",
+  // Group 2
+  "2L1.5", "2L2.5", "2M1", "2M2", "2M3", "2R1.5", "2R2.5",
+  // Group 3
+  "3L1.5", "3L2.5", "3M1", "3M2", "3M3", "3R1.5", "3R2.5",
+  // Group 4
+  "4L1.5", "4L2.5", "4M1", "4M2", "4M3", "4R1.5", "4R2.5",
+  // Group 5
+  "5M1", "5M2", "5M3"
+];
+
 export const DEFAULT_SHADE_GUIDE: string[] = [
-  "A1", "A2", "A3", "A3.5", "A4", "B1", "B2", "B3", "B4", "C1", "C2", "C3", "C4", "D2", "D3", "D4",
-  "Bleach BL1", "Bleach BL2", "Bleach BL3", "Bleach BL4", "3D Master 1M1", "3D Master 2M2", "3D Master 3M2", "3D Master 4M2"
+  ...VITA_CLASSICAL_SHADES,
+  ...VITA_3D_MASTER_SHADES,
+  "Bleach BL1", "Bleach BL2", "Bleach BL3", "Bleach BL4"
 ];
 
 export const DEFAULT_IMPLANT_SYSTEMS: ImplantSystemMasterItem[] = [
@@ -334,6 +357,7 @@ export function MasterEntriesPage() {
     return saved ? JSON.parse(saved) : DEFAULT_SHADE_GUIDE;
   });
   const [newShadeName, setNewShadeName] = useState("");
+  const [activeShadeSystemTab, setActiveShadeSystemTab] = useState<"classical" | "3dmaster" | "custom">("classical");
 
   // LETTERHEAD STATE
   const [letterhead, setLetterhead] = useState<TwoDoctorsLetterheadConfig>(() => {
@@ -1954,23 +1978,69 @@ export function MasterEntriesPage() {
               </div>
             </div>
 
-            {/* 2. SHADE GUIDE MASTER */}
+            {/* 2. VITA TOOTHGUIDE MASTER LIBRARY (CLASSICAL & 3D-MASTER) */}
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
                   <div className="size-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100 shadow-2xs">
                     <Palette className="size-4" />
                   </div>
-                  <h3 className="font-extrabold text-xs text-slate-900">VITA / Tooth Shade Library</h3>
+                  <div>
+                    <h3 className="font-extrabold text-xs text-slate-900">VITA Toothguide Library</h3>
+                    <p className="text-[10px] text-slate-400 font-medium">VITA classical (A1–D4) &amp; VITA 3D-MASTER System</p>
+                  </div>
                 </div>
-                <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-100">
-                  {shadeGuide.length}
+                <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-100 font-mono">
+                  {shadeGuide.length} Shades
                 </span>
               </div>
+
+              {/* 🌟 सिस्टीम स्विचिंग टॅब्स */}
+              <div className="flex rounded-xl bg-slate-100 p-1 text-[11px] font-bold border border-slate-200 gap-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveShadeSystemTab("classical")}
+                  className={`flex-1 py-1 rounded-lg transition-all cursor-pointer ${
+                    activeShadeSystemTab === "classical"
+                      ? "bg-white text-indigo-950 font-black shadow-2xs border border-slate-200"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  VITA classical (16)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveShadeSystemTab("3dmaster")}
+                  className={`flex-1 py-1 rounded-lg transition-all cursor-pointer ${
+                    activeShadeSystemTab === "3dmaster"
+                      ? "bg-white text-indigo-950 font-black shadow-2xs border border-slate-200"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  VITA 3D-MASTER (29)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveShadeSystemTab("custom")}
+                  className={`flex-1 py-1 rounded-lg transition-all cursor-pointer ${
+                    activeShadeSystemTab === "custom"
+                      ? "bg-white text-indigo-950 font-black shadow-2xs border border-slate-200"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Custom / Bleach
+                </button>
+              </div>
+
+              {/* Add Custom Shade Input */}
               <div className="flex items-center gap-1.5">
                 <input
                   type="text"
-                  placeholder="New shade (e.g. BL1, 2M2)..."
+                  placeholder={
+                    activeShadeSystemTab === "3dmaster"
+                      ? "Add 3D-Master shade (e.g. 2M2, 3R1.5)..."
+                      : "Add shade (e.g. A1, BL1)..."
+                  }
                   value={newShadeName}
                   onChange={(e) => setNewShadeName(e.target.value)}
                   className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold outline-none focus:border-amber-500 shadow-2xs"
@@ -1983,23 +2053,55 @@ export function MasterEntriesPage() {
                   + Add
                 </button>
               </div>
-              <div className="flex flex-wrap gap-1.5 max-h-72 overflow-y-auto p-2 rounded-xl bg-slate-50 border border-slate-100">
-                {shadeGuide.map((s) => (
-                  <span
-                    key={s}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-mono font-bold text-slate-800 shadow-2xs"
-                  >
-                    <span>{s}</span>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteShade(s)}
-                      className="text-slate-300 hover:text-rose-600 font-bold cursor-pointer"
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-              </div>
+
+              {/* शेड्स ग्रिड (निवडलेल्या सिस्टीमनुसार फिल्टर होऊन दिसेल) */}
+              {(() => {
+                const classicPreset = ["A1", "A2", "A3", "A3.5", "A4", "B1", "B2", "B3", "B4", "C1", "C2", "C3", "C4", "D2", "D3", "D4"];
+                const is3DMasterPattern = (s: string) => /^[0-5][LMR][0-9.]+/i.test(s) || s.startsWith("3D Master");
+                
+                const currentDisplayedShades = shadeGuide.filter((s) => {
+                  if (activeShadeSystemTab === "classical") {
+                    return classicPreset.includes(s);
+                  } else if (activeShadeSystemTab === "3dmaster") {
+                    return is3DMasterPattern(s);
+                  } else {
+                    return !classicPreset.includes(s) && !is3DMasterPattern(s);
+                  }
+                });
+
+                return (
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                      {activeShadeSystemTab === "classical"
+                        ? "VITA classical A1–D4 Shades:"
+                        : activeShadeSystemTab === "3dmaster"
+                        ? "VITA 3D-MASTER 29 Shades (Systematic Value, Chroma, Hue):"
+                        : "Custom & Bleach Shades:"}
+                    </span>
+                    <div className="flex flex-wrap gap-1.5 max-h-72 overflow-y-auto p-2 rounded-xl bg-slate-50 border border-slate-100">
+                      {currentDisplayedShades.map((s) => (
+                        <span
+                          key={s}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-mono font-bold text-slate-800 shadow-2xs"
+                        >
+                          <span>{s}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteShade(s)}
+                            className="text-slate-300 hover:text-rose-600 font-bold cursor-pointer"
+                            title="Remove shade"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                      {currentDisplayedShades.length === 0 && (
+                        <span className="text-xs text-slate-400 italic p-2">No shades listed in this category.</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
 

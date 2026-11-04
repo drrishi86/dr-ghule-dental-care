@@ -2962,6 +2962,12 @@ export function getPostExtractionRecalls(targetFinancialYear?: string): PostExtr
 // ============================================================================
 export async function executeMasterFactoryReset(): Promise<{ success: boolean; message: string }> {
   try {
+    // 🌟 SQA PROTECTION: फॅक्टरी रिसेट करताना लेटरहेड व टाइमिंगचा आधीच सुरक्षित बॅकअप घेणे
+    const preservedLetterhead = getClinicLetterheadConfig();
+    const preservedTemplates = getLocalWhatsAppTemplates();
+    const preservedAdminPwd = localStorage.getItem("clinic_admin_password") || "ADMIN123";
+    const preservedStaffPin = localStorage.getItem("clinic_staff_pin") || "CLINIC123";
+
     // १. स्थानिक ब्राऊझरमधील (LocalStorage) सर्व मॉड्यूल्स, ड्राफ्ट्स, ट्रान्सफर बफर आणि कॅश पूर्णपणे नष्ट करणे
     const keysToWipe = [
       // पेशंट्स आणि केसेस
@@ -3062,7 +3068,7 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
       sessionStorage.removeItem(key);
     });
 
-    // २. क्लाउड सर्व्हरवरील (Supabase Cloud) सर्व टेबल्स एकाच वेळी १००% रिकामे करणे
+    // २. क्लाउड सर्व्हरवरील (Supabase Cloud) सर्व पेशंट व क्लिनिकल टेबल्स रिकामे करणे
     if (supabase) {
       await Promise.allSettled([
         supabase.from("patients").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
@@ -3080,15 +3086,31 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
         supabase.from("consultant_payouts").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
         supabase.from("patient_self_checkins").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
         supabase.from("staff").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
-        // क्लाउड सेटिंग्स मधील लॅब ऑर्डर्स व ट्रॅश पूर्णपणे पुसणे
+        // तात्पुरता डेटा नष्ट करणे, पण लेटरहेड आणि पासवर्डला स्पर्शही न करणे
         supabase.from("clinic_settings").delete().eq("key", "lab_orders"),
         supabase.from("clinic_settings").delete().eq("key", "patient_weights"),
         supabase.from("clinic_settings").delete().eq("key", "consultant_overrides"),
-        supabase.from("clinic_settings").delete().eq("key", "staff_directory"),
-        supabase.from("clinic_settings").delete().eq("key", "staff_salaries"),
       ]);
     }
-    return { success: true, message: "सर्व मॉड्यूल्स, ट्रीटमेंट प्लॅन्स, लॅब डॉकेट्स आणि प्रिस्क्रिप्शन्स पूर्णपणे १००% फॅक्टरी रिसेट झाले आहेत." };
+
+    // ३. 🌟 SQA IMMUTABLE RESTORE: लेटरहेड (टाइमिंगसह), पासवर्ड आणि व्हॉट्सॲप टेम्पलेट्स पुन्हा सुरक्षित जतन करणे
+    setClinicLetterheadConfig(preservedLetterhead);
+    saveLocalWhatsAppTemplates(preservedTemplates);
+    localStorage.setItem("clinic_admin_password", preservedAdminPwd);
+    localStorage.setItem("clinic_staff_pin", preservedStaffPin);
+
+    if (supabase) {
+      await supabase.from("clinic_settings").upsert({
+        key: "letterhead",
+        value: preservedLetterhead,
+        updated_at: new Date().toISOString(),
+      });
+    }
+
+    return { 
+      success: true, 
+      message: "सर्व पेशंट रेकॉर्ड्स, ट्रीटमेंट प्लॅन्स आणि बिले यशस्वीरीत्या रिसेट झाली आहेत. तुमचे लेटरहेड व क्लिनिक टाइमिंग १००% सुरक्षित राहिले आहे." 
+    };
   } catch (error: any) {
     console.error("Factory reset failed:", error);
     return { success: false, message: error?.message || "फॅक्टरी रिसेट करताना त्रुटी आली." };

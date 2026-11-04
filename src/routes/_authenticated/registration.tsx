@@ -2069,8 +2069,12 @@ export function RegistrationPage() {
                       disabled={referredBy === "Self" || referredBy === "Google"}
                       placeholder=""
                       value={doctorName}
-                      onChange={(e) => setDoctorName(e.target.value)}
-                      className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-900 outline-none focus:border-primary shadow-2xs disabled:bg-slate-100 disabled:text-slate-400"
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const capitalized = val ? val.charAt(0).toUpperCase() + val.slice(1) : "";
+                        setDoctorName(capitalized);
+                      }}
+                      className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-900 outline-none focus:border-primary shadow-2xs disabled:bg-slate-100 disabled:text-slate-400 capitalize"
                     />
                   </div>
                 </div>

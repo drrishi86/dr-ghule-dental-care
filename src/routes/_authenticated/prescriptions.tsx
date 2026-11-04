@@ -2731,6 +2731,24 @@ export function PrescriptionsPage() {
 
             {(() => {
               const pat = patients.find((p) => String(p.id) === String(viewingRx.patientId));
+
+              // 🌟 SQA FIX: Format YYYY-MM-DD into DD-MM-YYYY
+              const formatIndianDate = (dateStr?: string) => {
+                if (!dateStr) return "—";
+                const clean = dateStr.trim();
+                const parts = clean.split(/[-/]/);
+                if (parts.length === 3) {
+                  if (parts[0].length === 4) {
+                    return `${parts[2].padStart(2, "0")}-${parts[1].padStart(2, "0")}-${parts[0]}`;
+                  }
+                  return `${parts[0].padStart(2, "0")}-${parts[1].padStart(2, "0")}-${parts[2]}`;
+                }
+                return clean;
+              };
+
+              const formattedIssueDate = formatIndianDate(viewingRx.date);
+              const formattedNextVisit = formatIndianDate(viewingRx.nextVisit);
+
               return (
                 <div style={{ maxWidth: "185mm", margin: "0 auto", padding: "0 5mm" }}>
                   <ClinicLetterhead
@@ -2740,8 +2758,8 @@ export function PrescriptionsPage() {
                       age: pat?.age,
                       gender: pat?.gender,
                     }}
-                    issueDate={viewingRx.date}
-                    episodeId={viewingRx.episodeId}
+                    issueDate={formattedIssueDate}
+                    episodeId={undefined} // 🌟 SQA FIX: Case ID strictly removed from letterhead
                   />
 
                   {/* वरची रिकामी जागा बंद करण्यासाठी -mt-4 ने थेट वर खेचले आहे */}
@@ -2795,7 +2813,7 @@ export function PrescriptionsPage() {
                     {viewingRx.nextVisit && (
                       <div className="text-[11px] font-semibold text-slate-900 pt-0.5">
                         <strong className="text-slate-950 font-bold">Recall / Next Review:</strong>{" "}
-                        <span className="font-mono font-bold text-indigo-900">{viewingRx.nextVisit}</span>
+                        <span className="font-mono font-bold text-indigo-900">{formattedNextVisit}</span>
                       </div>
                     )}
                   </div>

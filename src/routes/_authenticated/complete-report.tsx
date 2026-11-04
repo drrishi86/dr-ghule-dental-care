@@ -346,33 +346,56 @@ ${liveDossierUrl}`;
     }
   }, [targetPatient]);
 
+  // 🌟 SQA RESILIENT PATIENT & EPISODE RESOLVER: Never drop records
   const filterByEpisode = (list: any[]) => {
     if (!targetPatient) return [];
     const targetReg = targetPatient.registrationId || (targetPatient as any).reg_number;
-    const patientItems = list.filter((r) => {
+    const patIdStr = String(targetPatient.id).trim();
+
+    // 1. First gather all records belonging to this patient
+    const patientItems = (Array.isArray(list) ? list : []).filter((r) => {
       if (!r) return false;
-      const recPatId = String(r.patientId || r.patient_id || "");
-      const recRegId = String(r.registrationId || r.registration_id || "");
+      const recPatId = String(r.patientId || r.patient_id || "").trim();
+      const recRegId = String(r.registrationId || r.registration_id || "").trim();
       return (
-        recPatId === String(targetPatient.id) ||
+        recPatId === patIdStr ||
         (targetReg && (recPatId === String(targetReg) || recRegId === String(targetReg)))
       );
     });
+
+    if (patientItems.length === 0) return [];
     if (!currentEpisodeId) return patientItems;
 
-    // Check if the currently selected episode is the first/primary episode
-    const patEps = episodes.filter((e) => String(e.patientId) === String(targetPatient.id));
-    const isFirstEpisode = patEps.length > 0 && patEps[0].id === currentEpisodeId;
-
-    return patientItems.filter((r) => {
+    // 2. Try strict episode matching
+    const strictFiltered = patientItems.filter((r) => {
       const ep = r.episodeId || (r as any).episode_id;
-      // Match exact episode, OR if it's Episode 1, include unassigned legacy records as well
-      return ep === currentEpisodeId || (isFirstEpisode && (!ep || ep === ""));
+      return String(ep || "").trim() === String(currentEpisodeId).trim();
     });
+
+    // 3. Fallback: If strict matching finds items, show them. Otherwise fallback to all patient items so data NEVER vanishes
+    if (strictFiltered.length > 0) {
+      return strictFiltered;
+    }
+
+    return patientItems;
   };
 
-  const targetExam = targetPatient ? filterByEpisode(clinicalRecords)[0] || null : null;
-  const targetReports = filterByEpisode(reports);
+  // 🌟 Direct resolution with ultimate fallback to avoid null targetExam
+  const allPatientExams = targetPatient 
+    ? clinicalRecords.filter(r => String(r.patientId || (r as any).patient_id) === String(targetPatient.id))
+    : [];
+
+  const targetExam = targetPatient 
+    ? (filterByEpisode(clinicalRecords)[0] || allPatientExams[0] || null)
+    : null;
+
+  const allPatientReports = targetPatient 
+    ? reports.filter(r => String(r.patientId || (r as any).patient_id) === String(targetPatient.id))
+    : [];
+
+  const resolvedReports = filterByEpisode(reports);
+  const targetReports = resolvedReports.length > 0 ? resolvedReports : allPatientReports;
+
   const targetPrescriptions = filterByEpisode(prescriptions);
   const targetPlans = filterByEpisode(treatmentPlans);
   const targetWorkdone = filterByEpisode(workdoneList);
@@ -790,72 +813,176 @@ ${liveDossierUrl}`;
                     </div>
                   </div>
                 )}
-                {/* 2. Clinical Examination & FDI Tooth Findings */}
-                {printConfig.clinicalExam && targetExam && (
-                  <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
-                    <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center justify-between">
-                      <span className="flex items-center gap-1.5">
-                        <Stethoscope className="size-3.5" />
-                        {printCounter++}. Clinical Examination &amp; FDI Odontogram Findings
-                      </span>
-                      {targetExam.date && (
-                        <span className="font-mono text-[10px] bg-slate-100 border border-slate-200 px-2 py-0.5 rounded text-slate-700 font-bold">{targetExam.date}</span>
-                      )}
-                    </h3>
-                    <div className="space-y-1 text-xs leading-relaxed">
-                      {targetExam.chiefComplaint && (
-                        <p><strong>Chief Complaint:</strong> <span className="text-slate-900 font-semibold">{targetExam.chiefComplaint}</span></p>
-                      )}
-                      {targetExam.historyOfPresentIllness && (
-                        <p><strong>History of Present Illness (HoPI):</strong> {targetExam.historyOfPresentIllness}</p>
-                      )}
-                      {targetExam.pastMedicalHistory && targetExam.pastMedicalHistory.length > 0 && (
-                        <p className="text-rose-900 font-bold bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                          🚨 Medical Alerts: {targetExam.pastMedicalHistory.join(", ")}
-                        </p>
-                      )}
-                      {targetExam.medications && (
-                        <p><strong>Current Medications:</strong> {targetExam.medications}</p>
-                      )}
-                      {/* 🦷 FDI Odontogram Tooth Findings Table */}
-                      {targetExam.odontogramData && Object.keys(targetExam.odontogramData).length > 0 && (
-                        <div className="pt-1">
-                          <span className="font-bold text-[10.5px] text-slate-800 uppercase block mb-1">
-                            Documented Tooth Charting (FDI):
-                          </span>
-                          <div className="flex flex-wrap gap-1.5">
-                            {Object.entries(targetExam.odontogramData)
-                              .filter(([_, val]: any) => val?.selected || val?.notes || val?.tender)
-                              .map(([toothNo, val]: any) => (
-                                <span
-                                  key={toothNo}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-300 bg-slate-50 text-[10.5px]"
-                                >
-                                  <strong className="font-mono text-indigo-700">#{toothNo}:</strong>
-                                  <span className="font-medium">
-                                    {val.notes || (val.tender ? "Tender to Percussion" : "Charted")}
-                                  </span>
-                                </span>
-                              ))}
-                          </div>
+                {/* 2. Clinical Examination & Comprehensive Diagnostic Matrix */}
+                {printConfig.clinicalExam && targetExam && (() => {
+                  // 🌟 SQA FIX: Extract true Soft Tissue notes only
+                  let stDisplay = targetExam.softTissueExamination || "";
+                  stDisplay = stDisplay
+                    .replace(/\(?\s*Maxilla:.*?\)/gi, "")
+                    .replace(/Maxilla:\s*[^,]+,\s*Mandible:\s*[^,\s]+/gi, "")
+                    .trim();
+
+                  if (!stDisplay || stDisplay.toLowerCase().includes("dentulous")) {
+                    const matchSt = (targetExam.clinicalNotes || "").match(/\[Soft Tissue:\s*([^\]]+)\]/i);
+                    stDisplay = matchSt ? matchSt[1].trim() : "";
+                  }
+                  const finalSt = stDisplay || "Oral mucosa clinically pink, moist and healthy";
+
+                  // Extract Habits cleanly
+                  const habitsParsed = targetExam.clinicalNotes && targetExam.clinicalNotes.includes("[Habits:")
+                    ? (targetExam.clinicalNotes.match(/\[Habits:\s*([^\]]+)\]/)?.[1] || "")
+                    : "";
+
+                  // Clean doctor custom notes
+                  let pureDoctorNotes = targetExam.clinicalNotes || "";
+                  pureDoctorNotes = pureDoctorNotes
+                    .replace(/\[Soft Tissue:\s*[^\]]+\]\s*\|?\s*/gi, "")
+                    .replace(/\[Habits:\s*[^\]]+\]\s*\|?\s*/gi, "")
+                    .replace(/\[Implant Pre-requisites:\s*[^\]]+\]\s*\|?\s*/gi, "")
+                    .replace(/\[Arch Status - [^\]]+\]\s*\|?\s*/gi, "")
+                    .replace(/^\|\s*|\s*\|\s*$/g, "")
+                    .trim();
+
+                  const chartedTeethEntries = Object.entries(targetExam.odontogramData || {})
+                    .filter(([_, data]: any) => data?.selected || data?.notes || data?.tender)
+                    .map(([t, data]: any) => {
+                      const parts: string[] = [];
+                      if (data.cariousSurfaces && data.cariousSurfaces.length > 0) {
+                        parts.push(`Surfaces: ${data.cariousSurfaces.join(",")}`);
+                      }
+                      if (data.tender) parts.push("Tender to percussion");
+                      if (data.notes) parts.push(data.notes);
+                      return `Tooth #${t}${parts.length > 0 ? ` (${parts.join("; ")})` : ""}`;
+                    });
+
+                  const implantPrereqs = (targetExam.clinicalNotes || "").match(/\[Implant Pre-requisites:\s*([^\]]+)\]/)?.[1];
+
+                  return (
+                    <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-2 page-break-avoid">
+                      <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center justify-between">
+                        <span className="flex items-center gap-1.5">
+                          <Stethoscope className="size-3.5" />
+                          {printCounter++}. Clinical Examination &amp; Diagnostic Findings
+                        </span>
+                        {targetExam.date && (
+                          <span className="font-mono text-[10px] bg-slate-100 border border-slate-200 px-2 py-0.5 rounded text-slate-700 font-bold">{targetExam.date}</span>
+                        )}
+                      </h3>
+
+                      <div className="space-y-1.5 text-xs leading-relaxed">
+                        {/* 1. History & Vitals */}
+                        <div className="space-y-1 border-b border-slate-200 pb-1.5">
+                          {targetExam.chiefComplaint && (
+                            <p><strong>Chief Complaint:</strong> <span className="text-slate-900 font-semibold">{targetExam.chiefComplaint}</span></p>
+                          )}
+                          {targetExam.historyOfPresentIllness && (
+                            <p><strong>History of Present Illness (HoPI):</strong> {targetExam.historyOfPresentIllness}</p>
+                          )}
+                          {Array.isArray(targetExam.pastMedicalHistory) && targetExam.pastMedicalHistory.length > 0 && (
+                            <p><strong>Past Medical History:</strong> <span className="text-rose-700 font-bold">{targetExam.pastMedicalHistory.join(", ")}</span></p>
+                          )}
+                          {targetExam.medications && (
+                            <p><strong>Current Medications:</strong> {targetExam.medications}</p>
+                          )}
+                          {targetExam.vitals && (targetExam.vitals.bloodPressure || targetExam.vitals.pulse || targetExam.vitals.heartRate) && (
+                            <p>
+                              <strong>Patient Vitals:</strong>{" "}
+                              <span className="font-mono text-slate-800 font-semibold">
+                                {[
+                                  targetExam.vitals.bloodPressure ? `BP: ${targetExam.vitals.bloodPressure}` : "",
+                                  targetExam.vitals.pulse ? `Pulse: ${targetExam.vitals.pulse}` : "",
+                                  targetExam.vitals.heartRate ? `HR: ${targetExam.vitals.heartRate}` : "",
+                                  targetExam.vitals.respiratoryRate ? `RR: ${targetExam.vitals.respiratoryRate}` : "",
+                                ].filter(Boolean).join(" | ")}
+                              </span>
+                            </p>
+                          )}
+                          {targetExam.pastDentalHistory && (
+                            <p><strong>Past Dental History:</strong> {targetExam.pastDentalHistory}</p>
+                          )}
+                          {targetExam.extraoralExamination && (
+                            <p><strong>Extraoral Examination:</strong> {targetExam.extraoralExamination}</p>
+                          )}
                         </div>
-                      )}
-                      {targetExam.diagnosis && targetExam.diagnosis.length > 0 && (
-                        <p className="pt-0.5">
-                          <strong>Clinical Diagnosis:</strong>{" "}
-                          <span className="font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                            {targetExam.diagnosis.join(", ")}
-                          </span>
-                        </p>
-                      )}
-                      {targetExam.clinicalNotes && (
-                        <p className="text-slate-700 italic pt-0.5">
-                          <strong>Chairside Observations:</strong> {targetExam.clinicalNotes}
-                        </p>
-                      )}
+
+                        {/* 2. Hard & Soft Tissue */}
+                        <div className="space-y-1 border-b border-slate-200 pb-1.5">
+                          <p><strong>Soft Tissue Examination:</strong> <span className="text-slate-700">{finalSt}</span></p>
+                          {chartedTeethEntries.length > 0 && (
+                            <p>
+                              <strong>Hard Tissue / Charted Teeth:</strong>{" "}
+                              <span className="text-indigo-900 font-semibold font-mono text-[11px]">{chartedTeethEntries.join(" | ")}</span>
+                            </p>
+                          )}
+                          {habitsParsed && (
+                            <p><strong>Patient Habits:</strong> <span className="text-amber-900 font-semibold">{habitsParsed}</span></p>
+                          )}
+                        </div>
+
+                        {/* 3. Implant Pre-requisites */}
+                        {implantPrereqs && (
+                          <div className="border-b border-slate-200 pb-1.5">
+                            <p><strong>Implant Pre-requisites:</strong> <span className="text-sky-900 text-[11px]">{implantPrereqs}</span></p>
+                          </div>
+                        )}
+
+                        {/* 4. Perio & Ortho */}
+                        {(targetExam.periodontalStatus || targetExam.occlusion || (Array.isArray(targetExam.orthodonticFindings) && targetExam.orthodonticFindings.length > 0)) && (
+                          <div className="space-y-1 border-b border-slate-200 pb-1.5">
+                            {targetExam.periodontalStatus && <p><strong>Periodontal Status:</strong> {targetExam.periodontalStatus}</p>}
+                            {targetExam.occlusion && <p><strong>Occlusal Analysis:</strong> {targetExam.occlusion}</p>}
+                            {Array.isArray(targetExam.orthodonticFindings) && targetExam.orthodonticFindings.length > 0 && (
+                              <p><strong>Orthodontic Findings:</strong> {targetExam.orthodonticFindings.join(", ")}</p>
+                            )}
+                          </div>
+                        )}
+
+                        {/* 5. Investigations */}
+                        {((targetExam.investigations?.radiographs && targetExam.investigations.radiographs.length > 0) || (targetExam.investigations?.blood && targetExam.investigations.blood.length > 0)) && (
+                          <div className="space-y-1 border-b border-slate-200 pb-1.5">
+                            {targetExam.investigations?.radiographs && targetExam.investigations.radiographs.length > 0 && (
+                              <p><strong>Radiographs / Scans:</strong> <span className="text-blue-800 font-semibold">{targetExam.investigations.radiographs.join(", ")}</span></p>
+                            )}
+                            {targetExam.investigations?.blood && targetExam.investigations.blood.length > 0 && (
+                              <p><strong>Blood &amp; Lab Tests:</strong> <span className="text-emerald-800 font-semibold">{targetExam.investigations.blood.join(", ")}</span></p>
+                            )}
+                          </div>
+                        )}
+
+                        {/* 6. Diagnosis & Prognosis */}
+                        <div className="space-y-1">
+                          {Array.isArray(targetExam.diagnosis) && targetExam.diagnosis.length > 0 && (
+                            <p>
+                              <strong>Provisional / Definitive Diagnosis:</strong>{" "}
+                              <span className="font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                                {targetExam.diagnosis.join(", ")}
+                              </span>
+                            </p>
+                          )}
+                          {Array.isArray(targetExam.prognosis) && targetExam.prognosis.length > 0 && (
+                            <div className="pt-0.5">
+                              <strong className="block mb-0.5">Prognosis Assessment:</strong>
+                              <div className="grid grid-cols-2 gap-1.5">
+                                {targetExam.prognosis.map((prog: any, pIdx: number) => (
+                                  <div key={pIdx} className="bg-slate-50 p-1 rounded border border-slate-200 text-[10px]">
+                                    <span className="font-bold text-slate-800">{prog.toothNo || "Full Mouth"} - {prog.category}: </span>
+                                    <span className="font-bold text-indigo-700">{prog.status}</span>
+                                    {prog.notes && <span className="text-slate-600 block">({prog.notes})</span>}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                          {pureDoctorNotes && (
+                            <p className="text-slate-700 italic pt-0.5">
+                              <strong>Clinical Examination Notes:</strong> {pureDoctorNotes}
+                            </p>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
                 {/* 3. Diagnostic Reports & Scans */}
                 {printConfig.investigations && targetReports.length > 0 && (
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
@@ -870,7 +997,11 @@ ${liveDossierUrl}`;
                             <span>Investigation Type: {rep.reportType}</span>
                             <span className="font-mono text-slate-600">{rep.date}</span>
                           </div>
-                          {rep.notes && <p className="text-slate-800 font-medium">{rep.notes}</p>}
+                          {rep.notes && (
+                            <p className="text-slate-800 font-medium">
+                              {rep.notes.replace(/\[?IOPA_Draft\]?:?\s*/gi, "").replace(/\[?IOPA_ActiveTooth\]?:?\s*/gi, "").trim()}
+                            </p>
+                          )}
                           {rep.fileUrls && rep.fileUrls.length > 0 && (
                             <div className="grid grid-cols-4 gap-2 pt-1">
                               {rep.fileUrls.map((url, imgIdx) => (
@@ -897,11 +1028,21 @@ ${liveDossierUrl}`;
                     </h3>
                     {targetPrescriptions.map((pres, i) => {
                       const items = pres.items || (pres as any).medicines || [];
+                      const formatIndianDate = (dStr?: string) => {
+                        if (!dStr) return "—";
+                        const parts = dStr.trim().split(/[-/]/);
+                        if (parts.length === 3 && parts[0].length === 4) {
+                          return `${parts[2].padStart(2, "0")}-${parts[1].padStart(2, "0")}-${parts[0]}`;
+                        }
+                        return dStr;
+                      };
                       return (
                         <div key={i} className="space-y-1">
                           <div className="flex justify-between items-center mb-1">
                             <span className="font-bold text-[10px] text-slate-600 uppercase">Medication List:</span>
-                            <span className="font-mono text-[10px] bg-slate-100 border border-slate-200 px-2 py-0.5 rounded text-slate-700 font-bold">{pres.date}</span>
+                            <span className="font-mono text-[10px] bg-slate-100 border border-slate-200 px-2 py-0.5 rounded text-slate-700 font-bold">
+                              {formatIndianDate(pres.date)}
+                            </span>
                           </div>
                           <table className="w-full text-left border-collapse border border-slate-400 text-xs">
                             <thead>
@@ -927,6 +1068,12 @@ ${liveDossierUrl}`;
                               ))}
                             </tbody>
                           </table>
+                          {pres.nextVisit && (
+                            <div className="text-[10px] font-semibold text-slate-800 pt-1">
+                              <strong>Recall / Next Review:</strong>{" "}
+                              <span className="font-mono font-bold text-indigo-900">{formatIndianDate(pres.nextVisit)}</span>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -943,12 +1090,29 @@ ${liveDossierUrl}`;
                       const procs = tp.patientPreferredProcedures || tp.procedures || tp.items || [];
                       return (
                         <div key={i} className="space-y-1">
-                          <div className="flex justify-between text-xs font-bold border-b border-slate-200 pb-0.5">
-                            <span>Plan Date: {tp.date}</span>
-                            <span className="font-mono text-slate-900">
-                              Estimated Cost: ₹{tp.patientPreferredFinalCost ?? tp.finalTreatmentCost ?? tp.netTotal ?? 0}
-                            </span>
-                          </div>
+                          {(() => {
+                            const grossPlanCost = (tp.procedures || tp.items || []).reduce(
+                              (sum: number, p: any) => sum + (Number(p.cost || p.fee || 0)),
+                              0
+                            );
+                            const planDiscount = Number(tp.discount || 0);
+                            const finalEstCost = tp.patientPreferredFinalCost ?? tp.finalTreatmentCost ?? (grossPlanCost - planDiscount);
+
+                            return (
+                              <div className="flex flex-wrap items-center justify-between text-xs font-bold border-b border-slate-200 pb-1 gap-2">
+                                <span>Plan Date: {tp.date}</span>
+                                <div className="flex items-center gap-2 font-mono text-[11px]">
+                                  <span className="text-slate-500 font-normal">Gross: ₹{grossPlanCost}</span>
+                                  {planDiscount > 0 && (
+                                    <span className="text-rose-600 font-normal">Discount: -₹{planDiscount}</span>
+                                  )}
+                                  <span className="text-slate-950 font-black bg-slate-100 px-2 py-0.5 rounded border border-slate-300">
+                                    Net Estimate: ₹{finalEstCost}
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })()}
                           <table className="w-full text-left border-collapse border border-slate-400 text-xs">
                             <thead>
                               <tr style={{ backgroundColor: "#ffffff" }}>
@@ -1015,37 +1179,70 @@ ${liveDossierUrl}`;
                     </div>
                   </div>
                 )}
-                {/* 7. Billing & Receipts */}
+                {/* 7. Financial Statement & Receipts Ledger with Transparent Breakdown */}
                 {printConfig.billing && (
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-2 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <Receipt className="size-3.5" />
                       {printCounter++}. Financial Statement &amp; Receipts Ledger
                     </h3>
+
                     {targetBills.length > 0 ? (
                       targetBills.map((b, i) => {
-                        const billTot = b.totalAmount || (b as any).total_amount || 0;
-                        const billPaid = b.paidAmount || (b as any).paid_amount || 0;
-                        const billBal = b.balanceDue ?? (b as any).outstanding_balance ?? (b as any).outstandingBalance ?? 0;
+                        const billConsult = Number(b.consultationFee ?? (b as any).consultation_fee ?? 200);
+                        const billIopa = Number(b.iopaFee ?? (b as any).iopa_fee ?? 0);
+                        const billTxGross = Number(b.treatmentsTotal ?? (b as any).treatments_total ?? 0);
+                        const grossTotal = (billTxGross > 0 ? billTxGross : (Number(b.totalAmount || 0) + Number(b.discount || 0) - billConsult - billIopa)) + billConsult + billIopa;
+                        const billDiscount = Number(b.discount || 0);
+                        const billFinal = Number(b.totalAmount || b.finalAmount || (grossTotal - billDiscount));
+                        const billPaid = Number(b.paidAmount || (b as any).paid_amount || 0);
+                        const billBal = Number(b.balanceDue ?? (b as any).outstanding_balance ?? Math.max(0, billFinal - billPaid));
+
                         return (
-                          <div key={i} className="text-xs space-y-1 p-2 border border-slate-300 bg-white">
-                            <div className="flex justify-between font-bold border-b border-slate-200 pb-0.5">
+                          <div key={i} className="text-xs space-y-2 p-2.5 border border-slate-300 bg-white">
+                            <div className="flex justify-between font-bold border-b border-slate-200 pb-1">
                               <span>Invoice #{b.billNo || (b as any).bill_no}</span>
                               <span className="font-mono text-slate-600">{b.date}</span>
                             </div>
-                            <div className="grid grid-cols-3 gap-2 py-1 text-xs">
-                              <p>Total Bill: <strong className="font-mono text-slate-900">₹{billTot}</strong></p>
-                              <p>Amount Paid: <strong className="font-mono text-slate-900 font-bold">₹{billPaid}</strong></p>
-                              <p>Balance Due: <strong className="font-mono text-slate-900 font-bold">₹{billBal}</strong></p>
+
+                            {/* 🌟 पारदर्शक ५-स्टेप ब्रेकडाउन बॉक्स */}
+                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 p-2 bg-slate-50 border border-slate-200 rounded text-[11px] font-mono">
+                              <div>
+                                <span className="text-[10px] text-slate-500 font-sans block">1. Treatment (Gross)</span>
+                                <strong className="text-slate-900">₹{billTxGross > 0 ? billTxGross : (grossTotal - billConsult - billIopa)}</strong>
+                              </div>
+                              <div>
+                                <span className="text-[10px] text-slate-500 font-sans block">2. Consult &amp; Diagnostic</span>
+                                <strong className="text-slate-900">₹{billConsult + billIopa}</strong>
+                              </div>
+                              <div>
+                                <span className="text-[10px] text-rose-600 font-sans block">3. Less Discount</span>
+                                <strong className="text-rose-700 font-bold">-₹{billDiscount}</strong>
+                              </div>
+                              <div>
+                                <span className="text-[10px] text-slate-700 font-sans block">4. Final Billed Value</span>
+                                <strong className="text-slate-950 font-black text-xs">₹{billFinal}</strong>
+                              </div>
+                              <div>
+                                <span className="text-[10px] text-emerald-700 font-sans block">5. Paid / Settled</span>
+                                <strong className="text-emerald-700 font-bold">₹{billPaid}</strong>
+                              </div>
+                            </div>
+
+                            <div className="flex justify-between items-center pt-1 font-bold">
+                              <span className="text-slate-600">Encounter Balance Due:</span>
+                              <span className={`font-mono text-xs font-black ${billBal > 0 ? "text-rose-700" : "text-emerald-700"}`}>
+                                {billBal > 0 ? `₹${billBal}` : "₹0 (Fully Settled ✓)"}
+                              </span>
                             </div>
                           </div>
                         );
                       })
                     ) : (
-                      <div className="grid grid-cols-3 gap-2 py-1.5 text-xs border border-slate-300 p-2 bg-white">
-                        <p>Total Charges: <strong className="font-mono text-slate-900">₹{viewingPatient.totalCharges || 0}</strong></p>
-                        <p>Amount Paid: <strong className="font-mono text-slate-900 font-bold">₹{viewingPatient.totalPaid || 0}</strong></p>
-                        <p>Balance Due: <strong className="font-mono text-slate-900 font-bold">₹{viewingPatient.outstandingBalance || 0}</strong></p>
+                      <div className="grid grid-cols-3 gap-2 py-1.5 text-xs border border-slate-300 p-2 bg-white font-mono">
+                        <p>Total Billed: <strong className="text-slate-900">₹{viewingPatient.totalCharges || 0}</strong></p>
+                        <p>Total Paid: <strong className="text-emerald-700">₹{viewingPatient.totalPaid || 0}</strong></p>
+                        <p>Balance Due: <strong className="text-rose-700">₹{viewingPatient.outstandingBalance || 0}</strong></p>
                       </div>
                     )}
                     {targetReceipts.length > 0 && (

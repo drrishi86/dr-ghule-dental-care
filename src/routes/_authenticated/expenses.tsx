@@ -266,15 +266,23 @@ export function ExpensesView() {
 
   const categories = [
     "All",
+    "Consumables",
     "Consultant doctor fees",
-    "Salary of staff",
-    "Salary Advance",
-    "Lab bill",
+    "Diwali Bonus",
     "Electricity bill",
-    "Purchases",
     "Equipment repair cost",
-    "Stationery & Printing",
+    "Insurance",
+    "Internet Bill",
+    "Lab bill",
+    "Licensing & Permits",
+    "Marketing Expenses",
     "Miscellaneous",
+    "Mobile Phone Recharge",
+    "Purchases",
+    "Salary Advance",
+    "Salary of staff",
+    "Stationery & Printing",
+    "Water Bill",
   ];
 
   const filteredExpenses = expenses.filter((item) => {
@@ -1538,17 +1546,25 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white outline-none focus:border-blue-600 shadow-2xs"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white outline-none focus:border-blue-600 shadow-2xs cursor-pointer"
                   >
+                    <option value="Consumables">Consumables</option>
                     <option value="Consultant doctor fees">Consultant doctor fees</option>
-                    <option value="Salary of staff">Salary of staff</option>
-                    <option value="Salary Advance">Salary Advance</option>
-                    <option value="Lab bill">Lab bill</option>
+                    <option value="Diwali Bonus">Diwali Bonus</option>
                     <option value="Electricity bill">Electricity bill</option>
-                    <option value="Purchases">Purchases</option>
                     <option value="Equipment repair cost">Equipment repair cost</option>
-                    <option value="Stationery & Printing">Stationery & Printing</option>
+                    <option value="Insurance">Insurance</option>
+                    <option value="Internet Bill">Internet Bill</option>
+                    <option value="Lab bill">Lab bill</option>
+                    <option value="Licensing & Permits">Licensing & Permits</option>
+                    <option value="Marketing Expenses">Marketing Expenses</option>
                     <option value="Miscellaneous">Miscellaneous</option>
+                    <option value="Mobile Phone Recharge">Mobile Phone Recharge</option>
+                    <option value="Purchases">Purchases</option>
+                    <option value="Salary Advance">Salary Advance</option>
+                    <option value="Salary of staff">Salary of staff</option>
+                    <option value="Stationery & Printing">Stationery & Printing</option>
+                    <option value="Water Bill">Water Bill</option>
                   </select>
                 </div>
                 <div>

@@ -1019,6 +1019,39 @@ function ClinicalRecordsClientOnly() {
       setPhysicianContact(rec.physicianContact || "");
       setPastDentalHistory(rec.pastDentalHistory || "");
       setExtraoralExam(rec.extraoralExamination || "");
+
+      // 🌟 SQA FIX: Extract pure Soft Tissue notes and eliminate Arch Status contamination
+      let cleanSt = rec.softTissueExamination || "";
+      cleanSt = cleanSt
+        .replace(/\(?\s*Maxilla:.*?\)/gi, "")
+        .replace(/Maxilla:\s*[^,]+,\s*Mandible:\s*[^,\s]+/gi, "")
+        .trim();
+
+      // If previously overwritten with only arch status, restore from clinicalNotes [Soft Tissue: ...]
+      if (!cleanSt || cleanSt.toLowerCase().includes("dentulous")) {
+        const matchSt = (rec.clinicalNotes || "").match(/\[Soft Tissue:\s*([^\]]+)\]/i);
+        cleanSt = matchSt ? matchSt[1].trim() : "";
+      }
+      setSoftTissueNotes(cleanSt || "Oral mucosa clinically pink, moist and healthy");
+
+      const habitsMatch = (rec.clinicalNotes || "").match(/\[Habits:\s*([^\]]+)\]/);
+      if (habitsMatch) {
+        setHabitsNotes(habitsMatch[1].trim());
+      } else {
+        setHabitsNotes("");
+      }
+
+      // 🌟 Clean up custom clinical notes so they don't duplicate tags
+      let cleanCustomNotes = rec.clinicalNotes || "";
+      cleanCustomNotes = cleanCustomNotes
+        .replace(/\[Soft Tissue:\s*[^\]]+\]\s*\|?\s*/gi, "")
+        .replace(/\[Habits:\s*[^\]]+\]\s*\|?\s*/gi, "")
+        .replace(/\[Implant Pre-requisites:\s*[^\]]+\]\s*\|?\s*/gi, "")
+        .replace(/\[Arch Status - [^\]]+\]\s*\|?\s*/gi, "")
+        .replace(/^\|\s*|\s*\|\s*$/g, "")
+        .trim();
+      setClinicalNotes(cleanCustomNotes);
+
       const oData = typeof rec.odontogramData === "object" && rec.odontogramData !== null ? rec.odontogramData : {};
       setOdontogramData(oData);
       broadcastChartedTeeth(oData);
@@ -1070,10 +1103,10 @@ function ClinicalRecordsClientOnly() {
 
   const handleOpenNewExam = (patIdToUse?: string, currentRecs = records) => {
     try {
-      const pId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
-      if (pId) {
-        setSelectedPatientId(pId);
-        syncGlobalPatientId(pId);
+      const pId = String(patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "").trim();
+    if (pId) {
+      setSelectedPatientId(pId);
+      syncGlobalPatientId(pId);
         let safeEps = Array.isArray(episodes) ? episodes : [];
         const patEps = safeEps.filter(e => String(e.patientId) === String(pId));
         const activeEp = patEps.find(e => e.status === "Active") ||
@@ -1241,7 +1274,7 @@ function ClinicalRecordsClientOnly() {
         ],
       },
       vitals: vitals || { heartRate: "", pulse: "", bloodPressure: "", respiratoryRate: "" },
-      softTissueExamination: softTissueNotes.trim() ? `${softTissueNotes.trim()} (Maxilla: ${maxillaArchState}, Mandible: ${mandibleArchState})` : `Maxilla: ${maxillaArchState}, Mandible: ${mandibleArchState}`,
+      softTissueExamination: softTissueNotes.trim() || "Oral mucosa clinically pink, moist and healthy",
       periodontalStatus: periodontalNotes.trim(),
       occlusion: occlusionNotes.trim(),
       orthodonticFindings: allOrthoFindings,
@@ -1266,13 +1299,21 @@ function ClinicalRecordsClientOnly() {
     };
 
     let updatedRecords: ClinicalRecord[];
-    if (editingRecordId) {
-      updatedRecords = records.map((r) => (r.id === editingRecordId ? newRecord : r));
+    const existingIdx = records.findIndex((r) => String(r.id) === String(recordId));
+    if (existingIdx >= 0) {
+      updatedRecords = records.map((r) => (String(r.id) === String(recordId) ? newRecord : r));
     } else {
       updatedRecords = [newRecord, ...records];
     }
     setRecords(updatedRecords);
-    localStorage.setItem(CLINICAL_RECORDS_KEY, JSON.stringify(updatedRecords));
+    try {
+      localStorage.setItem(CLINICAL_RECORDS_KEY, JSON.stringify(updatedRecords));
+      localStorage.setItem("clinic_clinical_records", JSON.stringify(updatedRecords));
+      window.dispatchEvent(new Event("clinic_clinical_records_changed"));
+      window.dispatchEvent(new Event("storage"));
+    } catch (e) {
+      console.error("Local storage clinical sync warning:", e);
+    }
 
     const activePat = patients.find(p => String(p.id) === String(selectedPatientId));
     if (activePat) {
@@ -4273,80 +4314,230 @@ function ClinicalRecordsClientOnly() {
 
             {(() => {
               const pat = patients.find((p) => String(p.id) === String(viewRecord.patientId)) || patients[0];
+              
+              // 🌟 SQA FIX: Extract Habits cleanly
+              const habitsParsed = viewRecord.clinicalNotes && viewRecord.clinicalNotes.includes("[Habits:")
+                ? (viewRecord.clinicalNotes.match(/\[Habits:\s*([^\]]+)\]/)?.[1] || "")
+                : "";
+
+              // 🌟 SQA FIX: Extract pure doctor notes without duplicating Soft Tissue/Habits
+              let pureDoctorNotes = viewRecord.clinicalNotes || "";
+              pureDoctorNotes = pureDoctorNotes
+                .replace(/\[Soft Tissue:\s*[^\]]+\]\s*\|?\s*/gi, "")
+                .replace(/\[Habits:\s*[^\]]+\]\s*\|?\s*/gi, "")
+                .replace(/\[Implant Pre-requisites:\s*[^\]]+\]\s*\|?\s*/gi, "")
+                .replace(/\[Arch Status - [^\]]+\]\s*\|?\s*/gi, "")
+                .replace(/^\|\s*|\s*\|\s*$/g, "")
+                .trim();
+
+              // Extract Charted Teeth summary
+              const chartedTeethEntries = Object.entries(viewRecord.odontogramData || {})
+                .filter(([_, data]: [string, any]) => data?.selected)
+                .map(([t, data]: [string, any]) => {
+                  const parts: string[] = [];
+                  if (data.cariousSurfaces && data.cariousSurfaces.length > 0) {
+                    parts.push(`Surfaces: ${data.cariousSurfaces.join(",")}`);
+                  }
+                  if (data.tender) parts.push("Tender to percussion");
+                  if (data.notes) parts.push(data.notes);
+                  return `Tooth #${t}${parts.length > 0 ? ` (${parts.join("; ")})` : ""}`;
+                });
+
+              // Extract Implant Pre-requisites if any
+              const implantPrereqs = (viewRecord.clinicalNotes || "").match(/\[Implant Pre-requisites:\s*([^\]]+)\]/)?.[1];
+
               return (
                 <ClinicLetterhead
                   patient={pat}
                   issueDate={viewRecord.date}
-                  episodeId={viewRecord.episodeId}
+                  episodeId={undefined} // 🌟 SQA FIX: Case ID strictly removed from header
                 >
-                  <div className="space-y-2.5 text-slate-800 text-xs pt-2">
-                    <div className="py-1 border-y border-slate-300 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-800">
-                      Clinical Examination &amp; Diagnostic Findings
+                  <div className="space-y-3 text-slate-800 text-xs pt-2">
+                    <div className="py-1 border-y border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-slate-50">
+                      Comprehensive Clinical Examination &amp; Diagnostic Findings
                     </div>
 
-                    <div className="space-y-1.5">
-                      <p>
-                        <strong className="text-slate-900 font-bold">Chief Complaint:</strong>{" "}
-                        <span className="text-slate-800 font-medium">{viewRecord.chiefComplaint || "—"}</span>
-                      </p>
-                      {viewRecord.historyOfPresentIllness && (
+                    <div className="space-y-2 leading-relaxed">
+                      {/* === 1. HISTORY & VITALS === */}
+                      <div className="space-y-1 border-b border-slate-200 pb-2">
                         <p>
-                          <strong className="text-slate-900 font-bold">History of Present Illness (HoPI):</strong>{" "}
-                          <span className="text-slate-700">{viewRecord.historyOfPresentIllness}</span>
+                          <strong className="text-slate-900 font-bold">Chief Complaint:</strong>{" "}
+                          <span className="text-slate-800 font-semibold">{viewRecord.chiefComplaint || "—"}</span>
                         </p>
-                      )}
-                      {Array.isArray(viewRecord.pastMedicalHistory) && viewRecord.pastMedicalHistory.length > 0 && (
-                        <p>
-                          <strong className="text-slate-900 font-bold">Past Medical History:</strong>{" "}
-                          <span className="text-rose-700 font-bold">{viewRecord.pastMedicalHistory.join(", ")}</span>
-                        </p>
-                      )}
-                      {viewRecord.medications && (
-                        <p>
-                          <strong className="text-slate-900 font-bold">Current Medications:</strong>{" "}
-                          <span className="text-slate-700">{viewRecord.medications}</span>
-                        </p>
-                      )}
-                      {viewRecord.softTissueExamination && (
-                        <p>
-                          <strong className="text-slate-900 font-bold">Soft Tissue Examination:</strong>{" "}
-                          <span className="text-slate-700">{viewRecord.softTissueExamination}</span>
-                        </p>
-                      )}
-                      {viewRecord.clinicalNotes && viewRecord.clinicalNotes.includes("[Habits:") && (
-                        <p>
-                          <strong className="text-slate-900 font-bold">Patient Habits:</strong>{" "}
-                          <span className="text-amber-900 font-semibold">
-                            {viewRecord.clinicalNotes.match(/\[Habits:\s*([^\]]+)\]/)?.[1] || "—"}
-                          </span>
-                        </p>
-                      )}
-                      {Array.isArray(viewRecord.diagnosis) && viewRecord.diagnosis.length > 0 && (
-                        <p>
-                          <strong className="text-slate-900 font-bold">Provisional / Definitive Diagnosis:</strong>{" "}
-                          <span className="text-emerald-800 font-bold">{viewRecord.diagnosis.join(", ")}</span>
-                        </p>
-                      )}
-                      {Array.isArray(viewRecord.prognosis) && viewRecord.prognosis.length > 0 && (
-                        <div className="pt-1.5 pb-1">
-                          <strong className="text-slate-900 font-bold block mb-1">Prognosis Assessment:</strong>
-                          <div className="grid grid-cols-2 gap-2">
-                            {viewRecord.prognosis.map((prog: any, i: number) => (
-                              <div key={i} className="bg-slate-50 p-1.5 rounded border border-slate-200 text-[10px]">
-                                <span className="font-bold text-slate-800">{prog.toothNo || "Full Mouth"} - {prog.category}: </span>
-                                <span className="font-bold text-indigo-700">{prog.status}</span>
-                                {prog.notes && <span className="text-slate-600 block mt-0.5">({prog.notes})</span>}
-                              </div>
-                            ))}
-                          </div>
+                        {viewRecord.historyOfPresentIllness && (
+                          <p>
+                            <strong className="text-slate-900 font-bold">History of Present Illness (HoPI):</strong>{" "}
+                            <span className="text-slate-700">{viewRecord.historyOfPresentIllness}</span>
+                          </p>
+                        )}
+                        {Array.isArray(viewRecord.pastMedicalHistory) && viewRecord.pastMedicalHistory.length > 0 && (
+                          <p>
+                            <strong className="text-slate-900 font-bold">Past Medical History:</strong>{" "}
+                            <span className="text-rose-700 font-bold">{viewRecord.pastMedicalHistory.join(", ")}</span>
+                          </p>
+                        )}
+                        {viewRecord.medications && (
+                          <p>
+                            <strong className="text-slate-900 font-bold">Current Medications:</strong>{" "}
+                            <span className="text-slate-700">{viewRecord.medications}</span>
+                          </p>
+                        )}
+                        {viewRecord.physicianName && (
+                          <p>
+                            <strong className="text-slate-900 font-bold">Consulting Physician:</strong>{" "}
+                            <span className="text-slate-700">{viewRecord.physicianName} {viewRecord.physicianContact ? `(📞 ${viewRecord.physicianContact})` : ""}</span>
+                          </p>
+                        )}
+                        {/* Patient Vitals */}
+                        {viewRecord.vitals && (viewRecord.vitals.bloodPressure || viewRecord.vitals.pulse || viewRecord.vitals.heartRate) && (
+                          <p>
+                            <strong className="text-slate-900 font-bold">Patient Vitals:</strong>{" "}
+                            <span className="font-mono text-slate-800 font-semibold">
+                              {[
+                                viewRecord.vitals.bloodPressure ? `BP: ${viewRecord.vitals.bloodPressure}` : "",
+                                viewRecord.vitals.pulse ? `Pulse: ${viewRecord.vitals.pulse}` : "",
+                                viewRecord.vitals.heartRate ? `HR: ${viewRecord.vitals.heartRate}` : "",
+                                viewRecord.vitals.respiratoryRate ? `RR: ${viewRecord.vitals.respiratoryRate}` : "",
+                              ].filter(Boolean).join(" | ")}
+                            </span>
+                          </p>
+                        )}
+                        {/* Past Dental History */}
+                        {viewRecord.pastDentalHistory && (
+                          <p>
+                            <strong className="text-slate-900 font-bold">Past Dental History:</strong>{" "}
+                            <span className="text-slate-700">{viewRecord.pastDentalHistory}</span>
+                          </p>
+                        )}
+                        {/* Extraoral Exam */}
+                        {viewRecord.extraoralExamination && (
+                          <p>
+                            <strong className="text-slate-900 font-bold">Extraoral Examination:</strong>{" "}
+                            <span className="text-slate-700">{viewRecord.extraoralExamination}</span>
+                          </p>
+                        )}
+                      </div>
+
+                      {/* === 2. HARD & SOFT TISSUE === */}
+                      <div className="space-y-1 border-b border-slate-200 pb-2">
+                        {(() => {
+                          // 🌟 SQA FIX: Extract true Soft Tissue notes only (Never Arch Status)
+                          let stDisplay = viewRecord.softTissueExamination || "";
+                          stDisplay = stDisplay
+                            .replace(/\(?\s*Maxilla:.*?\)/gi, "")
+                            .replace(/Maxilla:\s*[^,]+,\s*Mandible:\s*[^,\s]+/gi, "")
+                            .trim();
+
+                          if (!stDisplay || stDisplay.toLowerCase().includes("dentulous")) {
+                            const matchSt = (viewRecord.clinicalNotes || "").match(/\[Soft Tissue:\s*([^\]]+)\]/i);
+                            stDisplay = matchSt ? matchSt[1].trim() : "";
+                          }
+
+                          const finalSt = stDisplay || "Oral mucosa clinically pink, moist and healthy";
+
+                          return (
+                            <p>
+                              <strong className="text-slate-900 font-bold">Soft Tissue Examination:</strong>{" "}
+                              <span className="text-slate-700">{finalSt}</span>
+                            </p>
+                          );
+                        })()}
+                        {chartedTeethEntries.length > 0 && (
+                          <p>
+                            <strong className="text-slate-900 font-bold">Hard Tissue / Charted Teeth:</strong>{" "}
+                            <span className="text-indigo-900 font-semibold font-mono text-[11px]">{chartedTeethEntries.join(" | ")}</span>
+                          </p>
+                        )}
+                        {habitsParsed && (
+                          <p>
+                            <strong className="text-slate-900 font-bold">Patient Habits:</strong>{" "}
+                            <span className="text-amber-900 font-semibold">{habitsParsed}</span>
+                          </p>
+                        )}
+                      </div>
+
+                      {/* === 3. IMPLANT PRE-REQUISITES (If present) === */}
+                      {implantPrereqs && (
+                        <div className="border-b border-slate-200 pb-2">
+                          <p>
+                            <strong className="text-slate-900 font-bold">Implant Pre-requisites:</strong>{" "}
+                            <span className="text-sky-900 text-[11px]">{implantPrereqs}</span>
+                          </p>
                         </div>
                       )}
-                      {viewRecord.clinicalNotes && (
-                        <p>
-                          <strong className="text-slate-900 font-bold">Clinical Examination Notes:</strong>{" "}
-                          <span className="text-slate-700">{viewRecord.clinicalNotes}</span>
-                        </p>
+
+                      {/* === 4. PERIO & ORTHO === */}
+                      {(viewRecord.periodontalStatus || viewRecord.occlusion || (Array.isArray(viewRecord.orthodonticFindings) && viewRecord.orthodonticFindings.length > 0)) && (
+                        <div className="space-y-1 border-b border-slate-200 pb-2">
+                          {viewRecord.periodontalStatus && (
+                            <p>
+                              <strong className="text-slate-900 font-bold">Periodontal Status:</strong>{" "}
+                              <span className="text-slate-700">{viewRecord.periodontalStatus}</span>
+                            </p>
+                          )}
+                          {viewRecord.occlusion && (
+                            <p>
+                              <strong className="text-slate-900 font-bold">Occlusal Analysis:</strong>{" "}
+                              <span className="text-slate-700">{viewRecord.occlusion}</span>
+                            </p>
+                          )}
+                          {Array.isArray(viewRecord.orthodonticFindings) && viewRecord.orthodonticFindings.length > 0 && (
+                            <p>
+                              <strong className="text-slate-900 font-bold">Orthodontic Findings:</strong>{" "}
+                              <span className="text-slate-700">{viewRecord.orthodonticFindings.join(", ")}</span>
+                            </p>
+                          )}
+                        </div>
                       )}
+
+                      {/* === 5. INVESTIGATIONS === */}
+                      {((viewRecord.investigations?.radiographs && viewRecord.investigations.radiographs.length > 0) || (viewRecord.investigations?.blood && viewRecord.investigations.blood.length > 0)) && (
+                        <div className="space-y-1 border-b border-slate-200 pb-2">
+                          {viewRecord.investigations?.radiographs && viewRecord.investigations.radiographs.length > 0 && (
+                            <p>
+                              <strong className="text-slate-900 font-bold">Radiographs / Scans:</strong>{" "}
+                              <span className="text-blue-800 font-semibold">{viewRecord.investigations.radiographs.join(", ")}</span>
+                            </p>
+                          )}
+                          {viewRecord.investigations?.blood && viewRecord.investigations.blood.length > 0 && (
+                            <p>
+                              <strong className="text-slate-900 font-bold">Blood &amp; Lab Tests:</strong>{" "}
+                              <span className="text-emerald-800 font-semibold">{viewRecord.investigations.blood.join(", ")}</span>
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {/* === 6. DIAGNOSIS & PROGNOSIS === */}
+                      <div className="space-y-1.5 pt-1">
+                        {Array.isArray(viewRecord.diagnosis) && viewRecord.diagnosis.length > 0 && (
+                          <p>
+                            <strong className="text-slate-900 font-bold">Provisional / Definitive Diagnosis:</strong>{" "}
+                            <span className="text-emerald-800 font-extrabold">{viewRecord.diagnosis.join(", ")}</span>
+                          </p>
+                        )}
+                        {Array.isArray(viewRecord.prognosis) && viewRecord.prognosis.length > 0 && (
+                          <div className="pt-1 pb-1">
+                            <strong className="text-slate-900 font-bold block mb-1">Prognosis Assessment:</strong>
+                            <div className="grid grid-cols-2 gap-2">
+                              {viewRecord.prognosis.map((prog: any, i: number) => (
+                                <div key={i} className="bg-slate-50 p-1.5 rounded border border-slate-200 text-[10px]">
+                                  <span className="font-bold text-slate-800">{prog.toothNo || "Full Mouth"} - {prog.category}: </span>
+                                  <span className="font-bold text-indigo-700">{prog.status}</span>
+                                  {prog.notes && <span className="text-slate-600 block mt-0.5">({prog.notes})</span>}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {/* Only display Clinical Notes if doctor actually typed something custom */}
+                        {pureDoctorNotes && (
+                          <p className="pt-1">
+                            <strong className="text-slate-900 font-bold">Clinical Examination Notes:</strong>{" "}
+                            <span className="text-slate-700">{pureDoctorNotes}</span>
+                          </p>
+                        )}
+                      </div>
                     </div>
 
                     <div className="pt-8 flex justify-end items-end border-t border-slate-300 mt-6 text-[10px]">

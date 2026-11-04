@@ -91,9 +91,21 @@ export default function PatientDossierPage() {
     setIsSearchFocused(false);
 
     try {
-      const patId = String(pat.id);
-      setClinicalRecords(readStorageArray("clinic_clinical_records_data").filter((r) => String(r.patientId || r.patient_id) === patId));
-      setReports(readStorageArray("clinic_reports_data").filter((r) => String(r.patientId || r.patient_id) === patId));
+      const patId = String(pat.id).trim();
+      const patReg = String(pat.registrationId || (pat as any).reg_number || "").trim();
+
+      const allExams = readStorageArray("clinic_clinical_records_data");
+      setClinicalRecords(allExams.filter((r) => {
+        const rId = String(r.patientId || r.patient_id || "").trim();
+        return rId === patId || (patReg && rId === patReg);
+      }));
+
+      const allReps = readStorageArray("clinic_reports_data");
+      setReports(allReps.filter((r) => {
+        const rId = String(r.patientId || r.patient_id || "").trim();
+        return rId === patId || (patReg && rId === patReg);
+      }));
+
       setPrescriptions(readStorageArray("clinic_prescriptions_data").filter((r) => String(r.patientId || r.patient_id) === patId));
       setTreatmentPlans(readStorageArray("clinic_treatment_plans_data").filter((r) => String(r.patientId || r.patient_id) === patId));
       setConsents(readStorageArray("clinic_consents_data").filter((r) => String(r.patientId || r.patient_id) === patId));
@@ -106,7 +118,6 @@ export default function PatientDossierPage() {
     }
   };
 
-  // 🌟 SQA FIX: Auto-Sync Clinical & Report Data across Tabs in real-time
   useEffect(() => {
     if (selectedPatient) {
       handleSelectPatient(selectedPatient);
@@ -124,7 +135,6 @@ export default function PatientDossierPage() {
     };
   }, [selectedPatient?.id]);
 
-  // Direct Module Navigation Helpers
   const triggerEditClinical = (recId: string) => {
     if (!selectedPatient) return;
     setActivePatientId(selectedPatient.id);
@@ -260,9 +270,7 @@ export default function PatientDossierPage() {
 
       {selectedPatient ? (
         <>
-          {/* 🌟 SQA FIX: Uniformly distributed Single-Line Patient Profile, Change Patient & Case Selector */}
           <div className="bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-xs flex flex-wrap items-center justify-between gap-3 mb-2">
-            
             {/* 1. Patient Profile Details */}
             <div className="flex-1 min-w-[240px] flex items-center gap-2 flex-wrap border-r border-slate-100 pr-3">
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 shrink-0">
@@ -341,7 +349,7 @@ export default function PatientDossierPage() {
             </button>
           </div>
 
-          {/* Module Navigation Tabs - Full Width Single Line 8-Column Grid */}
+          {/* Module Navigation Tabs */}
           <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-1.5 p-1.5 bg-slate-100/80 rounded-2xl border border-slate-200/90 shadow-inner w-full">
             {tabs.map((tab) => {
               const Icon = tab.icon;
@@ -375,7 +383,6 @@ export default function PatientDossierPage() {
           {/* Content Container */}
           <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs min-h-[420px]">
             {(() => {
-              // 🌟 SQA FIX: Calculate Serial Numbers dynamically based on available data 
               let secIndex = 1;
               const hasExams = clinicalRecords.length > 0;
               const hasReps = reports.length > 0;
@@ -392,431 +399,634 @@ export default function PatientDossierPage() {
               const idxCons = hasCons ? secIndex++ : 0;
               const idxWork = hasWork ? secIndex++ : 0;
               const idxLabs = hasLabs ? secIndex++ : 0;
-              const idxBill = secIndex; // Billing is always visible
+              const idxBill = secIndex;
 
               return (
                 <>
                   {/* 1. Clinical Records */}
                   {activeTab === "clinical" && (
-                    <div className="space-y-3">
-                <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  {idxExam}. Clinical Examination & Findings History
-                </h3>
-                {clinicalRecords.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-16 text-center font-medium">No clinical records documented for this patient.</p>
-                ) : (
-                  clinicalRecords.map((r) => (
-                    <div key={r.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2 text-xs">
-                      <div className="flex justify-between items-center border-b border-slate-200/80 pb-2">
-                        <span className="font-bold text-slate-900 text-sm">{r.chiefComplaint || r.chief_complaint || "Routine Dental Examination"}</span>
-                        <div className="flex items-center gap-3">
-                          <span className="text-[11px] text-slate-500 font-mono font-semibold">{r.date}</span>
-                          <button
-                            type="button"
-                            onClick={() => triggerEditClinical(r.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-300 font-bold transition cursor-pointer shadow-2xs"
-                          >
-                            <Edit2 className="size-3 text-indigo-600" />
-                            <span>Edit Examination</span>
-                          </button>
-                        </div>
-                      </div>
-                      {(r.historyOfPresentIllness || r.history_of_present_illness) && (
-                        <p className="text-slate-600"><span className="font-bold text-slate-700">History:</span> {r.historyOfPresentIllness || r.history_of_present_illness}</p>
-                      )}
-                      {(r.clinicalNotes || r.notes) && (
-                        <p className="text-slate-700 font-medium bg-white p-2.5 rounded-lg border border-slate-200/60">
-                          <span className="font-bold text-slate-800">Doctor Notes:</span> {r.clinicalNotes || r.notes}
-                        </p>
-                      )}
-                    </div>
-                  ))
-                )}
-              </div>
-            )}
+                    <div className="space-y-4">
+                      <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                        {idxExam}. Clinical Examination &amp; Diagnostic Matrix
+                      </h3>
+                      {clinicalRecords.length === 0 ? (
+                        <p className="text-xs text-slate-400 py-16 text-center font-medium">No clinical records documented for this patient.</p>
+                      ) : (
+                        clinicalRecords.map((r) => {
+                          let stDisplay = r.softTissueExamination || "";
+                          stDisplay = stDisplay
+                            .replace(/\(?\s*Maxilla:.*?\)/gi, "")
+                            .replace(/Maxilla:\s*[^,]+,\s*Mandible:\s*[^,\s]+/gi, "")
+                            .trim();
 
-            {/* 2. Reports & X-Rays */}
-            {activeTab === "reports" && (
-              <div className="space-y-3">
-                <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  {idxReps}. Radiographs, IOPA & Diagnostic Reports
-                </h3>
-                {reports.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-16 text-center font-medium">No digital radiographs or investigation reports available.</p>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {reports.map((rep) => {
-                      const fileUrl = rep.fileUrls?.[0] || rep.files?.[0];
-                      return (
-                        <div key={rep.id} className="p-3 rounded-xl border border-slate-200 bg-white space-y-2 shadow-2xs flex flex-col justify-between">
-                          <div>
-                            <div className="flex justify-between items-center text-xs font-bold text-slate-800 mb-2">
-                              <span className="truncate">{rep.reportType || rep.report_type || "Report"}</span>
-                              <span className="text-[10px] text-slate-400 font-mono">{rep.date}</span>
-                            </div>
-                            {fileUrl ? (
-                              <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="block relative group">
-                                <img src={fileUrl} alt="Report File" className="h-36 w-full object-cover rounded-lg border border-slate-100" />
-                                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xs font-bold transition rounded-lg">
-                                  View Image
+                          if (!stDisplay || stDisplay.toLowerCase().includes("dentulous")) {
+                            const matchSt = (r.clinicalNotes || "").match(/\[Soft Tissue:\s*([^\]]+)\]/i);
+                            stDisplay = matchSt ? matchSt[1].trim() : "";
+                          }
+                          const finalSt = stDisplay || "Oral mucosa clinically pink, moist and healthy";
+
+                          const habitsParsed = r.clinicalNotes && r.clinicalNotes.includes("[Habits:")
+                            ? (r.clinicalNotes.match(/\[Habits:\s*([^\]]+)\]/)?.[1] || "")
+                            : "";
+
+                          let pureDoctorNotes = r.clinicalNotes || "";
+                          pureDoctorNotes = pureDoctorNotes
+                            .replace(/\[Soft Tissue:\s*[^\]]+\]\s*\|?\s*/gi, "")
+                            .replace(/\[Habits:\s*[^\]]+\]\s*\|?\s*/gi, "")
+                            .replace(/\[Implant Pre-requisites:\s*[^\]]+\]\s*\|?\s*/gi, "")
+                            .replace(/\[Arch Status - [^\]]+\]\s*\|?\s*/gi, "")
+                            .replace(/^\|\s*|\s*\|\s*$/g, "")
+                            .trim();
+
+                          const chartedTeethEntries = Object.entries(r.odontogramData || {})
+                            .filter(([_, data]: any) => data?.selected || data?.notes || data?.tender)
+                            .map(([t, data]: any) => {
+                              const parts: string[] = [];
+                              if (data.cariousSurfaces && data.cariousSurfaces.length > 0) {
+                                parts.push(`Surfaces: ${data.cariousSurfaces.join(",")}`);
+                              }
+                              if (data.tender) parts.push("Tender to percussion");
+                              if (data.notes) parts.push(data.notes);
+                              return `Tooth #${t}${parts.length > 0 ? ` (${parts.join("; ")})` : ""}`;
+                            });
+
+                          const implantPrereqs = (r.clinicalNotes || "").match(/\[Implant Pre-requisites:\s*([^\]]+)\]/)?.[1];
+
+                          return (
+                            <div key={r.id} className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3 shadow-xs">
+                              <div className="flex justify-between items-center border-b border-slate-100 pb-2.5">
+                                <span className="font-extrabold text-slate-900 text-sm">
+                                  {r.chiefComplaint || r.chief_complaint || "Routine Dental Examination"}
+                                </span>
+                                <div className="flex items-center gap-3">
+                                  <span className="text-[11px] text-slate-500 font-mono font-bold bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
+                                    📅 {r.date}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => triggerEditClinical(r.id)}
+                                    className="inline-flex items-center gap-1 px-3 py-1 bg-white border border-slate-300 rounded-lg text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 font-bold transition cursor-pointer shadow-2xs text-[11px]"
+                                  >
+                                    <Edit2 className="size-3 text-indigo-600" />
+                                    <span>Edit</span>
+                                  </button>
                                 </div>
-                              </a>
-                            ) : (
-                              <div className="h-28 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 text-xs font-medium">
-                                File Not Available
                               </div>
-                            )}
-                            {rep.notes && <p className="text-[11px] text-slate-600 truncate mt-1.5">{rep.notes}</p>}
-                          </div>
-                          <div className="pt-2 border-t border-slate-100 flex justify-end">
-                            <button
-                              type="button"
-                              onClick={() => triggerEditReport(rep.id)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 font-bold text-[11px] transition cursor-pointer"
-                            >
-                              <Edit2 className="size-3 text-indigo-600" />
-                              <span>Edit Report</span>
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
 
-            {/* 3. Prescriptions */}
-            {activeTab === "prescriptions" && (
-              <div className="space-y-3">
-                <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  {idxRx}. Prescription History (Rx)
-                </h3>
-                {prescriptions.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-16 text-center font-medium">No prescriptions issued for this patient.</p>
-                ) : (
-                  prescriptions.map((rx) => {
-                    const medList = Array.isArray(rx.items) && rx.items.length > 0 ? rx.items : (Array.isArray(rx.medicines) ? rx.medicines : []);
-                    return (
-                      <div key={rx.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5 text-xs">
-                        <div className="flex justify-between items-center font-bold text-slate-800 border-b pb-2 border-slate-200/80">
-                          <div className="flex items-center gap-2">
-                            <span className="bg-white px-2 py-0.5 rounded border border-slate-200 font-mono">📅 {rx.date}</span>
-                            {(rx.nextVisit || rx.next_visit) && (
-                              <span className="text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100 font-semibold">
-                                Next Visit: {rx.nextVisit || rx.next_visit}
-                              </span>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => triggerEditPrescription(rx.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-300 font-bold transition cursor-pointer shadow-2xs"
-                          >
-                            <Edit2 className="size-3 text-indigo-600" />
-                            <span>Edit Prescription</span>
-                          </button>
-                        </div>
-                        <div className="space-y-1.5 pt-1">
-                          {medList.length === 0 ? (
-                            <p className="text-slate-400 text-[11px] italic">No specific medicines recorded in this slip.</p>
-                          ) : (
-                            medList.map((med: any, i: number) => {
-                              const medName = med.name || med.medicineName || "Medicine";
-                              const medType = med.type || "Tab";
-                              const medDosage = med.dosage || med.strength || "";
-                              const medFreq = med.freq || med.frequency || "1-0-1";
-                              const medDur = med.duration || "5 days";
-                              const medTime = med.timing || "After Food";
-                              const medInst = med.specificInstructions || med.instructions || "";
+                              <div className="space-y-2 text-xs leading-relaxed">
+                                <div className="space-y-1 bg-slate-50/70 p-2.5 rounded-xl border border-slate-100">
+                                  {r.historyOfPresentIllness && (
+                                    <p><strong className="text-slate-800">HoPI:</strong> <span className="text-slate-700">{r.historyOfPresentIllness}</span></p>
+                                  )}
+                                  {Array.isArray(r.pastMedicalHistory) && r.pastMedicalHistory.length > 0 && (
+                                    <p><strong className="text-slate-800">Medical History:</strong> <span className="text-rose-700 font-bold">{r.pastMedicalHistory.join(", ")}</span></p>
+                                  )}
+                                  {r.medications && (
+                                    <p><strong className="text-slate-800">Medications:</strong> {r.medications}</p>
+                                  )}
+                                  {r.vitals && (r.vitals.bloodPressure || r.vitals.pulse || r.vitals.heartRate) && (
+                                    <p>
+                                      <strong className="text-slate-800">Vitals:</strong>{" "}
+                                      <span className="font-mono text-slate-700">
+                                        {[
+                                          r.vitals.bloodPressure ? `BP: ${r.vitals.bloodPressure}` : "",
+                                          r.vitals.pulse ? `Pulse: ${r.vitals.pulse}` : "",
+                                          r.vitals.heartRate ? `HR: ${r.vitals.heartRate}` : "",
+                                        ].filter(Boolean).join(" | ")}
+                                      </span>
+                                    </p>
+                                  )}
+                                  {r.pastDentalHistory && (
+                                    <p><strong className="text-slate-800">Past Dental:</strong> {r.pastDentalHistory}</p>
+                                  )}
+                                  {r.extraoralExamination && (
+                                    <p><strong className="text-slate-800">Extraoral Exam:</strong> {r.extraoralExamination}</p>
+                                  )}
+                                </div>
 
-                              return (
-                                <div key={i} className="bg-white p-2.5 rounded-xl border border-slate-200 space-y-1 shadow-2xs">
-                                  <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <span className="font-extrabold text-slate-900 text-xs">
-                                      • {medName} <span className="font-normal text-slate-500">({medType})</span> {medDosage ? <span className="text-indigo-600 font-mono font-bold">[{medDosage}]</span> : ""}
-                                    </span>
-                                    <span className="font-mono text-slate-700 font-bold bg-slate-50 border border-slate-200 px-2 py-0.5 rounded text-[11px]">
-                                      {medFreq} · {medDur} · {medTime}
-                                    </span>
+                                <div className="space-y-1 bg-teal-50/30 p-2.5 rounded-xl border border-teal-100">
+                                  <p><strong className="text-teal-950">Soft Tissue:</strong> <span className="text-slate-800">{finalSt}</span></p>
+                                  {chartedTeethEntries.length > 0 && (
+                                    <p><strong className="text-teal-950">Charted Teeth:</strong> <span className="font-mono text-indigo-900 font-semibold">{chartedTeethEntries.join(" | ")}</span></p>
+                                  )}
+                                  {habitsParsed && (
+                                    <p><strong className="text-amber-950">Habits:</strong> <span className="text-amber-900 font-semibold">{habitsParsed}</span></p>
+                                  )}
+                                </div>
+
+                                {implantPrereqs && (
+                                  <div className="bg-sky-50/40 p-2.5 rounded-xl border border-sky-100">
+                                    <p><strong className="text-sky-950">Implant Assessment:</strong> <span className="text-sky-900">{implantPrereqs}</span></p>
                                   </div>
-                                  {medInst && (
-                                    <p className="text-[10.5px] text-slate-500 font-medium pl-2">
-                                      Note: {medInst}
+                                )}
+
+                                {(r.periodontalStatus || r.occlusion || (Array.isArray(r.orthodonticFindings) && r.orthodonticFindings.length > 0)) && (
+                                  <div className="space-y-1 bg-amber-50/30 p-2.5 rounded-xl border border-amber-100">
+                                    {r.periodontalStatus && <p><strong className="text-amber-950">Perio:</strong> {r.periodontalStatus}</p>}
+                                    {r.occlusion && <p><strong className="text-amber-950">Occlusion:</strong> {r.occlusion}</p>}
+                                    {Array.isArray(r.orthodonticFindings) && r.orthodonticFindings.length > 0 && (
+                                      <p><strong className="text-amber-950">Ortho:</strong> {r.orthodonticFindings.join(", ")}</p>
+                                    )}
+                                  </div>
+                                )}
+
+                                {((r.investigations?.radiographs && r.investigations.radiographs.length > 0) || (r.investigations?.blood && r.investigations.blood.length > 0)) && (
+                                  <div className="space-y-1 bg-blue-50/30 p-2.5 rounded-xl border border-blue-100">
+                                    {r.investigations?.radiographs && r.investigations.radiographs.length > 0 && (
+                                      <p><strong className="text-blue-950">Radiographs:</strong> {r.investigations.radiographs.join(", ")}</p>
+                                    )}
+                                    {r.investigations?.blood && r.investigations.blood.length > 0 && (
+                                      <p><strong className="text-emerald-950">Blood Tests:</strong> {r.investigations.blood.join(", ")}</p>
+                                    )}
+                                  </div>
+                                )}
+
+                                <div className="space-y-1 bg-purple-50/30 p-2.5 rounded-xl border border-purple-100">
+                                  {Array.isArray(r.diagnosis) && r.diagnosis.length > 0 && (
+                                    <p>
+                                      <strong className="text-purple-950">Diagnosis:</strong>{" "}
+                                      <span className="font-extrabold text-emerald-800">{r.diagnosis.join(", ")}</span>
+                                    </p>
+                                  )}
+                                  {Array.isArray(r.prognosis) && r.prognosis.length > 0 && (
+                                    <div className="pt-0.5">
+                                      <strong className="text-slate-800 block text-[10px] uppercase">Prognosis:</strong>
+                                      <div className="grid grid-cols-2 gap-1.5 mt-0.5">
+                                        {r.prognosis.map((prog: any, pIdx: number) => (
+                                          <div key={pIdx} className="bg-white p-1 rounded border border-slate-200 text-[10px]">
+                                            <span className="font-bold">{prog.toothNo || "Full Mouth"} - {prog.category}: </span>
+                                            <span className="text-indigo-700 font-bold">{prog.status}</span>
+                                            {prog.notes && <span className="text-slate-500 block">({prog.notes})</span>}
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                  {pureDoctorNotes && (
+                                    <p className="text-slate-700 italic pt-0.5">
+                                      <strong>Clinical Notes:</strong> {pureDoctorNotes}
                                     </p>
                                   )}
                                 </div>
-                              );
-                            })
-                          )}
-                        </div>
-                        {rx.instructions && (
-                          <div className="bg-amber-50/60 p-2 rounded-lg border border-amber-200/70 text-[11px] text-amber-900">
-                            <strong>General Advice:</strong> {rx.instructions}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            )}
-
-            {/* 4. Treatment Plans */}
-            {activeTab === "plans" && (
-              <div className="space-y-3">
-                <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  {idxPlans}. Planned Treatment Sequencing & Estimates
-                </h3>
-                {treatmentPlans.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-16 text-center font-medium">No active treatment plans recorded.</p>
-                ) : (
-                  treatmentPlans.map((tp) => (
-                    <div key={tp.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5 text-xs">
-                      <div className="flex justify-between items-center font-bold text-slate-900 border-b pb-2 border-slate-200/80">
-                        <div className="flex items-center gap-3">
-                          <span>Plan Date: {tp.date}</span>
-                          <span className="text-indigo-700 font-extrabold text-sm font-mono">
-                            Estimate: ₹{(tp.finalTreatmentCost || tp.final_treatment_cost || tp.estimatedTotal || tp.estimated_total || 0).toLocaleString("en-IN")}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => triggerEditTreatmentPlan(tp.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-300 font-bold transition cursor-pointer shadow-2xs"
-                        >
-                          <Edit2 className="size-3 text-indigo-600" />
-                          <span>Edit Plan</span>
-                        </button>
-                      </div>
-                      <div className="space-y-1 pt-1">
-                        {(tp.procedures || tp.items || []).map((proc: any, i: number) => (
-                          <div key={i} className="flex justify-between items-center text-slate-700 bg-white p-2 rounded-lg border border-slate-100">
-                            <span className="font-semibold">• {proc.procedure || proc.name || "Dental Procedure"}</span>
-                            <span className="font-mono font-bold text-slate-900">₹{proc.cost || proc.fee || 0}</span>
-                          </div>
-                        ))}
-                      </div>
-                      {(tp.notes || tp.patient_preferred_notes) && (
-                        <p className="text-[11px] text-slate-500 pt-1">Notes: {tp.notes || tp.patient_preferred_notes}</p>
+                              </div>
+                            </div>
+                          );
+                        })
                       )}
                     </div>
-                  ))
-                )}
-              </div>
-            )}
+                  )}
 
-            {/* 5. Digital Consents */}
-            {activeTab === "consents" && (
-              <div className="space-y-3">
-                <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  {idxCons}. Digitally Authenticated Consents
-                </h3>
-                {consents.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-16 text-center font-medium">No informed digital consents on file.</p>
-                ) : (
-                  consents.map((c) => (
-                    <div key={c.id} className="p-3.5 rounded-xl border border-slate-200 bg-white flex items-center justify-between text-xs shadow-2xs">
-                      <div>
-                        <p className="font-bold text-slate-900 text-sm">{c.procedureName || c.procedure_name || "Dental Consent Form"}</p>
-                        <p className="text-[10px] text-slate-400 font-mono mt-0.5">Date: {c.date}</p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl">
-                          <CheckCircle2 className="size-3.5" /> Authenticated & Signed
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => triggerEditConsent(c.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 font-bold text-[11px] transition cursor-pointer shadow-2xs"
-                        >
-                          <Edit2 className="size-3 text-indigo-600" />
-                          <span>Re-Sign</span>
-                        </button>
-                      </div>
+                  {/* 2. Reports & X-Rays */}
+                  {activeTab === "reports" && (
+                    <div className="space-y-3">
+                      <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                        {idxReps}. Radiographs, IOPA &amp; Diagnostic Reports
+                      </h3>
+                      {reports.length === 0 ? (
+                        <p className="text-xs text-slate-400 py-16 text-center font-medium">No digital radiographs or investigation reports available.</p>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          {reports.map((rep) => {
+                            const fileUrl = rep.fileUrls?.[0] || rep.files?.[0];
+                            return (
+                              <div key={rep.id} className="p-3 rounded-xl border border-slate-200 bg-white space-y-2 shadow-2xs flex flex-col justify-between">
+                                <div>
+                                  <div className="flex justify-between items-center text-xs font-bold text-slate-800 mb-2">
+                                    <span className="truncate">{rep.reportType || rep.report_type || "Report"}</span>
+                                    <span className="text-[10px] text-slate-400 font-mono">{rep.date}</span>
+                                  </div>
+                                  {fileUrl ? (
+                                    <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="block relative group">
+                                      <img src={fileUrl} alt="Report File" className="h-36 w-full object-cover rounded-lg border border-slate-100" />
+                                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xs font-bold transition rounded-lg">
+                                        View Image
+                                      </div>
+                                    </a>
+                                  ) : (
+                                    <div className="h-28 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 text-xs font-medium">
+                                      File Not Available
+                                    </div>
+                                  )}
+                                  {rep.notes && (
+                                    <p className="text-[11px] text-slate-600 truncate mt-1.5">
+                                      {rep.notes.replace(/\[?IOPA_Draft\]?:?\s*/gi, "").replace(/\[?IOPA_ActiveTooth\]?:?\s*/gi, "").trim()}
+                                    </p>
+                                  )}
+                                </div>
+                                <div className="pt-2 border-t border-slate-100 flex justify-end">
+                                  <button
+                                    type="button"
+                                    onClick={() => triggerEditReport(rep.id)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 font-bold text-[11px] transition cursor-pointer"
+                                  >
+                                    <Edit2 className="size-3 text-indigo-600" />
+                                    <span>Edit Report</span>
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
-                  ))
-                )}
-              </div>
-            )}
+                  )}
 
-            {/* 6. Workdone Log */}
-            {activeTab === "workdone" && (
-              <div className="space-y-3">
-                <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  {idxWork}. Clinical Workdone & Procedure History
-                </h3>
-                {workdone.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-16 text-center font-medium">No clinical procedures logged yet.</p>
-                ) : (
-                  workdone.map((w) => {
-                    const toothDisplay = w.toothNo || w.tooth_no;
-                    const mainProcedure = w.procedureDone || w.procedure_done || "Dental Procedure";
-                    
-                    return (
-                      <div key={w.id} className="p-4 rounded-xl border border-slate-200 bg-white space-y-2.5 text-xs shadow-2xs">
-                        <div className="flex flex-wrap justify-between items-center border-b border-slate-100 pb-2 gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="bg-blue-50 text-blue-700 font-mono font-bold px-2 py-0.5 rounded border border-blue-100">
-                              Tooth #{toothDisplay || "General"}
-                            </span>
-                            <span className="text-[11px] text-slate-500 font-mono">📅 {w.date}</span>
-                            {w.status && (
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                w.status === "Completed" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-amber-50 text-amber-700 border border-amber-200"
-                              }`}>
-                                {w.status}
+                  {/* 3. Prescriptions */}
+                  {activeTab === "prescriptions" && (
+                    <div className="space-y-3">
+                      <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                        {idxRx}. Prescription History (Rx)
+                      </h3>
+                      {prescriptions.length === 0 ? (
+                        <p className="text-xs text-slate-400 py-16 text-center font-medium">No prescriptions issued for this patient.</p>
+                      ) : (
+                        prescriptions.map((rx) => {
+                          const medList = Array.isArray(rx.items) && rx.items.length > 0 ? rx.items : (Array.isArray(rx.medicines) ? rx.medicines : []);
+                          return (
+                            <div key={rx.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5 text-xs">
+                              <div className="flex justify-between items-center font-bold text-slate-800 border-b pb-2 border-slate-200/80">
+                                <div className="flex items-center gap-2">
+                                  {(() => {
+                                    const formatIndianDate = (dStr?: string) => {
+                                      if (!dStr) return "—";
+                                      const parts = dStr.trim().split(/[-/]/);
+                                      if (parts.length === 3 && parts[0].length === 4) {
+                                        return `${parts[2].padStart(2, "0")}-${parts[1].padStart(2, "0")}-${parts[0]}`;
+                                      }
+                                      return dStr;
+                                    };
+                                    const nv = rx.nextVisit || rx.next_visit;
+                                    return (
+                                      <>
+                                        <span className="bg-white px-2 py-0.5 rounded border border-slate-200 font-mono">
+                                          📅 {formatIndianDate(rx.date)}
+                                        </span>
+                                        {nv && (
+                                          <span className="text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100 font-semibold">
+                                            Next Visit: {formatIndianDate(nv)}
+                                          </span>
+                                        )}
+                                      </>
+                                    );
+                                  })()}
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => triggerEditPrescription(rx.id)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-300 font-bold transition cursor-pointer shadow-2xs"
+                                >
+                                  <Edit2 className="size-3 text-indigo-600" />
+                                  <span>Edit Prescription</span>
+                                </button>
+                              </div>
+                              <div className="space-y-1.5 pt-1">
+                                {medList.length === 0 ? (
+                                  <p className="text-slate-400 text-[11px] italic">No specific medicines recorded in this slip.</p>
+                                ) : (
+                                  medList.map((med: any, i: number) => {
+                                    const medName = med.name || med.medicineName || "Medicine";
+                                    const medType = med.type || "Tab";
+                                    const medDosage = med.dosage || med.strength || "";
+                                    const medFreq = med.freq || med.frequency || "1-0-1";
+                                    const medDur = med.duration || "5 days";
+                                    const medTime = med.timing || "After Food";
+                                    const medInst = med.specificInstructions || med.instructions || "";
+
+                                    return (
+                                      <div key={i} className="bg-white p-2.5 rounded-xl border border-slate-200 space-y-1 shadow-2xs">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                          <span className="font-extrabold text-slate-900 text-xs">
+                                            • {medName} <span className="font-normal text-slate-500">({medType})</span> {medDosage ? <span className="text-indigo-600 font-mono font-bold">[{medDosage}]</span> : ""}
+                                          </span>
+                                          <span className="font-mono text-slate-700 font-bold bg-slate-50 border border-slate-200 px-2 py-0.5 rounded text-[11px]">
+                                            {medFreq} · {medDur} · {medTime}
+                                          </span>
+                                        </div>
+                                        {medInst && (
+                                          <p className="text-[10.5px] text-slate-500 font-medium pl-2">
+                                            Note: {medInst}
+                                          </p>
+                                        )}
+                                      </div>
+                                    );
+                                  })
+                                )}
+                              </div>
+                              {rx.instructions && (
+                                <div className="bg-amber-50/60 p-2 rounded-lg border border-amber-200/70 text-[11px] text-amber-900">
+                                  <strong>General Advice:</strong> {rx.instructions}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+
+                  {/* 4. Treatment Plans */}
+                  {activeTab === "plans" && (
+                    <div className="space-y-3">
+                      <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                        {idxPlans}. Planned Treatment Sequencing &amp; Estimates
+                      </h3>
+                      {treatmentPlans.length === 0 ? (
+                        <p className="text-xs text-slate-400 py-16 text-center font-medium">No active treatment plans recorded.</p>
+                      ) : (
+                        treatmentPlans.map((tp) => {
+                          const grossPlanCost = (tp.procedures || tp.items || []).reduce(
+                            (sum: number, p: any) => sum + (Number(p.cost || p.fee || 0)),
+                            0
+                          );
+                          const planDiscount = Number(tp.discount || 0);
+                          const finalEstCost = tp.finalTreatmentCost || tp.final_treatment_cost || tp.estimatedTotal || (grossPlanCost - planDiscount);
+
+                          return (
+                            <div key={tp.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5 text-xs">
+                              <div className="flex flex-wrap justify-between items-center font-bold text-slate-900 border-b pb-2 border-slate-200/80 gap-2">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="bg-white px-2 py-0.5 rounded border border-slate-200 font-mono">📅 {tp.date}</span>
+                                  <div className="flex items-center gap-2 font-mono text-[11px]">
+                                    <span className="text-slate-500 font-normal">Gross: ₹{grossPlanCost}</span>
+                                    {planDiscount > 0 && (
+                                      <span className="text-rose-600 font-normal">Discount: -₹{planDiscount}</span>
+                                    )}
+                                    <span className="text-indigo-700 font-black text-sm bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded">
+                                      Net Estimate: ₹{finalEstCost.toLocaleString("en-IN")}
+                                    </span>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => triggerEditTreatmentPlan(tp.id)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-300 font-bold transition cursor-pointer shadow-2xs"
+                                >
+                                  <Edit2 className="size-3 text-indigo-600" />
+                                  <span>Edit Plan</span>
+                                </button>
+                              </div>
+                              <div className="space-y-1 pt-1">
+                                {(tp.procedures || tp.items || []).map((proc: any, i: number) => (
+                                  <div key={i} className="flex justify-between items-center text-slate-700 bg-white p-2 rounded-lg border border-slate-100">
+                                    <span className="font-semibold">• {proc.procedure || proc.name || "Dental Procedure"}</span>
+                                    <span className="font-mono font-bold text-slate-900">₹{proc.cost || proc.fee || 0}</span>
+                                  </div>
+                                ))}
+                              </div>
+                              {(tp.notes || tp.patient_preferred_notes) && (
+                                <p className="text-[11px] text-slate-500 pt-1">Notes: {tp.notes || tp.patient_preferred_notes}</p>
+                              )}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+
+                  {/* 5. Digital Consents */}
+                  {activeTab === "consents" && (
+                    <div className="space-y-3">
+                      <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                        {idxCons}. Digitally Authenticated Consents
+                      </h3>
+                      {consents.length === 0 ? (
+                        <p className="text-xs text-slate-400 py-16 text-center font-medium">No informed digital consents on file.</p>
+                      ) : (
+                        consents.map((c) => (
+                          <div key={c.id} className="p-3.5 rounded-xl border border-slate-200 bg-white flex items-center justify-between text-xs shadow-2xs">
+                            <div>
+                              <p className="font-bold text-slate-900 text-sm">{c.procedureName || c.procedure_name || "Dental Consent Form"}</p>
+                              <p className="text-[10px] text-slate-400 font-mono mt-0.5">Date: {c.date}</p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl">
+                                <CheckCircle2 className="size-3.5" /> Authenticated &amp; Signed
                               </span>
-                            )}
+                              <button
+                                type="button"
+                                onClick={() => triggerEditConsent(c.id)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 font-bold text-[11px] transition cursor-pointer shadow-2xs"
+                              >
+                                <Edit2 className="size-3 text-indigo-600" />
+                                <span>Re-Sign</span>
+                              </button>
+                            </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => triggerEditWorkdone(w.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-50 border border-slate-300 rounded-lg text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-300 font-bold transition cursor-pointer shadow-2xs"
-                          >
-                            <Edit2 className="size-3 text-indigo-600" />
-                            <span>Edit Workdone</span>
-                          </button>
-                        </div>
-                        
-                        {/* Clean clinical step-by-step layout (🌟 SQA FIX: Bold Headings & Proper Formatting) */}
-                        <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-200/80 space-y-1">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1 border-b border-slate-200 pb-1">
-                            Procedure Log & Operative Details:
-                          </span>
-                          <div className="text-slate-800">
-                            {(() => {
-                              let formattedProc = mainProcedure;
-                              formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong> ");
-                              formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong>\n");
-                              formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong>\n");
-                              formattedProc = formattedProc.replace(/ • /g, "\n• ");
+                        ))
+                      )}
+                    </div>
+                  )}
 
-                              return (
-                                <div 
-                                  className="whitespace-pre-wrap leading-relaxed text-[11px]"
-                                  dangerouslySetInnerHTML={{ __html: formattedProc.trim() }}
-                                />
-                              );
-                            })()}
-                          </div>
-                        </div>
+                  {/* 6. Workdone Log */}
+                  {activeTab === "workdone" && (
+                    <div className="space-y-3">
+                      <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                        {idxWork}. Clinical Workdone &amp; Procedure History
+                      </h3>
+                      {workdone.length === 0 ? (
+                        <p className="text-xs text-slate-400 py-16 text-center font-medium">No clinical procedures logged yet.</p>
+                      ) : (
+                        workdone.map((w) => {
+                          const toothDisplay = w.toothNo || w.tooth_no;
+                          const mainProcedure = w.procedureDone || w.procedure_done || "Dental Procedure";
+                          
+                          return (
+                            <div key={w.id} className="p-4 rounded-xl border border-slate-200 bg-white space-y-2.5 text-xs shadow-2xs">
+                              <div className="flex flex-wrap justify-between items-center border-b border-slate-100 pb-2 gap-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="bg-blue-50 text-blue-700 font-mono font-bold px-2 py-0.5 rounded border border-blue-100">
+                                    Tooth #{toothDisplay || "General"}
+                                  </span>
+                                  <span className="text-[11px] text-slate-500 font-mono">📅 {w.date}</span>
+                                  {w.status && (
+                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                      w.status === "Completed" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-amber-50 text-amber-700 border border-amber-200"
+                                    }`}>
+                                      {w.status}
+                                    </span>
+                                  )}
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => triggerEditWorkdone(w.id)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-50 border border-slate-300 rounded-lg text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-300 font-bold transition cursor-pointer shadow-2xs"
+                                >
+                                  <Edit2 className="size-3 text-indigo-600" />
+                                  <span>Edit Workdone</span>
+                                </button>
+                              </div>
+                              
+                              <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-200/80 space-y-1">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1 border-b border-slate-200 pb-1">
+                                  Procedure Log &amp; Operative Details:
+                                </span>
+                                <div className="text-slate-800">
+                                  {(() => {
+                                    let formattedProc = mainProcedure;
+                                    formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong> ");
+                                    formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong>\n");
+                                    formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong>\n");
+                                    formattedProc = formattedProc.replace(/ • /g, "\n• ");
 
-                        {/* Extra notes jar asel tarach dakhva, repeat asel tar dakhvu naka */}
-                        {(w.clinicalNotes || w.clinical_notes) && (w.clinicalNotes !== mainProcedure && w.clinical_notes !== mainProcedure) && (
-                          <div className="text-[11px] text-slate-600 bg-amber-50/40 p-2 rounded-lg border border-amber-200/50">
-                            <strong>Additional Notes:</strong> {w.clinicalNotes || w.clinical_notes}
-                          </div>
+                                    return (
+                                      <div 
+                                        className="whitespace-pre-wrap leading-relaxed text-[11px]"
+                                        dangerouslySetInnerHTML={{ __html: formattedProc.trim() }}
+                                      />
+                                    );
+                                  })()}
+                                </div>
+                              </div>
+
+                              {(w.clinicalNotes || w.clinical_notes) && (w.clinicalNotes !== mainProcedure && w.clinical_notes !== mainProcedure) && (
+                                <div className="text-[11px] text-slate-600 bg-amber-50/40 p-2 rounded-lg border border-amber-200/50">
+                                  <strong>Additional Notes:</strong> {w.clinicalNotes || w.clinical_notes}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+
+                  {/* 7. Billing & Ledger (With Complete 5-Step Transparency) */}
+                  {activeTab === "billing" && (
+                    <div className="space-y-5">
+                      <div className="space-y-2.5">
+                        <h4 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                          {idxBill}. Treatment Invoices &amp; Financial Ledger
+                        </h4>
+                        {bills.length === 0 ? (
+                          <p className="text-xs text-slate-400 py-4 font-medium">No invoices generated for this patient.</p>
+                        ) : (
+                          bills.map((b) => {
+                            const billConsult = Number(b.consultationFee ?? (b as any).consultation_fee ?? 200);
+                            const billIopa = Number(b.iopaFee ?? (b as any).iopa_fee ?? 0);
+                            const billTxGross = Number(b.treatmentsTotal ?? (b as any).treatments_total ?? 0);
+                            const grossTotal = (billTxGross > 0 ? billTxGross : (Number(b.totalAmount || 0) + Number(b.discount || 0) - billConsult - billIopa)) + billConsult + billIopa;
+                            const billDiscount = Number(b.discount || 0);
+                            const billFinal = Number(b.totalAmount || b.finalAmount || (grossTotal - billDiscount));
+                            const billPaid = Number(b.paidAmount || (b as any).paid_amount || 0);
+                            const billBal = Number(b.balanceDue ?? (b as any).outstanding_balance ?? Math.max(0, billFinal - billPaid));
+
+                            return (
+                              <div key={b.id} className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3 shadow-2xs">
+                                <div className="flex justify-between items-center border-b border-slate-100 pb-2">
+                                  <div>
+                                    <p className="font-extrabold text-slate-900 text-sm">Invoice #{b.billNo || b.bill_no}</p>
+                                    <p className="text-[10px] text-slate-400 font-mono">Date: {b.date}</p>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <span className={`px-2.5 py-1 rounded-lg font-extrabold text-[10px] border ${
+                                      billBal > 0 ? "bg-rose-50 text-rose-700 border-rose-200" : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                    }`}>
+                                      {billBal > 0 ? `Due: ₹${billBal}` : "Fully Settled ✓"}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => triggerEditBill(b.billNo || b.bill_no)}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-50 border border-slate-300 rounded-lg text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 font-bold transition cursor-pointer shadow-2xs"
+                                    >
+                                      <Edit2 className="size-3 text-indigo-600" />
+                                      <span>Update</span>
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {/* 🌟 ५-घटक पारदर्शक कार्ड्स */}
+                                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-center font-mono">
+                                  <div>
+                                    <span className="text-[9.5px] font-sans text-slate-500 block">Gross Treatment</span>
+                                    <strong className="text-slate-800 text-xs">₹{billTxGross > 0 ? billTxGross : (grossTotal - billConsult - billIopa)}</strong>
+                                  </div>
+                                  <div>
+                                    <span className="text-[9.5px] font-sans text-slate-500 block">Consult Fee</span>
+                                    <strong className="text-slate-800 text-xs">₹{billConsult + billIopa}</strong>
+                                  </div>
+                                  <div>
+                                    <span className="text-[9.5px] font-sans text-rose-600 block">Clinic Discount</span>
+                                    <strong className="text-rose-700 text-xs">-₹{billDiscount}</strong>
+                                  </div>
+                                  <div>
+                                    <span className="text-[9.5px] font-sans text-indigo-900 block font-bold">Total Billed</span>
+                                    <strong className="text-indigo-900 text-xs font-black">₹{billFinal}</strong>
+                                  </div>
+                                  <div>
+                                    <span className="text-[9.5px] font-sans text-emerald-700 block font-bold">Amount Paid</span>
+                                    <strong className="text-emerald-700 text-xs font-black">₹{billPaid}</strong>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })
                         )}
                       </div>
-                    );
-                  })
-                )}
-              </div>
-            )}
 
-            {/* 7. Billing & Ledger */}
-            {activeTab === "billing" && (
-              <div className="space-y-5">
-                <div className="space-y-2.5">
-                  <h4 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                    {idxBill}. Treatment Invoices & Financial Ledger
-                  </h4>
-                  {bills.length === 0 ? (
-                    <p className="text-xs text-slate-400 py-4 font-medium">No invoices generated for this patient.</p>
-                  ) : (
-                    bills.map((b) => (
-                      <div key={b.id} className="p-3.5 rounded-xl border border-slate-200 bg-white flex justify-between items-center text-xs shadow-2xs">
-                        <div>
-                          <p className="font-extrabold text-slate-900">{b.billNo || b.bill_no} · {b.date}</p>
-                          <p className="text-[11px] text-slate-500 mt-0.5">
-                            Total: ₹{b.finalAmount || b.final_amount || b.totalAmount || b.total_amount} · Paid: ₹{b.paidAmount || b.paid_amount}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className={`px-2.5 py-1 rounded-lg font-extrabold text-[10px] border ${
-                            (b.balanceDue || b.balance_due) > 0 ? "bg-rose-50 text-rose-700 border-rose-200" : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          }`}>
-                            {(b.balanceDue || b.balance_due) > 0 ? `Due: ₹${b.balanceDue || b.balance_due}` : "Paid Fully"}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => triggerEditBill(b.billNo || b.bill_no)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-50 border border-slate-300 rounded-lg text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-300 font-bold transition cursor-pointer shadow-2xs"
-                          >
-                            <Edit2 className="size-3 text-indigo-600" />
-                            <span>Update Bill</span>
-                          </button>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-
-                <div className="space-y-2.5 pt-3 border-t border-slate-200">
-                  <h4 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                    Payment Receipts & Vouchers
-                  </h4>
-                  {receipts.length === 0 ? (
-                    <p className="text-xs text-slate-400 py-4 font-medium">No payment receipts documented.</p>
-                  ) : (
-                    receipts.map((rec) => (
-                      <div key={rec.id} className="p-3 rounded-xl border border-slate-200 bg-slate-50/50 flex justify-between items-center text-xs">
-                        <div>
-                          <p className="font-bold text-slate-800">{rec.receiptNo || rec.receipt_no} ({rec.paymentMode || rec.mode_of_payment || "Cash"})</p>
-                          <p className="text-[10px] text-slate-400 font-mono mt-0.5">{rec.date}</p>
-                        </div>
-                        <span className="font-black text-emerald-600 font-mono text-sm">
-                          + ₹{Number(rec.amount || 0).toLocaleString("en-IN")}
-                        </span>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* 8. Dental Lab Dockets */}
-            {activeTab === "labs" && (
-              <div className="space-y-3">
-                <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  {idxLabs}. Dental Laboratory & Prosthesis Dockets
-                </h3>
-                {labOrders.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-16 text-center font-medium">No dental laboratory slips issued for this patient.</p>
-                ) : (
-                  labOrders.map((lab) => (
-                    <div key={lab.id} className="p-3.5 rounded-xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-2xs">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-extrabold text-slate-900 text-sm">
-                            {lab.prosthesisType || (lab as any).prosthesis_type || (lab as any).prosthesis || "Dental Crown / Bridge"}
-                          </span>
-                          <span className="font-mono text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded border border-blue-100 text-[11px]">
-                            #{lab.toothNo || "General"}
-                          </span>
-                        </div>
-                        <p className="text-slate-600 font-medium">
-                          Lab: <strong className="text-slate-800">{lab.labName}</strong> · Shade: <span className="font-mono font-bold text-amber-700 bg-amber-50 px-1 rounded">{lab.shade || "A2"}</span>
-                        </p>
-                        <p className="text-[10px] text-slate-400 font-mono">
-                          Slip: {lab.slipNo || "—"} · Sent: {lab.dispatchDate} · Due: {lab.expectedDate || "—"}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className={`px-2.5 py-1 rounded-lg font-extrabold text-[10px] border ${
-                          lab.status === "Ready for Cementation" || lab.status === "Completed"
-                            ? "bg-emerald-50 text-emerald-800 border-emerald-300"
-                            : "bg-amber-50 text-amber-800 border-amber-300"
-                        }`}>
-                          {lab.status || "Impression Sent"}
-                        </span>
+                      <div className="space-y-2.5 pt-3 border-t border-slate-200">
+                        <h4 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                          Payment Receipts &amp; Vouchers
+                        </h4>
+                        {receipts.length === 0 ? (
+                          <p className="text-xs text-slate-400 py-4 font-medium">No payment receipts documented.</p>
+                        ) : (
+                          receipts.map((rec) => (
+                            <div key={rec.id} className="p-3 rounded-xl border border-slate-200 bg-slate-50/50 flex justify-between items-center text-xs">
+                              <div>
+                                <p className="font-bold text-slate-800">{rec.receiptNo || rec.receipt_no} ({rec.paymentMode || rec.mode_of_payment || "Cash"})</p>
+                                <p className="text-[10px] text-slate-400 font-mono mt-0.5">{rec.date}</p>
+                              </div>
+                              <span className="font-black text-emerald-600 font-mono text-sm">
+                                + ₹{Number(rec.amount || 0).toLocaleString("en-IN")}
+                              </span>
+                            </div>
+                          ))
+                        )}
                       </div>
                     </div>
-                  ))
-                )}
-              </div>
-            )}
+                  )}
+
+                  {/* 8. Dental Lab Dockets */}
+                  {activeTab === "labs" && (
+                    <div className="space-y-3">
+                      <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                        {idxLabs}. Dental Laboratory &amp; Prosthesis Dockets
+                      </h3>
+                      {labOrders.length === 0 ? (
+                        <p className="text-xs text-slate-400 py-16 text-center font-medium">No dental laboratory slips issued for this patient.</p>
+                      ) : (
+                        labOrders.map((lab) => (
+                          <div key={lab.id} className="p-3.5 rounded-xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-2xs">
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-extrabold text-slate-900 text-sm">
+                                  {lab.prosthesisType || (lab as any).prosthesis_type || (lab as any).prosthesis || "Dental Crown / Bridge"}
+                                </span>
+                                <span className="font-mono text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded border border-blue-100 text-[11px]">
+                                  #{lab.toothNo || "General"}
+                                </span>
+                              </div>
+                              <p className="text-slate-600 font-medium">
+                                Lab: <strong className="text-slate-800">{lab.labName}</strong> · Shade: <span className="font-mono font-bold text-amber-700 bg-amber-50 px-1 rounded">{lab.shade || "A2"}</span>
+                              </p>
+                              <p className="text-[10px] text-slate-400 font-mono">
+                                Slip: {lab.slipNo || "—"} · Sent: {lab.dispatchDate} · Due: {lab.expectedDate || "—"}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className={`px-2.5 py-1 rounded-lg font-extrabold text-[10px] border ${
+                                lab.status === "Ready for Cementation" || lab.status === "Completed"
+                                  ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                                  : "bg-amber-50 text-amber-800 border-amber-300"
+                              }`}>
+                                {lab.status || "Impression Sent"}
+                              </span>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
                 </>
               );
             })()}
@@ -828,12 +1038,10 @@ export default function PatientDossierPage() {
         </div>
       )}
 
-      {/* 🌟 100% WORKING PRINT PREVIEW MODAL */}
+      {/* 🌟 PRINT PREVIEW MODAL */}
       {isPrintModalOpen && selectedPatient && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 print:p-0 print:static print:bg-white print:block">
           <div className="w-full max-w-3xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh] print:border-none print:shadow-none print:max-h-none print:w-full">
-            
-            {/* Modal Top Bar (स्क्रीनवर दिसेल, प्रिंटमध्ये लपेल) */}
             <div className="no-print flex items-center justify-between bg-slate-50 px-5 py-3 border-b border-slate-200 shrink-0">
               <div className="flex items-center gap-2">
                 <Printer className="size-4 text-indigo-600" />
@@ -858,7 +1066,6 @@ export default function PatientDossierPage() {
               </div>
             </div>
 
-            {/* Printable A4 Content Area */}
             <div className="p-6 overflow-y-auto space-y-4 font-sans text-xs bg-white text-slate-900 print:p-0 print:overflow-visible">
               <ClinicLetterhead
                 patient={{
@@ -868,34 +1075,84 @@ export default function PatientDossierPage() {
                   gender: selectedPatient.gender,
                 }}
                 issueDate={new Date().toISOString().split("T")[0]}
+                episodeId={undefined}
               >
                 <div className="space-y-4 pt-2">
                   <div className="py-1 border-y border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900">
-                    Comprehensive Patient Clinical Dossier & Treatment Summary
+                    Comprehensive Patient Clinical Dossier &amp; Treatment Summary
                   </div>
 
                   {(() => {
                     let printCounter = 1;
                     return (
                       <>
-                        {/* १. क्लिनिकल तपासणी */}
+                        {/* १. क्लिनिकल तपासणी व सर्व ६ टॅब्सचा अचूक क्रम */}
                         {clinicalRecords.length > 0 && (
-                          <div className="space-y-1.5 border-b border-slate-200 pb-2.5">
-                            <span className="font-extrabold text-[11px] text-slate-900 uppercase block">{printCounter++}. Clinical Examination & Chief Complaints:</span>
-                            {clinicalRecords.map((c, i) => (
-                              <div key={i} className="pl-2 border-l-2 border-indigo-400 text-[10.5px]">
-                                <span className="font-bold">{c.date}: </span>
-                                <span>{c.chiefComplaint || c.chief_complaint || "Routine Checkup"}</span>
-                                {(c.clinicalNotes || c.notes) && <span className="text-slate-600"> — {c.clinicalNotes || c.notes}</span>}
-                              </div>
-                            ))}
+                          <div className="space-y-2 border-b border-slate-200 pb-3">
+                            <span className="font-extrabold text-[11px] text-slate-900 uppercase block">
+                              {printCounter++}. Clinical Examination &amp; Diagnostic Findings:
+                            </span>
+                            {clinicalRecords.map((c, i) => {
+                              let stDisplay = c.softTissueExamination || "";
+                              stDisplay = stDisplay
+                                .replace(/\(?\s*Maxilla:.*?\)/gi, "")
+                                .replace(/Maxilla:\s*[^,]+,\s*Mandible:\s*[^,\s]+/gi, "")
+                                .trim();
+
+                              if (!stDisplay || stDisplay.toLowerCase().includes("dentulous")) {
+                                const matchSt = (c.clinicalNotes || "").match(/\[Soft Tissue:\s*([^\]]+)\]/i);
+                                stDisplay = matchSt ? matchSt[1].trim() : "";
+                              }
+                              const finalSt = stDisplay || "Oral mucosa clinically pink, moist and healthy";
+
+                              const habitsParsed = c.clinicalNotes && c.clinicalNotes.includes("[Habits:")
+                                ? (c.clinicalNotes.match(/\[Habits:\s*([^\]]+)\]/)?.[1] || "")
+                                : "";
+
+                              let pureDoctorNotes = c.clinicalNotes || "";
+                              pureDoctorNotes = pureDoctorNotes
+                                .replace(/\[Soft Tissue:\s*[^\]]+\]\s*\|?\s*/gi, "")
+                                .replace(/\[Habits:\s*[^\]]+\]\s*\|?\s*/gi, "")
+                                .replace(/\[Implant Pre-requisites:\s*[^\]]+\]\s*\|?\s*/gi, "")
+                                .replace(/\[Arch Status - [^\]]+\]\s*\|?\s*/gi, "")
+                                .replace(/^\|\s*|\s*\|\s*$/g, "")
+                                .trim();
+
+                              const chartedTeethEntries = Object.entries(c.odontogramData || {})
+                                .filter(([_, data]: any) => data?.selected || data?.notes || data?.tender)
+                                .map(([t, data]: any) => `Tooth #${t}${data.notes ? ` (${data.notes})` : ""}`);
+
+                              return (
+                                <div key={i} className="pl-2 border-l-2 border-indigo-400 space-y-1 text-[10.5px] bg-slate-50/50 p-2 rounded-r-lg">
+                                  <div className="flex justify-between items-center font-bold">
+                                    <span className="text-slate-900">{c.chiefComplaint || "Routine Checkup"}</span>
+                                    <span className="font-mono text-slate-500 text-[10px]">{c.date}</span>
+                                  </div>
+                                  {c.historyOfPresentIllness && <p><strong>HoPI:</strong> {c.historyOfPresentIllness}</p>}
+                                  {Array.isArray(c.pastMedicalHistory) && c.pastMedicalHistory.length > 0 && (
+                                    <p><strong>Medical:</strong> <span className="text-rose-700 font-bold">{c.pastMedicalHistory.join(", ")}</span></p>
+                                  )}
+                                  {c.pastDentalHistory && <p><strong>Past Dental:</strong> {c.pastDentalHistory}</p>}
+                                  {c.extraoralExamination && <p><strong>Extraoral:</strong> {c.extraoralExamination}</p>}
+                                  <p><strong>Soft Tissue:</strong> {finalSt}</p>
+                                  {chartedTeethEntries.length > 0 && (
+                                    <p><strong>Charted Teeth:</strong> <span className="font-mono text-indigo-900">{chartedTeethEntries.join(" | ")}</span></p>
+                                  )}
+                                  {habitsParsed && <p><strong>Habits:</strong> {habitsParsed}</p>}
+                                  {Array.isArray(c.diagnosis) && c.diagnosis.length > 0 && (
+                                    <p><strong>Diagnosis:</strong> <span className="font-bold text-emerald-800">{c.diagnosis.join(", ")}</span></p>
+                                  )}
+                                  {pureDoctorNotes && <p><strong>Notes:</strong> {pureDoctorNotes}</p>}
+                                </div>
+                              );
+                            })}
                           </div>
                         )}
 
                         {/* २. वर्क डन आणि उपचारांची नोंद */}
                         {workdone.length > 0 && (
                           <div className="space-y-2 border-b border-slate-200 pb-3">
-                            <span className="font-extrabold text-[11px] text-slate-900 uppercase block">{printCounter++}. Completed Treatments & Procedure Log:</span>
+                            <span className="font-extrabold text-[11px] text-slate-900 uppercase block">{printCounter++}. Completed Treatments &amp; Procedure Log:</span>
                             <div className="space-y-2.5">
                               {workdone.map((w, i) => {
                                 const rawProc = w.procedureDone || w.procedure_done || "";
@@ -930,7 +1187,7 @@ export default function PatientDossierPage() {
                         {/* ३. लॅब आणि प्रोस्थेसिस तपशील */}
                         {labOrders.length > 0 && (
                           <div className="space-y-1.5 border-b border-slate-200 pb-2.5">
-                            <span className="font-extrabold text-[11px] text-slate-900 uppercase block">{printCounter++}. Dental Laboratory & Prosthesis Dockets:</span>
+                            <span className="font-extrabold text-[11px] text-slate-900 uppercase block">{printCounter++}. Dental Laboratory &amp; Prosthesis Dockets:</span>
                             <div className="grid grid-cols-2 gap-2 text-[10px]">
                               {labOrders.map((l, i) => (
                                 <div key={i} className="border border-slate-200 p-1.5 rounded">
@@ -980,7 +1237,7 @@ export default function PatientDossierPage() {
                     </div>
                     <div className="text-right">
                       <p className="font-extrabold text-slate-900 text-xs">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
-                      <p className="text-slate-500 text-[10px]">Authorized Signature & Clinic Stamp</p>
+                      <p className="text-slate-500 text-[10px]">Authorized Signature &amp; Clinic Stamp</p>
                     </div>
                   </div>
                 </div>

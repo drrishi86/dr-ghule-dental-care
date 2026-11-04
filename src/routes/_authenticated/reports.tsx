@@ -132,16 +132,17 @@ export function ReportsPage() {
     };
 
     if (rep.notes) {
-      const parts = rep.notes.split(/\n(?=\[(?:IOPA|OPG|CBCT|Blood Report|Other)\]:)/);
+      const cleanedRaw = rep.notes.replace(/\[?IOPA_Draft\]?:?\s*/gi, "").trim();
+      const parts = cleanedRaw.split(/\n(?=\[(?:IOPA|OPG|CBCT|Blood Report|Other)\]:)/);
       if (parts.length > 1) {
         parts.forEach((p) => {
           const match = p.match(/^\[(.*?)\]:\s*([\s\S]*)$/);
           if (match && initialNotes[match[1]] !== undefined) {
-            initialNotes[match[1]] = match[2].trim();
+            initialNotes[match[1]] = match[2].replace(/\[?IOPA_Draft\]?:?\s*/gi, "").trim();
           }
         });
       } else {
-        initialNotes[currentType] = rep.notes.replace(/^\[.*?\]:\s*/, "").trim();
+        initialNotes[currentType] = cleanedRaw.replace(/^\[.*?\]:\s*/, "").trim();
       }
     }
     setReportNotesByType(initialNotes);
@@ -367,10 +368,17 @@ export function ReportsPage() {
       return;
     }
 
-    // Compile active notes across types
+    // 🌟 SQA FIX: Exclude any internal keys like IOPA_Draft or IOPA_ActiveTooth and clean up draft tags
+    // 🌟 SQA FIX: Strictly sanitize notes and ensure no IOPA_Draft tag ever gets saved
     const activeNotesCompiled = Object.entries(reportNotesByType)
-      .filter(([_, txt]) => txt && txt.trim().length > 0)
-      .map(([type, txt]) => `[${type}]: ${txt.trim()}`)
+      .filter(([type, txt]) => {
+        if (type === "IOPA_Draft" || type === "IOPA_ActiveTooth" || type === "IOPA_Tooth") return false;
+        return txt && txt.trim().length > 0;
+      })
+      .map(([type, txt]) => {
+        const cleanContent = txt.replace(/\[?IOPA_Draft\]?:?\s*/gi, "").trim();
+        return `[${type}]: ${cleanContent}`;
+      })
       .join("\n");
 
     if (uploadedFiles.length === 0 && activeNotesCompiled.trim() === "") {
@@ -636,7 +644,11 @@ export function ReportsPage() {
                         {rep.notes ? (
                           <div className="space-y-1">
                             {rep.notes.split("\n").map((line, lIdx) => {
-                              const match = line.match(/^\[(.*?)\]:\s*(.*)$/);
+                              // 🌟 SQA FIX: Strip out IOPA_Draft tag completely from main table display
+                              const cleanLine = line.replace(/\[?IOPA_Draft\]?:?\s*/gi, "").trim();
+                              if (!cleanLine) return null;
+
+                              const match = cleanLine.match(/^\[(.*?)\]:\s*(.*)$/);
                               if (match) {
                                 return (
                                   <div key={lIdx} className="text-[11px] leading-snug">
@@ -649,7 +661,7 @@ export function ReportsPage() {
                               }
                               return (
                                 <div key={lIdx} className="text-[11px] text-slate-700 leading-snug">
-                                  {line}
+                                  {cleanLine}
                                 </div>
                               );
                             })}
@@ -857,48 +869,78 @@ export function ReportsPage() {
             <div className={`flex-1 overflow-y-auto pr-1 py-1 space-y-2 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
               {reportType === "IOPA" && (
                 <div className="space-y-2">
-                  {/* Tooth Selection Header for Multi-tooth IOPA */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-blue-50/80 rounded-xl border border-blue-200">
-                    <div className="flex items-center gap-2">
-                      <span className="font-extrabold text-[11px] text-blue-950 uppercase tracking-wider">
-                        🦷 Target Tooth / Region:
-                      </span>
-                      <input
-                        type="text"
-                        placeholder="Tooth # (e.g. 14, 16, 26)"
-                        value={reportNotesByType.IOPA_Tooth || ""}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setReportNotesByType((prev) => {
-                            const currentNote = prev.IOPA || "";
-                            const cleanNote = currentNote.replace(/^\[Tooth #[^\]]+\]\s*/i, "");
-                            const newToothTag = val.trim() ? `[Tooth #${val.trim()}] ` : "";
-                            return {
-                              ...prev,
-                              IOPA_Tooth: val,
-                              IOPA: `${newToothTag}${cleanNote}`,
-                            };
-                          });
+                  {/* Multi-Tooth Row Builder */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between p-2.5 bg-blue-50 rounded-xl border border-blue-200">
+                      <div className="flex items-center gap-2">
+                        <span className="font-extrabold text-xs text-blue-950 uppercase tracking-wider">
+                          🦷 Tooth-Wise Interpretation:
+                        </span>
+                        <input
+                          type="text"
+                          placeholder="Tooth # (e.g. 16)"
+                          value={reportNotesByType.IOPA_ActiveTooth || ""}
+                          onChange={(e) => setReportNotesByType(prev => ({ ...prev, IOPA_ActiveTooth: e.target.value }))}
+                          className="w-24 px-2 py-1 bg-white border border-blue-300 rounded-lg text-xs font-mono font-bold outline-none text-center"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const t = (reportNotesByType.IOPA_ActiveTooth || "").trim();
+                          const currentFinding = (reportNotesByType.IOPA_Draft || "").trim();
+                          if (!t) {
+                            alert("कृपया आधी Tooth Number टाका (उदा. 16).");
+                            return;
+                          }
+                          const newRowEntry = `[Tooth #${t}]: ${currentFinding || "Radiographically evaluated"}`;
+                          const existingIopa = (reportNotesByType.IOPA || "").trim();
+                          const updatedIopa = existingIopa ? `${existingIopa}\n${newRowEntry}` : newRowEntry;
+                          setReportNotesByType(prev => ({
+                            ...prev,
+                            IOPA: updatedIopa,
+                            IOPA_ActiveTooth: "",
+                            IOPA_Draft: "",
+                          }));
                         }}
-                        className="rounded-lg border border-blue-300 bg-white px-2.5 py-1 text-xs font-mono font-bold text-blue-900 outline-none w-44 shadow-inner"
-                      />
+                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1"
+                      >
+                        + Add Tooth Row
+                      </button>
                     </div>
-                    <div className="flex items-center gap-1 text-[10px] text-blue-700 font-semibold">
-                      <span>कॉमा (,) देऊन एकापेक्षा जास्त दात टाका (उदा. 16, 26, 46)</span>
-                    </div>
-                  </div>
 
-                  <IopaInterpretationWidget
-                    onChange={(compiledSummary: string) => {
-                      setReportNotesByType((prev) => {
-                        const toothPrefix = prev.IOPA_Tooth?.trim() ? `[Tooth #${prev.IOPA_Tooth.trim()}] ` : "";
-                        return {
+                    {reportNotesByType.IOPA && (
+                      <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1 max-h-32 overflow-y-auto">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase block mb-1">
+                          Documented Teeth Log:
+                        </span>
+                        {reportNotesByType.IOPA.split("\n").filter(Boolean).map((line, lIdx) => (
+                          <div key={lIdx} className="flex items-center justify-between text-xs bg-white p-1.5 rounded-lg border border-slate-200">
+                            <span className="font-medium text-slate-800">{line}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const lines = reportNotesByType.IOPA.split("\n").filter((_, idx) => idx !== lIdx);
+                                setReportNotesByType(prev => ({ ...prev, IOPA: lines.join("\n") }));
+                              }}
+                              className="text-rose-500 hover:text-rose-700 font-bold px-1.5"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <IopaInterpretationWidget
+                      onChange={(compiledSummary: string) => {
+                        setReportNotesByType((prev) => ({
                           ...prev,
-                          IOPA: `${toothPrefix}${compiledSummary}`.trim(),
-                        };
-                      });
-                    }}
-                  />
+                          IOPA_Draft: compiledSummary,
+                        }));
+                      }}
+                    />
+                  </div>
                 </div>
               )}
 
@@ -1091,6 +1133,14 @@ export function ReportsPage() {
             {(() => {
               const safePts = Array.isArray(patients) ? patients : [];
               const pat = safePts.find((p) => String(p.id) === String(viewingReport.patientId)) || safePts[0];
+              
+              // 🌟 SQA FIX: Strip away [IOPA_Draft] or any raw JSON tag from displayed notes
+              let cleanNotesDisplay = viewingReport.notes || "";
+              cleanNotesDisplay = cleanNotesDisplay
+                .replace(/\[IOPA_Draft\]:\s*/gi, "")
+                .replace(/\[IOPA_ActiveTooth\]:\s*/gi, "")
+                .trim();
+
               return (
                 <div style={{ maxWidth: "185mm", margin: "0 auto", padding: "0 5mm" }}>
                   <ClinicLetterhead
@@ -1101,7 +1151,7 @@ export function ReportsPage() {
                       gender: pat.gender,
                     } : undefined}
                     issueDate={viewingReport.date}
-                    episodeId={viewingReport.episodeId}
+                    episodeId={undefined} // 🌟 SQA FIX: Case ID strictly removed from letterhead
                   />
 
                   {/* Standardized 2-Line Header Matching Clinical Records */}
@@ -1116,7 +1166,7 @@ export function ReportsPage() {
                       Diagnostic Findings / Radiographic Observations:
                     </p>
                     <p className="text-slate-800 text-[11px] leading-relaxed whitespace-pre-wrap">
-                      {viewingReport.notes || "No detailed observation notes recorded."}
+                      {cleanNotesDisplay || "No detailed observation notes recorded."}
                     </p>
                   </div>
 
