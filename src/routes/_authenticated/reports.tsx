@@ -368,9 +368,20 @@ export function ReportsPage() {
       return;
     }
 
-    // 🌟 SQA FIX: Exclude any internal keys like IOPA_Draft or IOPA_ActiveTooth and clean up draft tags
-    // 🌟 SQA FIX: Strictly sanitize notes and ensure no IOPA_Draft tag ever gets saved
-    const activeNotesCompiled = Object.entries(reportNotesByType)
+    // जर IOPA मध्ये थेट पॅनेलवरून ऑप्शन्स निवडले असतील पण '+ Add Tooth Row' दाबायचे राहिले असेल, तर ते आपोआप जोडणे
+    let currentIopaNotes = reportNotesByType.IOPA || "";
+    if (reportType === "IOPA" && reportNotesByType.IOPA_Draft && reportNotesByType.IOPA_Draft.trim()) {
+      const activeTooth = (reportNotesByType.IOPA_ActiveTooth || "").trim();
+      const draftNote = reportNotesByType.IOPA_Draft.trim();
+      const autoRow = activeTooth ? `[Tooth #${activeTooth}]: ${draftNote}` : `[General IOPA]: ${draftNote}`;
+      if (!currentIopaNotes.includes(draftNote)) {
+        currentIopaNotes = currentIopaNotes ? `${currentIopaNotes}\n${autoRow}` : autoRow;
+      }
+    }
+
+    const compiledDict = { ...reportNotesByType, IOPA: currentIopaNotes };
+
+    const activeNotesCompiled = Object.entries(compiledDict)
       .filter(([type, txt]) => {
         if (type === "IOPA_Draft" || type === "IOPA_ActiveTooth" || type === "IOPA_Tooth") return false;
         return txt && txt.trim().length > 0;
@@ -382,7 +393,7 @@ export function ReportsPage() {
       .join("\n");
 
     if (uploadedFiles.length === 0 && activeNotesCompiled.trim() === "") {
-      alert("Please attach at least one diagnostic scan/file OR enter diagnostic observation notes.");
+      alert("कृपया किमान एक तपासणी निष्कर्ष (IOPA/OPG पॅनेल निवडा किंवा Other मध्ये टाईप करा) अथवा एक्स-रे/रिपोर्ट फाईल जोडा.");
       return;
     }
 

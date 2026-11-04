@@ -2962,11 +2962,14 @@ export function getPostExtractionRecalls(targetFinancialYear?: string): PostExtr
 // ============================================================================
 export async function executeMasterFactoryReset(): Promise<{ success: boolean; message: string }> {
   try {
-    // 🌟 SQA PROTECTION: फॅक्टरी रिसेट करताना लेटरहेड व टाइमिंगचा आधीच सुरक्षित बॅकअप घेणे
+    // 🌟 SQA PROTECTION: फॅक्टरी रिसेट करताना लेटरहेड, टाइमिंग आणि वर्कडन प्रोटोकॉल्सचा सुरक्षित बॅकअप घेणे
     const preservedLetterhead = getClinicLetterheadConfig();
     const preservedTemplates = getLocalWhatsAppTemplates();
     const preservedAdminPwd = localStorage.getItem("clinic_admin_password") || "ADMIN123";
     const preservedStaffPin = localStorage.getItem("clinic_staff_pin") || "CLINIC123";
+    
+    // ⚡ क्लिनिकल वर्कडन प्रोटोकॉल्स सुरक्षित ठेवणे
+    const preservedProtocols = localStorage.getItem("clinic_workdone_custom_protocols");
 
     // १. स्थानिक ब्राऊझरमधील (LocalStorage) सर्व मॉड्यूल्स, ड्राफ्ट्स, ट्रान्सफर बफर आणि कॅश पूर्णपणे नष्ट करणे
     const keysToWipe = [
@@ -3098,6 +3101,9 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
     saveLocalWhatsAppTemplates(preservedTemplates);
     localStorage.setItem("clinic_admin_password", preservedAdminPwd);
     localStorage.setItem("clinic_staff_pin", preservedStaffPin);
+    if (preservedProtocols) {
+      localStorage.setItem("clinic_workdone_custom_protocols", preservedProtocols);
+    }
 
     if (supabase) {
       await supabase.from("clinic_settings").upsert({
