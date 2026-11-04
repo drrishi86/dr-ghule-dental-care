@@ -1674,9 +1674,9 @@ export async function upsertClinicalRecordToCloud(record: ClinicalRecord): Promi
     patient_id: record.patientId,
     episode_id: record.episodeId || null,
     date: record.date,
-    chief_complaint: record.chiefComplaint,
+    chief_complaint: record.chiefComplaint || "",
     history_of_present_illness: record.historyOfPresentIllness || "",
-    past_medical_history: record.pastMedicalHistory || [],
+    past_medical_history: Array.isArray(record.pastMedicalHistory) ? record.pastMedicalHistory : [],
     medications: record.medications || "",
     physician_name: record.physicianName || "",
     physician_contact: record.physicianContact || "",
@@ -1689,53 +1689,25 @@ export async function upsertClinicalRecordToCloud(record: ClinicalRecord): Promi
     soft_tissue_examination: record.softTissueExamination || "",
     periodontal_status: record.periodontalStatus || "",
     occlusion: record.occlusion || "",
-    orthodontic_findings: record.orthodonticFindings || [],
-    diagnosis: record.diagnosis || [],
-    prognosis: record.prognosis || [],
+    orthodontic_findings: Array.isArray(record.orthodonticFindings) ? record.orthodonticFindings : [],
+    diagnosis: Array.isArray(record.diagnosis) ? record.diagnosis : [],
+    prognosis: Array.isArray(record.prognosis) ? record.prognosis : [],
     recall_period: record.recallPeriod || "",
     notes: record.clinicalNotes || "",
   };
 
   await syncGuard.runSafeSync(`clinical_${record.id}`, async () => {
     try {
-      const { error } = await supabase.from("clinical_records").upsert(payload);
+      const { error } = await supabase.from("clinical_records").upsert(payload, { onConflict: "id" });
       if (error) {
+        console.error("Supabase clinical_records upsert error:", error);
         addToSyncQueue("clinical_records", payload);
       }
     } catch (e) {
+      console.error("Cloud clinical record sync network failure:", e);
       addToSyncQueue("clinical_records", payload);
     }
   });
-  return;
-  const { error } = await supabase.from("clinical_records").upsert({
-    id: record.id,
-    patient_id: record.patientId,
-    episode_id: record.episodeId || null,
-    date: record.date,
-    chief_complaint: record.chiefComplaint,
-    history_of_present_illness: record.historyOfPresentIllness || "",
-    past_medical_history: record.pastMedicalHistory || [],
-    medications: record.medications || "",
-    physician_name: record.physicianName || "",
-    physician_contact: record.physicianContact || "",
-    past_dental_history: record.pastDentalHistory || "",
-    extraoral_examination: record.extraoralExamination || "",
-    dentition_type: record.dentitionType || "Adult",
-    odontogram_data: record.odontogramData || {},
-    investigations: record.investigations || {},
-    vitals: record.vitals || {},
-    soft_tissue_examination: record.softTissueExamination || "",
-    periodontal_status: record.periodontalStatus || "",
-    occlusion: record.occlusion || "",
-    orthodontic_findings: record.orthodonticFindings || [],
-    diagnosis: record.diagnosis || [],
-    prognosis: record.prognosis || [],
-    recall_period: record.recallPeriod || "",
-    notes: record.clinicalNotes || "",
-  });
-  if (error) {
-    console.error("Supabase clinical record upsert error:", error);
-  }
 }
 
 export async function deleteClinicalRecordFromCloud(recordId: string): Promise<void> {
