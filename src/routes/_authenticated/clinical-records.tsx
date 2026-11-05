@@ -42,6 +42,7 @@ import {
   setActivePatientId,
   getLocalPatients,
   getLocalClinicalRecords,
+  saveLocalClinicalRecords,
   Patient,
   ClinicalRecord,
   MASTER_CONDITIONS,
@@ -946,7 +947,7 @@ function ClinicalRecordsClientOnly() {
 
   // डेटा फेच व क्लाउड सिंक - आधी लोकल डेटा नंतर क्लाउड
   useEffect(() => {
-    // १. स्थानिक मेमरीमधून डेटा त्वरित स्क्रीनवर दाखवणे (Zero Lag)
+    // १. स्थानिक मेमरीमधून डेटा तात्काळ स्क्रीनवर लोड करा (Zero Empty-Ledger Flash)
     const localRecs = getLocalClinicalRecords();
     if (Array.isArray(localRecs) && localRecs.length > 0) {
       setRecords(localRecs);

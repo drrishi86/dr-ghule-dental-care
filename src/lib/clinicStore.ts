@@ -1699,11 +1699,11 @@ export async function upsertClinicalRecordToCloud(record: ClinicalRecord): Promi
   try {
     const { error } = await supabase.from("clinical_records").upsert(payload, { onConflict: "id" });
     if (error) {
-      console.error("Supabase clinical_records upsert error:", error);
+      console.warn("Supabase upsert warning, fallback to queue:", error);
       addToSyncQueue("clinical_records", payload);
     }
   } catch (err) {
-    console.error("Cloud clinical record sync failure:", err);
+    console.error("Clinical record network failure:", err);
     addToSyncQueue("clinical_records", payload);
   }
 }
