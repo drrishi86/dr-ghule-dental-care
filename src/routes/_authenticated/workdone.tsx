@@ -2185,7 +2185,7 @@ function WorkdoneClientOnly() {
                               onEdit={() => loadExistingWorkdoneIntoForm(record)}
                               onPrint={() => {
                                 setViewingRecord(record);
-                                
+                                setTimeout(() => window.print(), 250);
                               }}
                               onShare={() => {
                                 const allPts = Array.isArray(safePts) ? safePts : [];
@@ -3520,7 +3520,7 @@ function WorkdoneClientOnly() {
                       <th className="p-2 w-8 text-center">#</th>
                       <th className="p-2 w-36">Date</th>
                       <th className="p-2 w-24">Tooth #</th>
-                      <th className="p-2"><th className="p-2">Workdone Description</th></th>
+                      <th className="p-2">Workdone Description</th>
                       <th className="p-2 w-52 text-center">Clinical Operative Suites</th>
                       <th className="p-2 w-32">Next Appointment</th>
                       <th className="p-2 w-8 text-right"></th>

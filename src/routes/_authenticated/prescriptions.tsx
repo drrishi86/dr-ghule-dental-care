@@ -1187,7 +1187,10 @@ export function PrescriptionsPage() {
 
     const calculatedRecall = calculateTargetRecallDate();
     const rxId = editingPrescriptionId || `rx_${Date.now()}`;
-    const todayIso = new Date().toISOString().split("T")[0];
+    const d = new Date();
+    const todayIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const existingRxObj = prescriptions.find((r) => String(r.id) === String(editingPrescriptionId));
+    const finalRxDate = existingRxObj?.date || todayIso;
 
     const newRx: any = {
       id: rxId,
@@ -1195,7 +1198,7 @@ export function PrescriptionsPage() {
       patientId: patId,
       patientName: pat?.name || "",
       registrationId: pat?.registrationId || "—",
-      date: todayIso,
+      date: finalRxDate,
       items: items.map((it) => ({
         medicineName: it.medicineName,
         type: it.type || "Tablet",

@@ -1333,23 +1333,24 @@ function BillingClientOnly() {
         setReceipts(updatedReceiptsList);
         try { localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceiptsList)); } catch { }
 
-        newlyAddedReceiptsToCloud.forEach((nr) => {
-          supabase
-            .from("receipts")
-            .upsert({
-              id: nr.id,
-              receipt_no: nr.receiptNo,
-              bill_no: nr.billNo,
-              episode_id: currentEpisodeId || null,
-              patient_id: nr.patientId,
-              patient_name: nr.patientName,
-              registration_id: nr.registrationId,
-              date: nr.date,
-              amount: nr.amount,
-              mode_of_payment: nr.modeOfPayment,
-            })
-            .then(({ error }) => { if (error) console.error("Receipt save error:", error); });
-        });
+        if (newlyAddedReceiptsToCloud.length > 0) {
+          await Promise.allSettled(
+            newlyAddedReceiptsToCloud.map((nr) =>
+              supabase.from("receipts").upsert({
+                id: nr.id,
+                receipt_no: nr.receiptNo,
+                bill_no: nr.billNo,
+                episode_id: currentEpisodeId || null,
+                patient_id: nr.patientId,
+                patient_name: nr.patientName,
+                registration_id: nr.registrationId,
+                date: nr.date,
+                amount: nr.amount,
+                mode_of_payment: nr.modeOfPayment,
+              })
+            )
+          );
+        }
 
         const episodeReceipts = updatedReceiptsList.filter(
           (r) => r && String(r.patientId || r.patient_id) === String(patId) &&
@@ -1399,7 +1400,7 @@ function BillingClientOnly() {
         setBills(updatedBills);
         try { localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updatedBills)); } catch { }
 
-        supabase
+        const { error: billCloudErr } = await supabase
           .from("bills")
           .upsert({
             id: billRecord.id,
@@ -1419,8 +1420,9 @@ function BillingClientOnly() {
             outstanding_balance: updatedBalanceDue,
             status: billRecord.status,
             items: billRecord.items,
-          })
-          .then(({ error }) => { if (error) console.error("Bill save error:", error) })
+            receipts: episodeReceipts,
+          });
+        if (billCloudErr) console.error("Bill save error:", billCloudErr);
 
         const updatedPatients = patients.map((p) => {
           if (String(p.id) === String(patId)) {
@@ -1518,13 +1520,17 @@ function BillingClientOnly() {
     return bills.filter((b) => Number(b.balanceDue ?? (b as any).outstanding_balance ?? 0) === 0).length;
   }, [bills]);
   const todayCount = useMemo(() => {
-    const todayStr = new Date().toLocaleDateString("en-IN");
-    return bills.filter((b) => b.date === todayStr).length;
+    const d = new Date();
+    const todayIsoStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const todayLocaleStr = d.toLocaleDateString("en-IN");
+    return bills.filter((b) => b && (b.date === todayIsoStr || b.date === todayLocaleStr)).length;
   }, [bills]);
 
   const safeFilteredBills = useMemo(() => {
     const safeBills = Array.isArray(bills) ? bills.filter(Boolean) : [];
-    const todayStr = new Date().toLocaleDateString("en-IN");
+    const d = new Date();
+    const todayIsoStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const todayLocaleStr = d.toLocaleDateString("en-IN");
     return safeBills.filter((b) => {
       if (!b) return false;
       const pat = Array.isArray(patients)
@@ -1533,7 +1539,7 @@ function BillingClientOnly() {
       const due = Number(b.balanceDue ?? (b as any).outstanding_balance ?? 0);
       if (statusFilter === "pending" && due <= 0) return false;
       if (statusFilter === "settled" && due > 0) return false;
-      if (statusFilter === "today" && b.date !== todayStr) return false;
+      if (statusFilter === "today" && b.date !== todayIsoStr && b.date !== todayLocaleStr) return false;
       const term = String(searchTerm || "").toLowerCase().trim();
       if (!term) return true;
       const patName = String(pat?.name || b.patientName || "").toLowerCase();
