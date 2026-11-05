@@ -40,14 +40,14 @@ export function RetentionAnalyticsDashboard() {
       // Note: In a production DB, we would join appointments, patients, and treatment plans.
       // Here we simulate the enterprise BI logic based on available Supabase tables.
       const { data: appts, error: apptError } = await supabase
-        .from("clinic_appointments")
-        .select("patientId, visitType, date, status")
+        .from("appointments")
+        .select("patient_id, visit_type, date, status")
         .gte("date", fortyFiveDaysAgo.toISOString().split("T")[0])
         .neq("status", "Cancelled");
 
       const { data: patients, error: patError } = await supabase
         .from("patients")
-        .select("id, name, mobile, outstandingBalance");
+        .select("id, name, mobile, outstanding_balance");
 
       if (apptError || patError) throw new Error("Failed to fetch BI data");
 
@@ -59,9 +59,11 @@ export function RetentionAnalyticsDashboard() {
 
       // Group appointments by patient
       const patientJourneys: Record<string, string[]> = {};
-      appts?.forEach((a) => {
-        if (!patientJourneys[a.patientId]) patientJourneys[a.patientId] = [];
-        patientJourneys[a.patientId].push(a.visitType?.toLowerCase() || "");
+      appts?.forEach((a: any) => {
+        const pid = a.patient_id;
+        if (!pid) return;
+        if (!patientJourneys[pid]) patientJourneys[pid] = [];
+        patientJourneys[pid].push((a.visit_type || "").toLowerCase());
       });
 
       // Analyze each patient's journey
@@ -75,18 +77,16 @@ export function RetentionAnalyticsDashboard() {
           if (hadTreatment) {
             convertedCount++;
           } else {
-            // Patient had a consult but NO treatment/follow-up -> DROPOUT
-            const pData = patients?.find(p => p.id === pid);
+            const pData = patients?.find((p: any) => p.id === pid);
             if (pData) {
-              // Estimate lost revenue (In real app, fetch from Treatment Plan table)
-              const estimatedLoss = 5000; // Baseline assumption for an average dropped treatment
+              const estimatedLoss = 5000;
               lostRev += estimatedLoss;
               
               dropoutList.push({
                 id: pData.id,
                 name: pData.name,
                 mobile: pData.mobile,
-                consultationDate: appts?.find(a => a.patientId === pid)?.date || "Unknown",
+                consultationDate: appts?.find((a: any) => a.patient_id === pid)?.date || "Unknown",
                 proposedTreatment: "Pending Treatment Plan",
                 estimatedLostRevenue: estimatedLoss,
               });

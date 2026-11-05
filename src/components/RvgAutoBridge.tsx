@@ -52,20 +52,22 @@ export function RvgAutoBridge({ patientId, patientName }: { patientId?: string, 
       }
 
       if (newestFile) {
-        // ३. नवीन एक्स-रे सुपाबेस क्लाउडवर अपलोड करणे
-        const fileExt = newestFile.name.split('.').pop();
-        const fileName = `${patientId}_${Date.now()}.${fileExt}`;
+        // ३. नवीन एक्स-रे अधिकृत 'clinic-assets' क्लाउड बकेटवर अपलोड करणे
+        const fileExt = newestFile.name.split('.').pop() || "jpg";
+        const fileName = `iopa/${patientId}_${Date.now()}.${fileExt}`;
 
-        // (टीप: प्रत्यक्षात अपलोड करण्यापूर्वी Supabase मध्ये 'rvg_scans' नावाचे बकेट असावे लागते)
-        const { data, error } = await supabase.storage
-          .from("rvg_scans")
+        const { error } = await supabase.storage
+          .from("clinic-assets")
           .upload(fileName, newestFile);
 
         if (error) {
           throw error;
         }
 
-        // इमेज स्क्रीनवर दाखवण्यासाठी Local URL तयार करणे
+        // मेमरी लीक टाळण्यासाठी जुना URL नष्ट करून नवीन तयार करणे
+        if (latestScan && latestScan.startsWith("blob:")) {
+          URL.revokeObjectURL(latestScan);
+        }
         const objectUrl = URL.createObjectURL(newestFile);
         setLatestScan(objectUrl);
         setStatus("success");

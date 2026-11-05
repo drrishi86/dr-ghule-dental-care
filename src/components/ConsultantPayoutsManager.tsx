@@ -31,7 +31,7 @@ export function ConsultantPayoutsManager() {
       sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
       
       const { data: workdone, error } = await supabase
-        .from("clinic_workdone")
+        .from("workdone")
         .select("*")
         .gte("date", sixMonthsAgo.toISOString().split("T")[0]);
 
@@ -41,7 +41,7 @@ export function ConsultantPayoutsManager() {
       const docStats: Record<string, { cases: number; revenue: number }> = {};
       
       workdone?.forEach((item: any) => {
-        const doc = item.consultantDoctor || item.doctorName;
+        const doc = item.performed_by || item.performedBy || item.consultantDoctor || item.doctorName;
         // फक्त व्हिजिटिंग डॉक्टर्सचे रेकॉर्ड्स घ्या (मुख्य डॉक्टर सोडून)
         if (doc && doc !== "Dr. Hrishikesh Ghule" && doc !== "Dr. Ashwini Shep Ghule") {
           const cost = Number(item.cost || item.charges || 1500);

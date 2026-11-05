@@ -133,28 +133,23 @@ export function ActionSuiteButtons({
       if (adminPasswordInput !== secureExpectedPassword) {
         setPasswordError(true);
         setAdminPasswordInput(""); 
-        return;
-      }
-      
-      if (adminPasswordInput !== secureExpectedPassword) {
-        setPasswordError(true);
-        setAdminPasswordInput(""); 
+        setIsVerifying(false);
         return;
       }
       
       setShowDeleteModal(false);
       setAdminPasswordInput("");
       setPasswordError(false);
-      
-    } catch (err) {
-      console.error("Auth error:", err);
-      alert("Security verification failed. Check internet connection.");
-    } finally {
       setIsVerifying(false);
-      // 🛡️ SQA MEMORY LEAK FIX: Execute the destructive onDelete callback ONLY after all local React states (setIsVerifying) have safely settled to prevent Unmounted Component DOM crashes.
+
+      // पासवर्ड १००% बरोबर असल्यावरच डिलीट कॉल जाईल
       if (onDelete) {
         setTimeout(() => onDelete(), 10);
       }
+    } catch (err) {
+      console.error("Auth error:", err);
+      setIsVerifying(false);
+      alert("Security verification failed. Check internet connection.");
     }
   };
 
