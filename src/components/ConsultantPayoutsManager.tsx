@@ -164,11 +164,28 @@ export function ConsultantPayoutsManager() {
 
                 <div className="flex justify-end pt-1">
                   <button
-                    onClick={() => alert(`Payout settlement receipt generated for ${p.doctorName}: ₹${p.doctorShare.toLocaleString("en-IN")}`)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                    disabled={p.isPaid}
+                    onClick={async () => {
+                      setPayouts((prev) => prev.map((item) => item.id === p.id ? { ...item, isPaid: true } : item));
+                      try {
+                        await supabase.from("consultant_payouts").upsert({
+                          id: `settle_${p.doctorName.replace(/\s+/g, "_").toLowerCase()}`,
+                          consultant_name: p.doctorName,
+                          total_treatment_fee: p.totalGenerated,
+                          consultant_fee: p.doctorShare,
+                          clinic_retained_amount: p.clinicShare,
+                          payment_status: "paid",
+                          updated_at: new Date().toISOString(),
+                        });
+                      } catch {}
+                      alert(`Payout settlement recorded for ${p.doctorName}: ₹${p.doctorShare.toLocaleString("en-IN")}`);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-white text-xs font-bold shadow-xs transition cursor-pointer ${
+                      p.isPaid ? "bg-slate-400 cursor-not-allowed" : "bg-emerald-600 hover:bg-emerald-700"
+                    }`}
                   >
                     <CheckCircle className="size-3.5" />
-                    <span>Settle Payout</span>
+                    <span>{p.isPaid ? "Settled ✓" : "Settle Payout"}</span>
                   </button>
                 </div>
               </div>

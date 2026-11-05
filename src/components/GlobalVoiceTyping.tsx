@@ -23,9 +23,8 @@ const WORD_TO_DIGIT_MAP: Record<string, string> = {
 };
 
 function parseToothNotation(text: string): string {
-  // 🛡️ DATA-FLOW FIX: Added support for primary dentition quadrants (5-8) and teeth (1-5)
   return text.replace(
-    /\b(?:tooth\s+(?:number\s+)?|teeth\s+|à¤¦à¤¾à¤¤\s+à¤•à¥ à¤°à¤®à¤¾à¤‚à¤•\s*)([1-8])\s*([1-8])\b/gi,
+    /\b(?:tooth\s+(?:number\s+)?|teeth\s+|दात\s+क्रमांक\s*|दात\s*)([1-8])\s*([1-8])\b/gi,
     (_, quad, tooth) => {
       const q = parseInt(quad, 10);
       const t = parseInt(tooth, 10);
@@ -412,7 +411,9 @@ export function GlobalVoiceTyping() {
       if (isPhoneInput) {
         updatedValue = parseSpokenPhoneToDigits(spokenText);
       } else if (isNumericOnly) {
-        updatedValue = spokenText.replace(/[^0-9.]/g, "");
+        const rawDigits = spokenText.replace(/[^0-9.]/g, "").replace(/^\.+|\.+$/g, "");
+        const parts = rawDigits.split(".");
+        updatedValue = parts.length > 1 ? `${parts[0]}.${parts.slice(1).join("")}` : parts[0] || "";
       } else {
         // औषधे, आजार व मराठी नावांचे शुद्धीकरण
         // 🌟 BUG FIX: Standard <input> fields break with "\n". Only use newlines for <textarea>.

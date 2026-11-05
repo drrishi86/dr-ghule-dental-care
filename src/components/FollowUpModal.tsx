@@ -446,11 +446,17 @@ export function FollowUpModal({
                 onChange={(e) => {
                   const yrs = Number(e.target.value);
                   setRepeatYears(yrs);
-                  // 🛡️ SQA DATA-MUTATION FIX: Strictly modify the year while preserving the EXACT month and day the doctor originally selected, instead of brutally overriding it with today's date + years.
                   setFollowUpDate((prev) => {
-                    const [y, m, d] = prev.split("-");
-                    const originalYearObj = new Date();
-                    return `${originalYearObj.getFullYear() + yrs}-${m}-${d}`;
+                    const parts = (prev || "").split("-");
+                    if (parts.length === 3) {
+                      const baseM = parseInt(parts[1], 10) - 1;
+                      const baseD = parseInt(parts[2], 10);
+                      const targetYear = new Date().getFullYear() + yrs;
+                      const safeDate = new Date(targetYear, baseM, baseD);
+                      // लीप इयर (29 Feb) असल्यास आपोआप वैध तारखेवर (28 Feb / 1 Mar) ॲडजस्ट होईल
+                      return getLocalIsoDate(safeDate);
+                    }
+                    return addYears(yrs);
                   });
                 }}
                 className="rounded-lg border border-indigo-300 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-bold text-indigo-700 outline-none focus:border-indigo-500"

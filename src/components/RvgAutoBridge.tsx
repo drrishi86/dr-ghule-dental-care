@@ -58,10 +58,26 @@ export function RvgAutoBridge({ patientId, patientName }: { patientId?: string, 
 
         const { error } = await supabase.storage
           .from("clinic-assets")
-          .upload(fileName, newestFile);
+          .upload(fileName, newestFile, { upsert: true });
 
         if (error) {
           throw error;
+        }
+
+        const { data: pubData } = supabase.storage.from("clinic-assets").getPublicUrl(fileName);
+        if (pubData?.publicUrl && patientId) {
+          const d = new Date();
+          const todayIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          await supabase.from("reports").upsert({
+            id: `rep_rvg_${Date.now()}`,
+            patient_id: String(patientId),
+            patient_name: patientName || "Patient",
+            report_type: "IOPA Digital X-Ray (RVG)",
+            date: todayIso,
+            file_url: pubData.publicUrl,
+            notes: `Auto-synced from RVG sensor (${newestFile.name})`,
+          });
+          window.dispatchEvent(new Event("clinic_reports_updated"));
         }
 
         // मेमरी लीक टाळण्यासाठी जुना URL नष्ट करून नवीन तयार करणे

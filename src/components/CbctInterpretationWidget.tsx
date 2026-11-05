@@ -319,8 +319,9 @@ export function CbctInterpretationWidget({ initialFindings, onChange }: CbctWidg
         placeholder="Exact CBCT slice, bone measurements (e.g., #46 Site: Height 11.4mm, Width 6.2mm, D2 Bone, 3.2mm to IAN)..."
         value={cbctNotes}
         onChange={(e) => {
-          setCbctNotes(e.target.value);
-          emit({ cbctNotes: e.target.value });
+          const safeVal = e.target.value.replace(/\|/g, "/");
+          setCbctNotes(safeVal);
+          emit({ cbctNotes: safeVal });
         }}
         className="w-full bg-slate-50 border border-slate-200 rounded px-2 py-1 text-[10px] outline-none focus:border-sky-600 font-medium"
       />

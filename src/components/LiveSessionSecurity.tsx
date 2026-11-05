@@ -52,16 +52,13 @@ export function LiveSessionSecurity() {
     const n = (name || "").toLowerCase();
     const r = (role || "").toLowerCase();
 
-    // 1. Receptionist - PC Only
-    if (r.includes("reception") && devType === "PC") return true;
+    // 1. Receptionist - PC Only (मोबाईलवर रिसेप्शन लॉगिन प्रतिबंधित)
+    if (r.includes("reception")) return devType === "PC";
     
-    // 2. Strict Device Checks
-    if (n.includes("ashwini")) {
-      return devType === "Mobile"; 
+    // 2. दोन्ही मुख्य डॉक्टर्स (Dr. Hrishikesh & Dr. Ashwini) PC आणि Mobile दोन्हीवर अधिकृत
+    if (n.includes("hrishikesh") || n.includes("ashwini") || r.includes("dentist") || r.includes("doctor") || r.includes("admin")) {
+      return true;
     }
-    
-    // 3. Main Dentist
-    if (n.includes("hrishikesh") || r.includes("dentist")) return true;
 
     return false;
   };
@@ -95,8 +92,12 @@ export function LiveSessionSecurity() {
             try {
               sessionStorage.clear();
               localStorage.removeItem("clinic_user_session");
+              localStorage.removeItem("clinic_active_patient_id");
+              localStorage.removeItem("clinic_patients_data");
+              localStorage.removeItem("clinic_bills_data");
+              localStorage.removeItem("clinic_clinical_records_data");
             } catch {}
-            window.location.reload();
+            window.location.href = "/";
             return;
           }
           // If the server previously marked this as unauthorized, enforce it
