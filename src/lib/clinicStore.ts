@@ -1519,7 +1519,7 @@ export async function upsertBillToCloud(bill: BillRecord): Promise<void> {
 
   await syncGuard.runSafeSync(`bill_${payload.id}`, async () => {
     try {
-      const { error } = await supabase.from("bills").upsert(payload);
+      const { error } = await supabase.from("bills").upsert(payload, { onConflict: "id" });
       if (error) {
         addToSyncQueue("bills", payload);
       }
@@ -2241,8 +2241,9 @@ export function getSameDayRecordId<T extends { id: string; patientId: string; da
   patientId: string
 ): string | null {
   if (!patientId || !Array.isArray(records)) return null;
-  const todayIso = new Date().toISOString().split("T")[0];
-  const todayLocale = new Date().toLocaleDateString("en-IN");
+  const d = new Date();
+  const todayIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const todayLocale = d.toLocaleDateString("en-IN");
 
   const existing = records.find((r) => {
     if (!r || String(r.patientId) !== String(patientId)) return false;
@@ -3158,6 +3159,31 @@ export function initializeClinicRealtimeSync(onUpdateCallback?: (table: string) 
       await syncWorkdoneFromCloud();
       window.dispatchEvent(new Event("clinic_workdone_updated"));
       if (onUpdateCallback) onUpdateCallback("workdone");
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "clinical_records" }, async () => {
+      await syncClinicalRecordsFromCloud();
+      window.dispatchEvent(new Event("clinic_clinical_records_changed"));
+      if (onUpdateCallback) onUpdateCallback("clinical_records");
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "prescriptions" }, async () => {
+      await syncPrescriptionsFromCloud();
+      window.dispatchEvent(new Event("clinic_prescriptions_updated"));
+      if (onUpdateCallback) onUpdateCallback("prescriptions");
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "treatment_plans" }, async () => {
+      await syncTreatmentPlansFromCloud();
+      window.dispatchEvent(new Event("clinic_treatment_plans_updated"));
+      if (onUpdateCallback) onUpdateCallback("treatment_plans");
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "reports" }, async () => {
+      await syncReportsFromCloud();
+      window.dispatchEvent(new Event("clinic_reports_updated"));
+      if (onUpdateCallback) onUpdateCallback("reports");
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "episodes" }, async () => {
+      await syncEpisodesFromCloud();
+      window.dispatchEvent(new Event("clinic_episodes_updated"));
+      if (onUpdateCallback) onUpdateCallback("episodes");
     });
 
   channel.subscribe();
