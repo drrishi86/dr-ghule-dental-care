@@ -688,7 +688,9 @@ export function RegistrationPage() {
 
     // 🌟 SQA REG-ID FIX: Persistent Counter to prevent deleted IDs from being reused
     const generateAndCommitRegId = (patientsList: any[]) => {
-      const currentYearMonth = new Date().toISOString().slice(0, 7);
+      // 🛡️ SQA TIMEZONE FIX: Ensure strict local year and month
+      const _d = new Date();
+      const currentYearMonth = `${_d.getFullYear()}-${String(_d.getMonth() + 1).padStart(2, "0")}`;
       let maxSeq = 0;
       patientsList.forEach(p => {
         const regId = p.registrationId || (p as any).reg_number || "";

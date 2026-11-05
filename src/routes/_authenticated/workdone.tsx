@@ -301,7 +301,9 @@ interface DraftLabOrder {
 // ------------------------------------------------------------------
 function WorkdoneClientOnly() {
   const navigate = useNavigate();
-  const todayIso = new Date().toISOString().split("T")[0];
+  // 🛡️ SQA TIMEZONE FIX: Extract strict IST local date 
+  const _d = new Date();
+  const todayIso = `${_d.getFullYear()}-${String(_d.getMonth() + 1).padStart(2, "0")}-${String(_d.getDate()).padStart(2, "0")}`;
 
   const [patients, setPatients] = useState<Patient[]>(() => {
     try {
@@ -1646,7 +1648,8 @@ function WorkdoneClientOnly() {
   // Toggle Clinical Text directly into the main workdone description box (Add if absent, Remove if present)
   // Toggle Clinical Text & Auto-scroll textarea to bottom so latest entry is always visible
   const handleToggleDescriptionNote = (rowId: string, textToToggle: string) => {
-    setWorkLogRows(workLogRows.map(r => {
+    // 🛡️ SQA RACE CONDITION FIX: Use functional state update to safely stack rapid multi-clicks
+    setWorkLogRows(prevRows => prevRows.map(r => {
       if (r.id === rowId) {
         const clean = textToToggle.trim();
         const lines = (r.procedureDone || "").split("\n").map(l => l.trim()).filter(Boolean);

@@ -234,7 +234,9 @@ export function AppointmentsPage() {
   const openBookModal = (prefillDate?: string, prefillSlot?: string) => {
     const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId;
     if (lockedId) setSelectedPatientId(lockedId);
-    const today = new Date().toISOString().split("T")[0];
+    // 🛡️ SQA TIMEZONE FIX: Extract strict local date to avoid UTC midnight drift
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     setBookDate(prefillDate || today);
     setBookTimeSlots(prefillSlot ? [prefillSlot] : []);
     setBookVisitType("Consultation / Check-up");
@@ -460,7 +462,8 @@ export function AppointmentsPage() {
       alert("Error: Please select at least one time slot.");
       return;
     }
-    const todayStr = new Date().toISOString().split("T")[0];
+    const dDate = new Date();
+    const todayStr = `${dDate.getFullYear()}-${String(dDate.getMonth() + 1).padStart(2, "0")}-${String(dDate.getDate()).padStart(2, "0")}`;
     if (bookDate < todayStr) {
       alert("Error: Strictly Don't allow booking appointment in backdate at backtime.");
       return;
@@ -542,7 +545,8 @@ export function AppointmentsPage() {
       alert("Error: Please select at least one time slot.");
       return;
     }
-    const todayStr = new Date().toISOString().split("T")[0];
+    const dDate = new Date();
+    const todayStr = `${dDate.getFullYear()}-${String(dDate.getMonth() + 1).padStart(2, "0")}-${String(dDate.getDate()).padStart(2, "0")}`;
     if (bookDate < todayStr) {
       alert("Error: Cannot reschedule to a past date.");
       return;

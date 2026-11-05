@@ -960,11 +960,13 @@ export function PrescriptionsPage() {
       strength: selectedMed?.strength || "",
     };
 
-    if (editingItemIdx !== null) {
-      setItems(items.map((it, idx) => (idx === editingItemIdx ? newItem : it)));
-    } else {
-      setItems([...items, newItem]);
-    }
+    // 🛡️ SQA RACE CONDITION FIX: Safely append medicines avoiding stale closures on rapid saves
+    setItems(prev => {
+      if (editingItemIdx !== null) {
+        return prev.map((it, idx) => (idx === editingItemIdx ? newItem : it));
+      }
+      return [...prev, newItem];
+    });
     resetMedBuilder();
   };
 
