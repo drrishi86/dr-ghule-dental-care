@@ -202,16 +202,16 @@ export function FollowUpModal({
         const { error: updateError } = await supabase
           .from('patients')
           .update({
-            followUpDate: followUpDate,
-            followUpNotes: followUpNotes.trim(),
-            followUpStatus: "Scheduled",
+            follow_up_date: followUpDate,
+            follow_up_notes: followUpNotes.trim(),
+            follow_up_status: "Scheduled",
           })
           .eq('id', lockedPatient.id);
 
         if (updateError) throw updateError;
       } catch (atomicErr) {
         console.error("Atomic patient update failed:", atomicErr);
-        throw atomicErr; // Re-throw to trigger the catch block below
+        throw atomicErr;
       }
       await syncPatientsFromCloud(); // Let the master pull fresh data into cache instead of risky local merges
 
