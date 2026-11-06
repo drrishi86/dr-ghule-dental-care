@@ -1072,10 +1072,12 @@ function BillingClientOnly() {
       alert("This bill is already fully settled. Nil dues pending!");
       return;
     }
+    const dNow = new Date();
+    const localIsoToday = `${dNow.getFullYear()}-${String(dNow.getMonth() + 1).padStart(2, "0")}-${String(dNow.getDate()).padStart(2, "0")}`;
     setFastCollectBill(bill);
     setFastCollectAmount(currentBalance);
     setFastCollectMode("UPI");
-    setFastCollectDate(new Date().toLocaleDateString("en-IN"));
+    setFastCollectDate(localIsoToday);
   };
 
   const handleFastCollectSubmit = async () => {
@@ -1430,20 +1432,25 @@ function BillingClientOnly() {
           });
         if (billCloudErr) console.error("Bill save error:", billCloudErr);
 
+        const patAllBills = updatedBills.filter((b) => String(b.patientId) === String(patId));
+        const aggTotalCharges = patAllBills.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0);
+        const aggTotalPaid = patAllBills.reduce((s, b) => s + (Number(b.paidAmount) || 0), 0);
+        const aggBalanceDue = Math.max(0, aggTotalCharges - aggTotalPaid);
+
         const updatedPatients = patients.map((p) => {
           if (String(p.id) === String(patId)) {
             const patUpdated: Patient = {
               ...p,
               treatmentCharges: treatmentsTotal,
-              totalCharges: totalAmount,
-              totalPaid: updatedEpisodePaid,
-              outstandingBalance: updatedBalanceDue,
+              totalCharges: aggTotalCharges,
+              totalPaid: aggTotalPaid,
+              outstandingBalance: aggBalanceDue,
             };
             supabase.from("patients").update({
               treatment_charges: treatmentsTotal,
-              total_charges: totalAmount,
-              total_paid: updatedEpisodePaid,
-              outstanding_balance: updatedBalanceDue,
+              total_charges: aggTotalCharges,
+              total_paid: aggTotalPaid,
+              outstanding_balance: aggBalanceDue,
             }).eq("id", patId).then();
             return patUpdated;
           }
@@ -1847,7 +1854,48 @@ function BillingClientOnly() {
                             onShare={() => {
                               sendInvoiceWhatsApp(bill);
                             }}
-                            onDelete={!isReceptionist ? () => handleDeleteClick(bill.billNo || (bill as any).bill_no) : undefined}
+                            onDelete={!isReceptionist ? async () => {
+                              const targetBNo = bill.billNo || (bill as any).bill_no;
+                              const safeBillsArray = Array.isArray(bills) ? bills.filter(Boolean) : [];
+                              const updatedBills = safeBillsArray.filter(
+                                (b) => b && String(b.billNo || (b as any).bill_no) !== String(targetBNo)
+                              );
+                              setBills(updatedBills);
+                              try { localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updatedBills)); } catch {}
+
+                              const safeReceiptsArray = Array.isArray(receipts) ? receipts.filter(Boolean) : [];
+                              const updatedReceipts = safeReceiptsArray.filter(
+                                (r) => r && String(r.billNo || (r as any).bill_no) !== String(targetBNo)
+                              );
+                              setReceipts(updatedReceipts);
+                              try { localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceipts)); } catch {}
+
+                              try {
+                                await supabase.from("bills").delete().eq("bill_no", targetBNo);
+                                await supabase.from("receipts").delete().eq("bill_no", targetBNo);
+                              } catch (e) {
+                                console.error("Supabase bill delete error:", e);
+                              }
+
+                              if (bill.patientId) {
+                                const patBills = updatedBills.filter((b) => String(b.patientId) === String(bill.patientId));
+                                const newTot = patBills.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0);
+                                const newPaid = patBills.reduce((s, b) => s + (Number(b.paidAmount) || 0), 0);
+                                const newDue = Math.max(0, newTot - newPaid);
+                                const updatedPts = patients.map((p) =>
+                                  String(p.id) === String(bill.patientId)
+                                    ? { ...p, totalCharges: newTot, totalPaid: newPaid, outstandingBalance: newDue }
+                                    : p
+                                );
+                                setPatients(updatedPts);
+                                try { localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPts)); } catch {}
+                                await supabase.from("patients").update({
+                                  total_charges: newTot,
+                                  total_paid: newPaid,
+                                  outstanding_balance: newDue,
+                                }).eq("id", bill.patientId);
+                              }
+                            } : undefined}
                             canDelete={!isReceptionist}
                             deleteDisabledTooltip="Permission Denied: Only Owner Dentist can delete invoices"
                             viewTitle="View Bill &amp; Receipts"
@@ -2261,6 +2309,16 @@ function BillingClientOnly() {
                         <span>{showUpiQr ? "Hide QR" : "Show UPI QR"}</span>
                       </button>
                     </div>
+
+                    {showUpiQr && dynamicUpiQrUrl && (
+                      <div className="mb-3 p-3 bg-white rounded-xl border border-emerald-200 flex flex-col items-center justify-center space-y-1 shadow-2xs">
+                        <span className="text-[10px] font-extrabold text-emerald-800 uppercase">
+                          Scan to Pay ₹{paymentTodayNum > 0 ? paymentTodayNum : outstandingBalanceAfterToday}
+                        </span>
+                        <img src={dynamicUpiQrUrl} alt="Clinic UPI QR" className="size-32 object-contain" />
+                        <span className="text-[9px] font-mono text-slate-500">{CLINIC_UPI_ID}</span>
+                      </div>
+                    )}
 
                     {historicalReceipts.length > 0 ? (
                       <div className="mb-3 max-h-28 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-2xs text-[10px]">

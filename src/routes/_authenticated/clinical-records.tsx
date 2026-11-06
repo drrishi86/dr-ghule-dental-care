@@ -1097,6 +1097,15 @@ function ClinicalRecordsClientOnly() {
       setOcclusionNotes(rec.occlusion || "");
       setOrthodonticFindings(Array.isArray(rec.orthodonticFindings) ? rec.orthodonticFindings : []);
       setDiagnosisList(Array.isArray(rec.diagnosis) ? rec.diagnosis : []);
+      const loadedProg: Record<string, any> = {};
+      if (Array.isArray(rec.prognosis)) {
+        rec.prognosis.forEach((p: any) => {
+          const key = `${p.toothNo || "Full Mouth"}_${p.category}`;
+          loadedProg[key] = { status: p.status || "", notes: p.notes || "" };
+        });
+      }
+      setPrognosisData(loadedProg);
+      setImplantChecklist((prev) => prev.map((item) => ({ ...item, checked: false, value: "" })));
       setVitals({
         heartRate: rec.vitals?.heartRate || "",
         pulse: rec.vitals?.pulse || "",

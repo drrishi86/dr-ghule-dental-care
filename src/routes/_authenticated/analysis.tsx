@@ -554,18 +554,17 @@ export function AnalysisPage() {
   const netClinicMargin = totalRevenueCollected - totalClinicExpenses;
 
   const dayEndStats = useMemo(() => {
-    // 🛡️ SQA STRING-MATCH FIX: Directly match native localized DD-MM-YYYY and YYYY-MM-DD formats before complex Date parsing
-    const targetDateObj = new Date(cashCloseDate);
-    const targetLocalStr = `${String(targetDateObj.getDate()).padStart(2, "0")}/${String(targetDateObj.getMonth() + 1).padStart(2, "0")}/${targetDateObj.getFullYear()}`;
-    const targetLocalDashStr = `${String(targetDateObj.getDate()).padStart(2, "0")}-${String(targetDateObj.getMonth() + 1).padStart(2, "0")}-${targetDateObj.getFullYear()}`;
+    const toLocalIso = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-    const isMatch = (dStr: string) => {
-      if (!dStr) return false;
-      return dStr === cashCloseDate || dStr === targetLocalStr || dStr === targetLocalDashStr || dStr.startsWith(cashCloseDate);
-    };
-
-    const matchedReceipts = receipts.filter((r) => isMatch(r.date || r.isoDate || r.created_at));
-    const matchedExpenses = expenses.filter((e) => isMatch(e.date || e.isoDate || e.created_at));
+    const matchedReceipts = receipts.filter((r) => {
+      const parsed = parseClinicDate(r.date, r.isoDate || r.created_at);
+      return parsed ? toLocalIso(parsed) === cashCloseDate : false;
+    });
+    const matchedExpenses = expenses.filter((e) => {
+      const parsed = parseClinicDate(e.date, e.isoDate || e.created_at);
+      return parsed ? toLocalIso(parsed) === cashCloseDate : false;
+    });
     let cashTotal = 0;
     let upiTotal = 0;
     let bankTotal = 0;

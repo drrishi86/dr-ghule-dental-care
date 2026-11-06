@@ -59,6 +59,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         setRole(staff.role);
         setStaffName(staff.name);
+        localStorage.setItem(
+          "clinic_session",
+          JSON.stringify({ name: staff.name || data.session.user.email || "Staff", role: staff.role })
+        );
       }
       setLoading(false);
     });

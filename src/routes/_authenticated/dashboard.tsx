@@ -588,17 +588,18 @@ export function DashboardView() {
   };
 
   const dayEndStats = useMemo(() => {
+    const toLocalIso = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
     const matchedReceipts = receipts.filter((r) => {
       const rDate = parseClinicDate(r.date, r.isoDate || r.created_at);
       if (!rDate) return false;
-      const iso = rDate.toISOString().split("T")[0];
-      return iso === cashCloseDate;
+      return toLocalIso(rDate) === cashCloseDate;
     });
     const matchedExpenses = expenses.filter((e) => {
       const eDate = parseClinicDate(e.date, e.isoDate || e.created_at);
       if (!eDate) return false;
-      const iso = eDate.toISOString().split("T")[0];
-      return iso === cashCloseDate;
+      return toLocalIso(eDate) === cashCloseDate;
     });
     let cashTotal = 0;
     let upiTotal = 0;

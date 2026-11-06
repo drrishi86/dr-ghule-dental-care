@@ -696,14 +696,14 @@ export function ConsentsPage() {
       return;
     }
     let finalSignatures = { ...signatures };
-    if (canvasRef.current) {
+    if (canvasRef.current && !isCanvasBlank(canvasRef.current)) {
       const activeData = canvasRef.current.toDataURL("image/png");
       finalSignatures[activeSignRole] = activeData;
     }
 
     if (!finalSignatures.patient && !finalSignatures.guardian) {
       alert("रुग्णाची किंवा पालकांची स्वाक्षरी असणे आवश्यक आहे.");
-      setActiveSignRole("patient");
+      handleRoleChange("patient");
       return;
     }
 

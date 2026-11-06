@@ -1462,6 +1462,7 @@ export async function syncBillsFromCloud(): Promise<BillRecord[]> {
     if (!error && data) {
       const formatted: BillRecord[] = data.map((d: any) => ({
         id: d.id,
+        episodeId: d.episode_id || undefined,
         billNo: d.bill_no,
         patientId: d.patient_id,
         patientName: d.patient_name,
@@ -1805,8 +1806,10 @@ export async function syncPrescriptionsFromCloud(): Promise<PrescriptionRecord[]
     if (!error && data && data.length > 0) {
       const formatted: PrescriptionRecord[] = data.map((d: any) => ({
         id: d.id,
+        episodeId: d.episode_id || d.episodeId || undefined,
         patientId: d.patient_id || "",
         patientName: d.patient_name || "",
+        registrationId: d.registration_id || undefined,
         date: d.date || "",
         items: d.items || [],
         instructions: d.instructions || "",
@@ -3040,6 +3043,13 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
     keysToWipe.forEach((key) => {
       localStorage.removeItem(key);
       sessionStorage.removeItem(key);
+    });
+
+    // सर्व महिन्यांचे डायनॅमिक रजिस्ट्रेशन काउंटर्स (clinic_reg_counter_YYYY-MM) शून्यावर रीसेट करणे
+    Object.keys(localStorage).forEach((k) => {
+      if (k.startsWith("clinic_reg_counter_")) {
+        localStorage.removeItem(k);
+      }
     });
 
     // २. क्लाउड सर्व्हरवरील (Supabase Cloud) सर्व पेशंट व क्लिनिकल टेबल्स रिकामे करणे

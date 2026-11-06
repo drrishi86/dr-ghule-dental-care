@@ -1242,7 +1242,7 @@ export function PrescriptionsPage() {
       episode_id: currentEpisodeId || null,
       patient_id: String(patId),
       patient_name: newRx.patientName || "",
-      date: todayIso,
+      date: finalRxDate,
       items: newRx.items || [],
       instructions: newRx.instructions || "",
       next_visit: newRx.nextVisit || "",

@@ -1101,7 +1101,6 @@ function ClinicalRecordsClientOnly() {
       setOcclusionNotes(rec.occlusion || "");
       setOrthodonticFindings(Array.isArray(rec.orthodonticFindings) ? rec.orthodonticFindings : []);
       setDiagnosisList(Array.isArray(rec.diagnosis) ? rec.diagnosis : []);
-      setClinicalNotes(rec.clinicalNotes || "");
       setVitals({
         heartRate: rec.vitals?.heartRate || "",
         pulse: rec.vitals?.pulse || "",
@@ -4918,15 +4917,26 @@ export function CompleteReportPage() {
       localStorage.setItem("clinic_active_patient_id", patientToSend.id);
     } catch { }
 
-    // à¤¸à¤‚à¤ªà¥‚à¤°à¥à¤£ à¤ªà¥à¤°à¤µà¤¾à¤¸à¤¾à¤šà¤¾ à¤¸à¤¾à¤°à¤¾à¤‚à¤¶ à¤à¤•à¤¤à¥à¤° à¤•à¤°à¤£à¥‡
-    const examData = targetExam;
+    // à¤¸à¤‚à¤ªà¥‚à¤°à¥à¤£ à¤ªà¥à¤°à¤µà¤¾à¤¸à¤¾à¤šà¤¾ à¤¸à¤¾à¤°à¤¾à¤‚à¤¶ à¤¨à¥‡à¤®à¤•à¥à¤¯à¤¾ à¤¤à¥à¤¯à¤¾à¤š à¤ªà¥‡à¤¶à¤‚à¤Ÿà¤¸à¤¾à¤ à¥€ à¤à¤•à¤¤à¥à¤° à¤•à¤°à¤£à¥‡
+    const patIdStr = String(patient.id).trim();
+    const patExams = clinicalRecords.filter((r) => String(r.patientId || (r as any).patient_id).trim() === patIdStr);
+    const examData = patExams[0] || null;
     const diagStr = examData?.diagnosis && examData.diagnosis.length > 0 ? examData.diagnosis.join(", ") : "Routine Oral Examination";
     const compStr = examData?.chiefComplaint || "Initial Consultation & Checkup";
-    
-    const workItems = targetWorkdone.map((w: any) => `  â€¢ ${w.date}: ${w.procedureDone || (w as any).procedures || "Dental Treatment"} (${w.status})`).join("\n");
-    const rxItems = targetPrescriptions.flatMap((p: any) => p.items || []).map((it: any) => `  â€¢ ${it.medicineName} (${it.dosage || "Std"} - ${it.frequency})`).slice(0, 4).join("\n");
-    const totalBilled = targetBills.reduce((sum, b) => sum + (Number(b.totalAmount) || 0), Number(patient.totalCharges || 0));
-    const totalPaid = targetReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), Number(patient.totalPaid || 0));
+
+    const patWorkdone = workdoneList.filter((w) => String(w.patientId || (w as any).patient_id).trim() === patIdStr);
+    const patPrescriptions = prescriptions.filter((p) => String(p.patientId || (p as any).patient_id).trim() === patIdStr);
+    const patBills = bills.filter((b) => String(b.patientId || (b as any).patient_id).trim() === patIdStr);
+    const patReceipts = receipts.filter((r) => String(r.patientId || (r as any).patient_id).trim() === patIdStr);
+
+    const workItems = patWorkdone.map((w: any) => `  â€¢ ${w.date}: ${w.procedureDone || (w as any).procedures || "Dental Treatment"} (${w.status})`).join("\n");
+    const rxItems = patPrescriptions.flatMap((p: any) => p.items || []).map((it: any) => `  â€¢ ${it.medicineName} (${it.dosage || "Std"} - ${it.frequency})`).slice(0, 4).join("\n");
+    const totalBilled = patBills.length > 0
+      ? patBills.reduce((sum, b) => sum + (Number(b.totalAmount ?? (b as any).total_amount) || 0), 0)
+      : Number(patient.totalCharges || 0);
+    const totalPaid = patReceipts.length > 0
+      ? patReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0)
+      : Number(patient.totalPaid || 0);
     const balanceDue = Math.max(0, totalBilled - totalPaid);
 
     const dossierSummaryText = `*Dr. Ghule Dental Care & Root Canal Centre*
@@ -7926,9 +7936,23 @@ export function DashboardView() {
   };
 
   const totalPatients = patients.length;
-  const patientsWithDues = patients.filter((p) => Number(p.outstandingBalance || 0) > 0);
+  const patientsWithDues = useMemo(() => {
+    return patients.map((p) => {
+      const patBills = bills.filter((b) => String(b.patientId || (b as any).patient_id) === String(p.id));
+      const billDue = patBills.length > 0
+        ? patBills.reduce((s, b) => s + (Number(b.balanceDue ?? (b as any).balance_due) || 0), 0)
+        : Number(p.outstandingBalance || 0);
+      return { ...p, outstandingBalance: billDue };
+    }).filter((p) => Number(p.outstandingBalance || 0) > 0);
+  }, [patients, bills]);
+
   const totalOutstandingDuesAmount = patientsWithDues.reduce((sum, p) => sum + (Number(p.outstandingBalance) || 0), 0);
-  const totalAllTimeCollections = patients.reduce((sum, p) => sum + (Number(p.totalPaid) || 0), 0);
+  const totalAllTimeCollections = useMemo(() => {
+    if (receipts.length > 0) {
+      return receipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+    }
+    return patients.reduce((sum, p) => sum + (Number(p.totalPaid) || 0), 0);
+  }, [receipts, patients]);
   const pendingLabOrders = labOrders.filter((o) => o.status !== "Completed");
   const overdueLabOrders = pendingLabOrders.filter((o) => o.expectedDate <= todayStr);
   const tomorrowLabOrders = pendingLabOrders.filter((o) => o.expectedDate === tomorrowStr);
@@ -19013,6 +19037,13 @@ function TreatmentPlanClientOnly() {
   const loadExistingPlanIntoForm = (plan: LocalTreatmentPlanRecord) => {
     setEditingPlanId(plan.id);
     setSelectedPatientId(plan.patientId);
+    const planNotes = String((plan as any).notes || "");
+    if (planNotes.startsWith("Consultant:")) {
+      setIsConsultantCase(true);
+      setConsultantDoctorName(planNotes.replace("Consultant:", "").trim());
+    } else {
+      setIsConsultantCase(false);
+    }
     setActivePatientId(plan.patientId);
     setCurrentEpisodeId(plan.episodeId || null);
     setActiveEpisodeId(plan.episodeId || null);

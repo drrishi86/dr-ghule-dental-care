@@ -1944,9 +1944,23 @@ export function DashboardView() {
   };
 
   const totalPatients = patients.length;
-  const patientsWithDues = patients.filter((p) => Number(p.outstandingBalance || 0) > 0);
+  const patientsWithDues = useMemo(() => {
+    return patients.map((p) => {
+      const patBills = bills.filter((b) => String(b.patientId || (b as any).patient_id) === String(p.id));
+      const billDue = patBills.length > 0
+        ? patBills.reduce((s, b) => s + (Number(b.balanceDue ?? (b as any).balance_due) || 0), 0)
+        : Number(p.outstandingBalance || 0);
+      return { ...p, outstandingBalance: billDue };
+    }).filter((p) => Number(p.outstandingBalance || 0) > 0);
+  }, [patients, bills]);
+
   const totalOutstandingDuesAmount = patientsWithDues.reduce((sum, p) => sum + (Number(p.outstandingBalance) || 0), 0);
-  const totalAllTimeCollections = patients.reduce((sum, p) => sum + (Number(p.totalPaid) || 0), 0);
+  const totalAllTimeCollections = useMemo(() => {
+    if (receipts.length > 0) {
+      return receipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+    }
+    return patients.reduce((sum, p) => sum + (Number(p.totalPaid) || 0), 0);
+  }, [receipts, patients]);
   const pendingLabOrders = labOrders.filter((o) => o.status !== "Completed");
   const overdueLabOrders = pendingLabOrders.filter((o) => o.expectedDate <= todayStr);
   const tomorrowLabOrders = pendingLabOrders.filter((o) => o.expectedDate === tomorrowStr);

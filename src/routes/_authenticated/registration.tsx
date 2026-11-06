@@ -106,9 +106,10 @@ export function RegistrationPage() {
     if (typeof window === "undefined") return [];
     try {
       const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
-      return {};
+      return [];
     }
   });
 
@@ -516,6 +517,42 @@ export function RegistrationPage() {
       };
       billsList = [newEpisodeBill, ...billsList];
       localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(billsList));
+
+      if (newReceiptObj) {
+        await supabase.from("receipts").upsert({
+          id: newReceiptObj.id || `rec_${newReceiptObj.receiptNo}`,
+          receipt_no: newReceiptObj.receiptNo,
+          bill_no: billNo,
+          episode_id: epId,
+          patient_id: newEpisodePatient.id,
+          patient_name: newEpisodePatient.name,
+          registration_id: newReceiptObj.registrationId,
+          date: newReceiptObj.date,
+          iso_date: newReceiptObj.isoDate,
+          amount: newReceiptObj.amount,
+          mode_of_payment: newReceiptObj.modeOfPayment,
+        });
+      }
+
+      await supabase.from("bills").upsert({
+        id: newEpisodeBill.id,
+        bill_no: newEpisodeBill.billNo,
+        episode_id: epId,
+        patient_id: newEpisodePatient.id,
+        patient_name: newEpisodePatient.name,
+        registration_id: newEpisodeBill.registrationId,
+        date: newEpisodeBill.date,
+        consultation_fee: consultCharge,
+        iopa_fee: iopaCharge,
+        treatments_total: treatCharge,
+        discount: 0,
+        total_amount: initialEpisodeCharges,
+        paid_amount: initialEpisodePaid,
+        balance_due: initialEpisodeBalance,
+        outstanding_balance: initialEpisodeBalance,
+        status: newEpisodeBill.status,
+        receipts: newEpisodeBill.receipts,
+      });
     } catch (e) {
       console.error("Error creating returning case bill:", e);
     }
@@ -828,58 +865,59 @@ export function RegistrationPage() {
     }
     await upsertPatientToCloud(patientRecord);
 
-    // 🌟 मास्टर बिल आणि कलेक्ट पेमेंटसोबत रिअल-टाइम अखंड सिंक
-    try {
-      const savedBills = localStorage.getItem("clinic_bills_data");
-      let billsList: any[] = savedBills ? JSON.parse(savedBills) : [];
-      const initialPaidAmt = (!waiveConsultation && collectConsultationNow) ? consultFee : 0;
-      const initialDueAmt = Math.max(0, totalCharges - initialPaidAmt);
+    // 🌟 फक्त नवीन पेशंट नोंदणी वेळीच प्रारंभिक मास्टर बिल तयार करा (Edit करताना जुने बिल पुसू नका!)
+    if (!editingPatient) {
+      try {
+        const savedBills = localStorage.getItem("clinic_bills_data");
+        let billsList: any[] = savedBills ? JSON.parse(savedBills) : [];
+        const initialPaidAmt = (!waiveConsultation && collectConsultationNow) ? consultFee : 0;
+        const initialDueAmt = Math.max(0, totalCharges - initialPaidAmt);
 
-      const initialMasterBill = {
-        id: `bill_${patId}`,
-        billNo,
-        patientId: patId,
-        patientName: patientRecord.name,
-        registrationId: nextRegId,
-        date: new Date().toISOString().split("T")[0],
-        consultationFee: consultFee,
-        iopaFee: iopaTotal,
-        treatmentsTotal: treatCharges,
-        discount: 0,
-        totalAmount: totalCharges,
-        paidAmount: initialPaidAmt,
-        balanceDue: initialDueAmt,
-        status: initialDueAmt === 0 && totalCharges > 0 ? "Paid" : initialPaidAmt > 0 ? "Partial" : "Unpaid",
-        receipts: initialReceiptObj ? [initialReceiptObj] : [],
-      };
+        const initialMasterBill = {
+          id: `bill_${patId}`,
+          billNo,
+          patientId: patId,
+          patientName: patientRecord.name,
+          registrationId: nextRegId,
+          date: new Date().toISOString().split("T")[0],
+          consultationFee: consultFee,
+          iopaFee: iopaTotal,
+          treatmentsTotal: treatCharges,
+          discount: 0,
+          totalAmount: totalCharges,
+          paidAmount: initialPaidAmt,
+          balanceDue: initialDueAmt,
+          status: initialDueAmt === 0 && totalCharges > 0 ? "Paid" : initialPaidAmt > 0 ? "Partial" : "Unpaid",
+          receipts: initialReceiptObj ? [initialReceiptObj] : [],
+        };
 
-      billsList = [initialMasterBill, ...billsList.filter((b: any) => String(b.patientId) !== String(patId))];
-      localStorage.setItem("clinic_bills_data", JSON.stringify(billsList));
+        billsList = [initialMasterBill, ...billsList.filter((b: any) => String(b.patientId) !== String(patId))];
+        localStorage.setItem("clinic_bills_data", JSON.stringify(billsList));
 
-      // क्लाउडवर बॅकग्राउंड सिंक
-      supabase.from("bills").upsert({
-        id: initialMasterBill.id,
-        bill_no: initialMasterBill.billNo,
-        patient_id: patId,
-        patient_name: initialMasterBill.patientName,
-        registration_id: initialMasterBill.registrationId,
-        date: initialMasterBill.date,
-        consultation_fee: consultFee,
-        iopa_fee: iopaTotal,
-        treatments_total: treatCharges,
-        total_amount: totalCharges,
-        paid_amount: initialPaidAmt,
-        balance_due: initialDueAmt,
-        outstanding_balance: initialDueAmt,
-        status: initialMasterBill.status,
-      }).then();
+        supabase.from("bills").upsert({
+          id: initialMasterBill.id,
+          bill_no: initialMasterBill.billNo,
+          patient_id: patId,
+          patient_name: initialMasterBill.patientName,
+          registration_id: initialMasterBill.registrationId,
+          date: initialMasterBill.date,
+          consultation_fee: consultFee,
+          iopa_fee: iopaTotal,
+          treatments_total: treatCharges,
+          total_amount: totalCharges,
+          paid_amount: initialPaidAmt,
+          balance_due: initialDueAmt,
+          outstanding_balance: initialDueAmt,
+          status: initialMasterBill.status,
+          receipts: initialMasterBill.receipts,
+        }).then();
 
-      // क्रॉस-मॉड्यूल इव्हेंट ट्रिगर
-      window.dispatchEvent(new Event("clinic_bills_updated"));
-      window.dispatchEvent(new Event("clinic_receipts_updated"));
-      window.dispatchEvent(new Event("storage"));
-    } catch (billSyncErr) {
-      console.error("Initial bill auto-sync failed:", billSyncErr);
+        window.dispatchEvent(new Event("clinic_bills_updated"));
+        window.dispatchEvent(new Event("clinic_receipts_updated"));
+        window.dispatchEvent(new Event("storage"));
+      } catch (billSyncErr) {
+        console.error("Initial bill auto-sync failed:", billSyncErr);
+      }
     }
     
     // १. पेशंट डेटा स्थानिक पातळीवर तात्काळ फोर्स-सिंक करणे (Zero Delay Sync)

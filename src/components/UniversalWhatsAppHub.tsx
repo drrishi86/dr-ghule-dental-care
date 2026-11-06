@@ -283,6 +283,7 @@ if (typeKey === "due_reminder") {
         .eq("patient_id", patient.id);
       if (!error && bills && bills.length > 0) {
         liveDue = bills.reduce((acc, b: any) => acc + (Number(b.balance_due ?? b.balanceDue) || 0), 0);
+        secureExtraData.balanceDue = liveDue;
       }
     } catch (err) {
       console.error("Ledger sync error:", err);

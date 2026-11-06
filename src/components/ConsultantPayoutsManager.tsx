@@ -59,8 +59,44 @@ export function ConsultantPayoutsManager() {
       }
     });
 
-    // स्टेट अपडेट करणे
-    // (तुमच्या उर्वरित स्टेट लॉजिकनुसार पुढे डेटा सेट करावा)
+    const { data: cloudPayoutRows } = await supabase.from("consultant_payouts").select("*");
+    (cloudPayoutRows || []).forEach((cp: any) => {
+      const cName = cp.consultant_name || cp.consultantName;
+      if (cName && !docStats[cName]) {
+        docStats[cName] = {
+          cases: 1,
+          revenue: Number(cp.total_treatment_fee || cp.totalTreatmentFee || 0),
+        };
+      }
+    });
+
+    const computedList: DoctorPayout[] = Object.entries(docStats).map(([docName, stat], idx) => {
+      const cleanName = docName.split(" (")[0].trim();
+      const matchedProfile = masterConsultants.find(
+        (mc) => mc.name.toLowerCase() === cleanName.toLowerCase() || docName.toLowerCase().includes(mc.name.toLowerCase())
+      );
+      const isFixed = matchedProfile?.payoutType === "fixed" || Boolean(matchedProfile?.fixedFee);
+      const rate = Number(matchedProfile?.defaultSharePercent ?? 35);
+      const fixedAmt = Number(matchedProfile?.fixedFee ?? 0);
+      const docShare = isFixed ? fixedAmt * stat.cases : Math.round((stat.revenue * rate) / 100);
+      const settledRow = (cloudPayoutRows || []).find(
+        (cp: any) => (cp.consultant_name === docName || cp.consultant_name === cleanName) && (cp.payment_status === "paid" || cp.payment_status === "settled")
+      );
+
+      return {
+        id: matchedProfile?.id || `doc_pay_${idx}`,
+        doctorName: cleanName,
+        specialty: matchedProfile?.specialty || "Visiting Specialist",
+        shareDisplay: isFixed ? `Fixed ₹${fixedAmt}` : `${rate}% Share`,
+        totalCases: stat.cases,
+        totalGenerated: stat.revenue,
+        doctorShare: docShare,
+        clinicShare: Math.max(0, stat.revenue - docShare),
+        isPaid: Boolean(settledRow),
+      };
+    });
+
+    setPayouts(computedList);
     setLoading(false);
   } catch (err) {
     console.error("Error fetching payout data:", err);

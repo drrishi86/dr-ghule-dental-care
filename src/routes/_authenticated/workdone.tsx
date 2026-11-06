@@ -571,23 +571,11 @@ function WorkdoneClientOnly() {
     // 🌟 MasterEntries मधून सर्व लॅब्स आणि प्रोस्थेसिस थेट लोड व सिंक करणे
     const syncMasterEntriesData = () => {
       try {
-        const labRaw = localStorage.getItem("clinic_commercial_dental_labs") || localStorage.getItem("clinic_dental_labs");
-        if (labRaw) {
-          const parsed = JSON.parse(labRaw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            const cleanLabs = parsed.map((l: any) => typeof l === "string" ? l : (l.name || l.labName)).filter(Boolean);
-            if (cleanLabs.length > 0) setLabListMaster(cleanLabs);
-          }
-        }
+        const cleanLabs = getStoredLabs();
+        if (cleanLabs.length > 0) setLabListMaster(cleanLabs);
 
-        const prosthRaw = localStorage.getItem("clinic_prosthesis_work_order_options") || localStorage.getItem("clinic_prosthesis_types");
-        if (prosthRaw) {
-          const parsed = JSON.parse(prosthRaw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            const cleanProsth = parsed.map((p: any) => typeof p === "string" ? p : (p.name || p.title)).filter(Boolean);
-            if (cleanProsth.length > 0) setProsthListMaster(cleanProsth);
-          }
-        }
+        const cleanProsth = getStoredProsthesis();
+        if (cleanProsth.length > 0) setProsthListMaster(cleanProsth);
       } catch (err) {
         console.error("Failed to sync master entries to lab work order:", err);
       }
@@ -1053,23 +1041,20 @@ function WorkdoneClientOnly() {
     d.setDate(d.getDate() + 4); 
     const expDate = d.toISOString().split("T")[0];
 
-    // 🌟 पहिल्या रो मध्ये सुद्धा MasterEntries मधील पहिली लॅब आणि पहिला प्रोस्थेसिस प्रकार आपोआप निवडला जाईल
     setLabOrderRows([{ 
       _tempId: Date.now().toString(), 
       toothNo: "", 
       isBridge: false, 
       splintChoice: "", 
       selectedLabName: freshLabs[0] || "Sai Dental Lab Latur",
-      selectedCategory: "Zirconia Prosthesis", // 🌟 NEW DEFAULT
-      selectedProsthesis: "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
-      prosthesis: "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
-      prosthesisType: "Zirconia Monolithic Crown (Multi-Layer / Katana ML)", 
-      shade: "A2", 
-      stage: "Impression Sent", 
-      dispatchDate: todayIso, 
-      dueDate: expDate, 
-      instructions: "" 
-    } as any]);
+      selectedCategory: "Zirconia Prosthesis",
+      selectedProsthesis: freshProsth[0] || "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
+      selectedShade: "A2", 
+      labStatus: "Impression Sent", 
+      labDispatchDate: todayIso, 
+      labExpectedDate: expDate, 
+      labNotes: "" 
+    }]);
 
     setIsLabOrderModalOpen(true);
   };

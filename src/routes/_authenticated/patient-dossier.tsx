@@ -11,7 +11,16 @@ import {
   setActivePatientId,
   getActivePatientId,
   Patient,
-  getClinicLetterheadConfig
+  getClinicLetterheadConfig,
+  syncPatientsFromCloud,
+  syncClinicalRecordsFromCloud,
+  syncReportsFromCloud,
+  syncPrescriptionsFromCloud,
+  syncTreatmentPlansFromCloud,
+  syncWorkdoneFromCloud,
+  syncBillsFromCloud,
+  syncReceiptsFromCloud,
+  syncLabOrdersFromCloud,
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
@@ -57,17 +66,38 @@ export default function PatientDossierPage() {
     const allPatients = getLocalPatients();
     setPatients(allPatients);
 
-    const currentActiveId = getActivePatientId() || (typeof window !== "undefined" ? localStorage.getItem("clinic_active_patient_id") : null);
-    if (currentActiveId && allPatients.length > 0) {
-      const match = allPatients.find((p) => String(p.id) === String(currentActiveId));
-      if (match) {
-        handleSelectPatient(match);
-        return;
+    const selectInitial = (ptList: Patient[]) => {
+      const currentActiveId = getActivePatientId() || (typeof window !== "undefined" ? localStorage.getItem("clinic_active_patient_id") : null);
+      if (currentActiveId && ptList.length > 0) {
+        const match = ptList.find((p) => String(p.id) === String(currentActiveId));
+        if (match) {
+          handleSelectPatient(match);
+          return;
+        }
       }
-    }
-    if (allPatients.length > 0) {
-      handleSelectPatient(allPatients[0]);
-    }
+      if (ptList.length > 0) {
+        handleSelectPatient(ptList[0]);
+      }
+    };
+
+    selectInitial(allPatients);
+
+    Promise.all([
+      syncPatientsFromCloud().catch(() => allPatients),
+      syncClinicalRecordsFromCloud().catch(() => []),
+      syncReportsFromCloud().catch(() => []),
+      syncPrescriptionsFromCloud().catch(() => []),
+      syncTreatmentPlansFromCloud().catch(() => []),
+      syncWorkdoneFromCloud().catch(() => []),
+      syncBillsFromCloud().catch(() => []),
+      syncReceiptsFromCloud().catch(() => []),
+      syncLabOrdersFromCloud().catch(() => []),
+    ]).then(([cloudPts]) => {
+      if (Array.isArray(cloudPts) && cloudPts.length > 0) {
+        setPatients(cloudPts);
+        selectInitial(cloudPts);
+      }
+    });
   }, []);
 
   const handleSelectPatient = (pat: Patient) => {
