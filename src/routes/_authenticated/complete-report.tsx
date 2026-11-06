@@ -276,15 +276,26 @@ export function CompleteReportPage() {
       localStorage.setItem("clinic_active_patient_id", patientToSend.id);
     } catch { }
 
-    // संपूर्ण प्रवासाचा सारांश एकत्र करणे
-    const examData = targetExam;
+    // संपूर्ण प्रवासाचा सारांश नेमक्या त्याच पेशंटसाठी एकत्र करणे
+    const patIdStr = String(patient.id).trim();
+    const patExams = clinicalRecords.filter((r) => String(r.patientId || (r as any).patient_id).trim() === patIdStr);
+    const examData = patExams[0] || null;
     const diagStr = examData?.diagnosis && examData.diagnosis.length > 0 ? examData.diagnosis.join(", ") : "Routine Oral Examination";
     const compStr = examData?.chiefComplaint || "Initial Consultation & Checkup";
-    
-    const workItems = targetWorkdone.map((w: any) => `  • ${w.date}: ${w.procedureDone || (w as any).procedures || "Dental Treatment"} (${w.status})`).join("\n");
-    const rxItems = targetPrescriptions.flatMap((p: any) => p.items || []).map((it: any) => `  • ${it.medicineName} (${it.dosage || "Std"} - ${it.frequency})`).slice(0, 4).join("\n");
-    const totalBilled = targetBills.reduce((sum, b) => sum + (Number(b.totalAmount) || 0), Number(patient.totalCharges || 0));
-    const totalPaid = targetReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), Number(patient.totalPaid || 0));
+
+    const patWorkdone = workdoneList.filter((w) => String(w.patientId || (w as any).patient_id).trim() === patIdStr);
+    const patPrescriptions = prescriptions.filter((p) => String(p.patientId || (p as any).patient_id).trim() === patIdStr);
+    const patBills = bills.filter((b) => String(b.patientId || (b as any).patient_id).trim() === patIdStr);
+    const patReceipts = receipts.filter((r) => String(r.patientId || (r as any).patient_id).trim() === patIdStr);
+
+    const workItems = patWorkdone.map((w: any) => `  • ${w.date}: ${w.procedureDone || (w as any).procedures || "Dental Treatment"} (${w.status})`).join("\n");
+    const rxItems = patPrescriptions.flatMap((p: any) => p.items || []).map((it: any) => `  • ${it.medicineName} (${it.dosage || "Std"} - ${it.frequency})`).slice(0, 4).join("\n");
+    const totalBilled = patBills.length > 0
+      ? patBills.reduce((sum, b) => sum + (Number(b.totalAmount ?? (b as any).total_amount) || 0), 0)
+      : Number(patient.totalCharges || 0);
+    const totalPaid = patReceipts.length > 0
+      ? patReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0)
+      : Number(patient.totalPaid || 0);
     const balanceDue = Math.max(0, totalBilled - totalPaid);
 
     const dossierSummaryText = `*Dr. Ghule Dental Care & Root Canal Centre*

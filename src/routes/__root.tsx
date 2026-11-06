@@ -363,7 +363,7 @@ function GlobalSpotlightSearch() {
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        selectPatientAndNavigate(p, "/complete-patient-report");
+                        selectPatientAndNavigate(p, "/complete-report");
                       }}
                       title="Open Complete Dossier"
                       className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-white transition"

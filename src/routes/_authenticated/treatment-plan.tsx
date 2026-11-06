@@ -599,6 +599,13 @@ function TreatmentPlanClientOnly() {
   const loadExistingPlanIntoForm = (plan: LocalTreatmentPlanRecord) => {
     setEditingPlanId(plan.id);
     setSelectedPatientId(plan.patientId);
+    const planNotes = String((plan as any).notes || "");
+    if (planNotes.startsWith("Consultant:")) {
+      setIsConsultantCase(true);
+      setConsultantDoctorName(planNotes.replace("Consultant:", "").trim());
+    } else {
+      setIsConsultantCase(false);
+    }
     setActivePatientId(plan.patientId);
     setCurrentEpisodeId(plan.episodeId || null);
     setActiveEpisodeId(plan.episodeId || null);

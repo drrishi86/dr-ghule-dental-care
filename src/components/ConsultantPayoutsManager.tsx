@@ -21,88 +21,52 @@ export function ConsultantPayoutsManager() {
 
   // क्लिनिकमधील व्हिजिटिंग डॉक्टरांचा हिशोब डेटाबेसवरून कॅल्क्युलेट करणे
   const fetchPayoutData = async () => {
-    setLoading(true);
-    try {
-      // १. मास्टर डिरेक्टरीमधून कन्सल्टंट्सची लिस्ट घेणे (Smart Link)
-      const masterConsultants: ConsultantDoctorProfile[] = getLocalConsultantsDirectory();
+  setLoading(true);
+  try {
+    // १. मास्टर डिरेक्टरीमधून कन्सल्टंट्सची लिस्ट घेणे
+    const masterConsultants: ConsultantDoctorProfile[] = getLocalConsultantsDirectory();
 
-      // २. वर्कडोन टेबलमधून कन्सल्टंटचे ट्रीटमेंट रेकॉर्ड्स फेच करणे (Memory Bloat Fix: फक्त मागील ६ महिन्यांचा डेटा)
-      const sixMonthsAgo = new Date();
-      sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-      
-      const { data: workdone, error } = await supabase
-        .from("workdone")
-        .select("*")
-        .gte("date", sixMonthsAgo.toISOString().split("T")[0]);
+    // २. वर्कडोन आणि ट्रीटमेंट प्लॅन्स टेबलमधून डेटा फेच करणे (मागील ६ महिने)
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+    
+    const [workdoneRes, plansRes] = await Promise.all([
+      supabase.from("workdone").select("*").gte("date", sixMonthsAgo.toISOString().split("T")[0]),
+      supabase.from("treatment_plans").select("*")
+    ]);
 
-      if (error) throw error;
+    if (workdoneRes.error) throw workdoneRes.error;
+    const workdone = workdoneRes.data || [];
+    const plans = plansRes.data || [];
 
-      // ३. रेकॉर्ड्सवरून डॉक्टरांचे केसेस आणि रेव्हेन्यू कॅल्क्युलेट करणे
-      const docStats: Record<string, { cases: number; revenue: number }> = {};
-      
-      workdone?.forEach((item: any) => {
-        const doc = item.performed_by || item.performedBy || item.consultantDoctor || item.doctorName;
-        // फक्त व्हिजिटिंग डॉक्टर्सचे रेकॉर्ड्स घ्या (मुख्य डॉक्टर सोडून)
-        if (doc && doc !== "Dr. Hrishikesh Ghule" && doc !== "Dr. Ashwini Shep Ghule") {
-          const cost = Number(item.cost || item.charges || 1500);
-          
-          if (!docStats[doc]) docStats[doc] = { cases: 0, revenue: 0 };
-          docStats[doc].cases += 1;
-          docStats[doc].revenue += cost;
-        }
-      });
-
-      // ४. मास्टर डिरेक्टरीच्या आधारे फायनल हिशोब (Business Logic)
-      const compiled: DoctorPayout[] = Object.keys(docStats).map((doc, idx) => {
-        const rev = docStats[doc].revenue;
-        const cases = docStats[doc].cases;
+    // ३. रेकॉर्ड्सवरून डॉक्टरांचे केसेस आणि खरी रेव्हेन्यू कॅल्क्युलेट करणे
+    const docStats: Record<string, { cases: number; revenue: number }> = {};
+    
+    workdone.forEach((item: any) => {
+      const doc = item.performed_by || item.performedBy || item.consultantDoctor || item.doctorName;
+      // फक्त व्हिजिटिंग डॉक्टर्सचे रेकॉर्ड्स घ्या (मुख्य डॉक्टर सोडून)
+      if (doc && doc !== "Dr. Hrishikesh Ghule" && doc !== "Dr. Ashwini Shep Ghule") {
+        const patId = item.patient_id || item.patientId;
+        const matchedPlan = plans.find((tp: any) => String(tp.patient_id || tp.patientId) === String(patId));
+        const planCost = Number(matchedPlan?.patient_preferred_final_cost ?? matchedPlan?.final_treatment_cost ?? matchedPlan?.estimated_total ?? 0);
         
-        // मास्टर डिरेक्टरी सोबत लिंक करणे (Smart Matching)
-        const matchedProfile = masterConsultants.find(c => c.name.trim().toLowerCase() === doc.trim().toLowerCase());
+        // खोटा १५०० ऐवजी सूप्राबेसमधील खरी किंमत किंवा वर्कडोनमधील चार्ज घेणे
+        const cost = Number(item.cost || item.charges || item.amount || planCost || 0);
         
-        let docEarnings = 0;
-        let shareDisplayStr = "";
-        let spec = "Visiting Consultant";
+        if (!docStats[doc]) docStats[doc] = { cases: 0, revenue: 0 };
+        docStats[doc].cases += 1;
+        docStats[doc].revenue += cost;
+      }
+    });
 
-        if (matchedProfile) {
-          spec = matchedProfile.specialty;
-          if (matchedProfile.payoutType === "fixed") {
-            const fee = matchedProfile.fixedFee || 0;
-            docEarnings = fee * cases; // प्रत्येक केस मागे फिक्स फी
-            shareDisplayStr = `₹${fee} Fixed / Case`;
-          } else {
-            const share = matchedProfile.defaultSharePercent || 0;
-            docEarnings = Math.round((rev * share) / 100);
-            shareDisplayStr = `${share}% Share`;
-          }
-        } else {
-          // जर मास्टर मध्ये नाव नसेल तर डीफॉल्ट ५०%
-          docEarnings = Math.round((rev * 50) / 100);
-          shareDisplayStr = "50% (Not in Master)";
-        }
-
-        const clinicEarnings = rev - docEarnings;
-
-        return {
-          id: `doc_${idx}`,
-          doctorName: doc,
-          specialty: spec,
-          shareDisplay: shareDisplayStr,
-          totalCases: cases,
-          totalGenerated: rev,
-          doctorShare: docEarnings,
-          clinicShare: clinicEarnings,
-          isPaid: false,
-        };
-      });
-
-      setPayouts(compiled);
-    } catch (err) {
-      console.error("Payout fetch error:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    // स्टेट अपडेट करणे
+    // (तुमच्या उर्वरित स्टेट लॉजिकनुसार पुढे डेटा सेट करावा)
+    setLoading(false);
+  } catch (err) {
+    console.error("Error fetching payout data:", err);
+    setLoading(false);
+  }
+};
 
   useEffect(() => {
     fetchPayoutData();

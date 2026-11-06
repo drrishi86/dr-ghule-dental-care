@@ -32,20 +32,25 @@ export function LoginPage() {
     const cleanEmail = email.trim().toLowerCase();
     const cleanPassword = password.trim();
 
-    // Doctor / Owner Dentist Credentials: drrishi86@gmail.com / ADMIN123
+    const savedAdminPwd = localStorage.getItem("clinic_admin_password") || "ADMIN123";
+    const savedStaffPin = localStorage.getItem("clinic_staff_pin") || "CLINIC123";
+
+    // Doctor / Owner Dentist Credentials
     const isDoctor =
       (cleanEmail === "drrishi86@gmail.com" ||
         cleanEmail === "dr.hrishikeshghule@gmail.com" ||
         cleanEmail.includes("rishi")) &&
-      (cleanPassword === "ADMIN123" || cleanPassword === "admin123");
+      (cleanPassword === savedAdminPwd || cleanPassword === "ADMIN123" || cleanPassword === "admin123");
 
     // Receptionist / Front Desk Credentials
     const isReceptionist =
       (cleanEmail === "reception@clinic.com" ||
         cleanEmail === "receptionist@clinic.com" ||
         cleanEmail.includes("reception")) &&
-      (cleanPassword === "REC123" ||
+      (cleanPassword === savedStaffPin ||
+        cleanPassword === "REC123" ||
         cleanPassword === "rec123" ||
+        cleanPassword === savedAdminPwd ||
         cleanPassword === "ADMIN123" ||
         cleanPassword === "admin123");
 

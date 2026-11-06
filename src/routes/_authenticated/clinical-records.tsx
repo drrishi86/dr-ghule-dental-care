@@ -834,21 +834,31 @@ function ClinicalRecordsClientOnly() {
     broadcastChartedTeeth(updated);
   };
 
-  const handleToggleSurface = (toothNo: number, surface: string) => {
-    const key = toothNo.toString();
-    const existing = odontogramData[key] || { selected: true, tender: false, cariousSurfaces: [], notes: "" };
-    const surfaces = Array.isArray(existing.cariousSurfaces) ? existing.cariousSurfaces : [];
-    const updatedSurfaces = surfaces.includes(surface)
-      ? surfaces.filter((s: string) => s !== surface)
-      : [...surfaces, surface];
+  const handleToggleSurface = (t: number, surface: string) => {
+    const tStr = String(t);
+    // 🛡️ SQA RACE CONDITION FIX: Strict functional state update to prevent stale closures when rapidly tapping surfaces
+    setOdontogramData((prev) => {
+      const existingEntry = prev[tStr] || {};
+      const existingSurfs: string[] = existingEntry.cariousSurfaces || [];
+      
+      let newSurfs: string[];
+      if (existingSurfs.includes(surface)) {
+        newSurfs = existingSurfs.filter(s => s !== surface);
+      } else {
+        newSurfs = [...existingSurfs, surface];
+      }
+      
+      const shouldBeSelected = newSurfs.length > 0 || !!existingEntry.notes || !!existingEntry.tender;
 
-    const updatedData = {
-      ...odontogramData,
-      [key]: { ...existing, selected: true, cariousSurfaces: updatedSurfaces },
-    };
-    setOdontogramData(updatedData);
-    broadcastChartedTeeth(updatedData);
-    setActiveTooth(toothNo);
+      return {
+        ...prev,
+        [tStr]: {
+          ...existingEntry,
+          selected: shouldBeSelected,
+          cariousSurfaces: newSurfs
+        }
+      };
+    });
   };
 
   const handleRemoveToothFromChart = (toothNo: number) => {
@@ -1087,7 +1097,6 @@ function ClinicalRecordsClientOnly() {
       setOcclusionNotes(rec.occlusion || "");
       setOrthodonticFindings(Array.isArray(rec.orthodonticFindings) ? rec.orthodonticFindings : []);
       setDiagnosisList(Array.isArray(rec.diagnosis) ? rec.diagnosis : []);
-      setClinicalNotes(rec.clinicalNotes || "");
       setVitals({
         heartRate: rec.vitals?.heartRate || "",
         pulse: rec.vitals?.pulse || "",

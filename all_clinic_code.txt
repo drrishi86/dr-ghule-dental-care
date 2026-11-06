@@ -838,8 +838,9 @@ export function CbctInterpretationWidget({ initialFindings, onChange }: CbctWidg
         placeholder="Exact CBCT slice, bone measurements (e.g., #46 Site: Height 11.4mm, Width 6.2mm, D2 Bone, 3.2mm to IAN)..."
         value={cbctNotes}
         onChange={(e) => {
-          setCbctNotes(e.target.value);
-          emit({ cbctNotes: e.target.value });
+          const safeVal = e.target.value.replace(/\|/g, "/");
+          setCbctNotes(safeVal);
+          emit({ cbctNotes: safeVal });
         }}
         className="w-full bg-slate-50 border border-slate-200 rounded px-2 py-1 text-[10px] outline-none focus:border-sky-600 font-medium"
       />
@@ -1187,11 +1188,28 @@ export function ConsultantPayoutsManager() {
 
                 <div className="flex justify-end pt-1">
                   <button
-                    onClick={() => alert(`Payout settlement receipt generated for ${p.doctorName}: â‚¹${p.doctorShare.toLocaleString("en-IN")}`)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                    disabled={p.isPaid}
+                    onClick={async () => {
+                      setPayouts((prev) => prev.map((item) => item.id === p.id ? { ...item, isPaid: true } : item));
+                      try {
+                        await supabase.from("consultant_payouts").upsert({
+                          id: `settle_${p.doctorName.replace(/\s+/g, "_").toLowerCase()}`,
+                          consultant_name: p.doctorName,
+                          total_treatment_fee: p.totalGenerated,
+                          consultant_fee: p.doctorShare,
+                          clinic_retained_amount: p.clinicShare,
+                          payment_status: "paid",
+                          updated_at: new Date().toISOString(),
+                        });
+                      } catch {}
+                      alert(`Payout settlement recorded for ${p.doctorName}: â‚¹${p.doctorShare.toLocaleString("en-IN")}`);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-white text-xs font-bold shadow-xs transition cursor-pointer ${
+                      p.isPaid ? "bg-slate-400 cursor-not-allowed" : "bg-emerald-600 hover:bg-emerald-700"
+                    }`}
                   >
                     <CheckCircle className="size-3.5" />
-                    <span>Settle Payout</span>
+                    <span>{p.isPaid ? "Settled âœ“" : "Settle Payout"}</span>
                   </button>
                 </div>
               </div>
@@ -1653,11 +1671,17 @@ export function FollowUpModal({
                 onChange={(e) => {
                   const yrs = Number(e.target.value);
                   setRepeatYears(yrs);
-                  // ðŸ›¡ï¸ SQA DATA-MUTATION FIX: Strictly modify the year while preserving the EXACT month and day the doctor originally selected, instead of brutally overriding it with today's date + years.
                   setFollowUpDate((prev) => {
-                    const [y, m, d] = prev.split("-");
-                    const originalYearObj = new Date();
-                    return `${originalYearObj.getFullYear() + yrs}-${m}-${d}`;
+                    const parts = (prev || "").split("-");
+                    if (parts.length === 3) {
+                      const baseM = parseInt(parts[1], 10) - 1;
+                      const baseD = parseInt(parts[2], 10);
+                      const targetYear = new Date().getFullYear() + yrs;
+                      const safeDate = new Date(targetYear, baseM, baseD);
+                      // à¤²à¥€à¤ª à¤‡à¤¯à¤° (29 Feb) à¤…à¤¸à¤²à¥à¤¯à¤¾à¤¸ à¤†à¤ªà¥‹à¤†à¤ª à¤µà¥ˆà¤§ à¤¤à¤¾à¤°à¤–à¥‡à¤µà¤° (28 Feb / 1 Mar) à¥²à¤¡à¤œà¤¸à¥à¤Ÿ à¤¹à¥‹à¤ˆà¤²
+                      return getLocalIsoDate(safeDate);
+                    }
+                    return addYears(yrs);
                   });
                 }}
                 className="rounded-lg border border-indigo-300 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-bold text-indigo-700 outline-none focus:border-indigo-500"
@@ -1788,9 +1812,8 @@ const WORD_TO_DIGIT_MAP: Record<string, string> = {
 };
 
 function parseToothNotation(text: string): string {
-  // ðŸ›¡ï¸ DATA-FLOW FIX: Added support for primary dentition quadrants (5-8) and teeth (1-5)
   return text.replace(
-    /\b(?:tooth\s+(?:number\s+)?|teeth\s+|Ã Â¤Â¦Ã Â¤Â¾Ã Â¤Â¤\s+Ã Â¤â€¢Ã Â¥ Ã Â¤Â°Ã Â¤Â®Ã Â¤Â¾Ã Â¤â€šÃ Â¤â€¢\s*)([1-8])\s*([1-8])\b/gi,
+    /\b(?:tooth\s+(?:number\s+)?|teeth\s+|à¤¦à¤¾à¤¤\s+à¤•à¥à¤°à¤®à¤¾à¤‚à¤•\s*|à¤¦à¤¾à¤¤\s*)([1-8])\s*([1-8])\b/gi,
     (_, quad, tooth) => {
       const q = parseInt(quad, 10);
       const t = parseInt(tooth, 10);
@@ -2177,7 +2200,9 @@ export function GlobalVoiceTyping() {
       if (isPhoneInput) {
         updatedValue = parseSpokenPhoneToDigits(spokenText);
       } else if (isNumericOnly) {
-        updatedValue = spokenText.replace(/[^0-9.]/g, "");
+        const rawDigits = spokenText.replace(/[^0-9.]/g, "").replace(/^\.+|\.+$/g, "");
+        const parts = rawDigits.split(".");
+        updatedValue = parts.length > 1 ? `${parts[0]}.${parts.slice(1).join("")}` : parts[0] || "";
       } else {
         // à¤”à¤·à¤§à¥‡, à¤†à¤œà¤¾à¤° à¤µ à¤®à¤°à¤¾à¤ à¥€ à¤¨à¤¾à¤µà¤¾à¤‚à¤šà¥‡ à¤¶à¥à¤¦à¥à¤§à¥€à¤•à¤°à¤£
         // ðŸŒŸ BUG FIX: Standard <input> fields break with "\n". Only use newlines for <textarea>.
@@ -3131,16 +3156,13 @@ export function LiveSessionSecurity() {
     const n = (name || "").toLowerCase();
     const r = (role || "").toLowerCase();
 
-    // 1. Receptionist - PC Only
-    if (r.includes("reception") && devType === "PC") return true;
+    // 1. Receptionist - PC Only (à¤®à¥‹à¤¬à¤¾à¤ˆà¤²à¤µà¤° à¤°à¤¿à¤¸à¥‡à¤ªà¥à¤¶à¤¨ à¤²à¥‰à¤—à¤¿à¤¨ à¤ªà¥à¤°à¤¤à¤¿à¤¬à¤‚à¤§à¤¿à¤¤)
+    if (r.includes("reception")) return devType === "PC";
     
-    // 2. Strict Device Checks
-    if (n.includes("ashwini")) {
-      return devType === "Mobile"; 
+    // 2. à¤¦à¥‹à¤¨à¥à¤¹à¥€ à¤®à¥à¤–à¥à¤¯ à¤¡à¥‰à¤•à¥à¤Ÿà¤°à¥à¤¸ (Dr. Hrishikesh & Dr. Ashwini) PC à¤†à¤£à¤¿ Mobile à¤¦à¥‹à¤¨à¥à¤¹à¥€à¤µà¤° à¤…à¤§à¤¿à¤•à¥ƒà¤¤
+    if (n.includes("hrishikesh") || n.includes("ashwini") || r.includes("dentist") || r.includes("doctor") || r.includes("admin")) {
+      return true;
     }
-    
-    // 3. Main Dentist
-    if (n.includes("hrishikesh") || r.includes("dentist")) return true;
 
     return false;
   };
@@ -3174,8 +3196,12 @@ export function LiveSessionSecurity() {
             try {
               sessionStorage.clear();
               localStorage.removeItem("clinic_user_session");
+              localStorage.removeItem("clinic_active_patient_id");
+              localStorage.removeItem("clinic_patients_data");
+              localStorage.removeItem("clinic_bills_data");
+              localStorage.removeItem("clinic_clinical_records_data");
             } catch {}
-            window.location.reload();
+            window.location.href = "/";
             return;
           }
           // If the server previously marked this as unauthorized, enforce it
@@ -4232,10 +4258,26 @@ export function RvgAutoBridge({ patientId, patientName }: { patientId?: string, 
 
         const { error } = await supabase.storage
           .from("clinic-assets")
-          .upload(fileName, newestFile);
+          .upload(fileName, newestFile, { upsert: true });
 
         if (error) {
           throw error;
+        }
+
+        const { data: pubData } = supabase.storage.from("clinic-assets").getPublicUrl(fileName);
+        if (pubData?.publicUrl && patientId) {
+          const d = new Date();
+          const todayIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          await supabase.from("reports").upsert({
+            id: `rep_rvg_${Date.now()}`,
+            patient_id: String(patientId),
+            patient_name: patientName || "Patient",
+            report_type: "IOPA Digital X-Ray (RVG)",
+            date: todayIso,
+            file_url: pubData.publicUrl,
+            notes: `Auto-synced from RVG sensor (${newestFile.name})`,
+          });
+          window.dispatchEvent(new Event("clinic_reports_updated"));
         }
 
         // à¤®à¥‡à¤®à¤°à¥€ à¤²à¥€à¤• à¤Ÿà¤¾à¤³à¤£à¥à¤¯à¤¾à¤¸à¤¾à¤ à¥€ à¤œà¥à¤¨à¤¾ URL à¤¨à¤·à¥à¤Ÿ à¤•à¤°à¥‚à¤¨ à¤¨à¤µà¥€à¤¨ à¤¤à¤¯à¤¾à¤° à¤•à¤°à¤£à¥‡
@@ -7602,7 +7644,7 @@ export async function upsertBillToCloud(bill: BillRecord): Promise<void> {
 
   await syncGuard.runSafeSync(`bill_${payload.id}`, async () => {
     try {
-      const { error } = await supabase.from("bills").upsert(payload);
+      const { error } = await supabase.from("bills").upsert(payload, { onConflict: "id" });
       if (error) {
         addToSyncQueue("bills", payload);
       }
@@ -8324,8 +8366,9 @@ export function getSameDayRecordId<T extends { id: string; patientId: string; da
   patientId: string
 ): string | null {
   if (!patientId || !Array.isArray(records)) return null;
-  const todayIso = new Date().toISOString().split("T")[0];
-  const todayLocale = new Date().toLocaleDateString("en-IN");
+  const d = new Date();
+  const todayIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const todayLocale = d.toLocaleDateString("en-IN");
 
   const existing = records.find((r) => {
     if (!r || String(r.patientId) !== String(patientId)) return false;
@@ -9241,6 +9284,31 @@ export function initializeClinicRealtimeSync(onUpdateCallback?: (table: string) 
       await syncWorkdoneFromCloud();
       window.dispatchEvent(new Event("clinic_workdone_updated"));
       if (onUpdateCallback) onUpdateCallback("workdone");
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "clinical_records" }, async () => {
+      await syncClinicalRecordsFromCloud();
+      window.dispatchEvent(new Event("clinic_clinical_records_changed"));
+      if (onUpdateCallback) onUpdateCallback("clinical_records");
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "prescriptions" }, async () => {
+      await syncPrescriptionsFromCloud();
+      window.dispatchEvent(new Event("clinic_prescriptions_updated"));
+      if (onUpdateCallback) onUpdateCallback("prescriptions");
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "treatment_plans" }, async () => {
+      await syncTreatmentPlansFromCloud();
+      window.dispatchEvent(new Event("clinic_treatment_plans_updated"));
+      if (onUpdateCallback) onUpdateCallback("treatment_plans");
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "reports" }, async () => {
+      await syncReportsFromCloud();
+      window.dispatchEvent(new Event("clinic_reports_updated"));
+      if (onUpdateCallback) onUpdateCallback("reports");
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "episodes" }, async () => {
+      await syncEpisodesFromCloud();
+      window.dispatchEvent(new Event("clinic_episodes_updated"));
+      if (onUpdateCallback) onUpdateCallback("episodes");
     });
 
   channel.subscribe();

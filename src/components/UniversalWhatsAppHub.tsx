@@ -274,18 +274,15 @@ export const directLaunchClinicWhatsApp = async (
 
   // 🛡️ FINANCIAL SECURITY FIX: NEVER trust client-side extraData for balances.
   // ALWAYS force a fresh live fetch from Supabase to guarantee ledger accuracy.
-  if (typeKey === "due_reminder") {
-    try {
-      const { data: bills, error } = await supabase
-        .from("clinic_bills")
-        .select("balanceDue")
-        .eq("patientId", patient.id)
-        .neq("status", "Cancelled");
-
+  let liveDue = 0;
+if (typeKey === "due_reminder") {
+  try {
+    const { data: bills, error } = await supabase
+        .from("bills")
+        .select("balance_due")
+        .eq("patient_id", patient.id);
       if (!error && bills && bills.length > 0) {
-        // 🛡️ SQA FINANCIAL FIX: Enforced strict 2-decimal rounding to prevent IEEE 754 float precision corruption causing UPI gateway rejections
-        const liveDue = bills.reduce((sum, b) => sum + (Number(b.balanceDue) || 0), 0);
-        secureExtraData.balanceDue = Number(liveDue.toFixed(2));
+        liveDue = bills.reduce((acc, b: any) => acc + (Number(b.balance_due ?? b.balanceDue) || 0), 0);
       }
     } catch (err) {
       console.error("Ledger sync error:", err);

@@ -66,7 +66,7 @@ function PublicViewDossierPage() {
         // २. क्लिनिकल एक्झामिनेशन, रिपोर्ट्स, प्रिस्क्रिप्शन आणि बिल्स आणणे
         const [examRes, repRes, rxRes, workRes, billRes] = await Promise.all([
           supabase.from("clinical_records").select("*").eq("patient_id", actualPatId).order("created_at", { ascending: false }).limit(1),
-          supabase.from("patient_reports").select("*").eq("patient_id", actualPatId),
+          supabase.from("reports").select("*").eq("patient_id", actualPatId),
           supabase.from("prescriptions").select("*").eq("patient_id", actualPatId),
           supabase.from("workdone").select("*").eq("patient_id", actualPatId),
           supabase.from("bills").select("*").eq("patient_id", actualPatId),
