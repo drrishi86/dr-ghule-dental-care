@@ -404,9 +404,9 @@ export function ExpensesView() {
       alert("Please fill in title and amount.");
       return;
     }
-    const recDate = date
-      ? new Date(date).toLocaleDateString("en-GB")
-      : new Date().toLocaleDateString("en-GB");
+    const dNow = new Date();
+    const localTodayIso = `${dNow.getFullYear()}-${String(dNow.getMonth() + 1).padStart(2, "0")}-${String(dNow.getDate()).padStart(2, "0")}`;
+    const recDate = date || localTodayIso;
     const numAmount = parseFloat(amount) || 0;
     const expRecipient = recipient || "Vendor / Staff";
     const recordId = editingExpenseId || `exp-${Date.now()}`;

@@ -2313,7 +2313,7 @@ function BillingClientOnly() {
                     {showUpiQr && dynamicUpiQrUrl && (
                       <div className="mb-3 p-3 bg-white rounded-xl border border-emerald-200 flex flex-col items-center justify-center space-y-1 shadow-2xs">
                         <span className="text-[10px] font-extrabold text-emerald-800 uppercase">
-                          Scan to Pay ₹{paymentTodayNum > 0 ? paymentTodayNum : outstandingBalanceAfterToday}
+                          Scan to Pay ₹{(paymentTodayNum > 0 ? paymentTodayNum : maxAllowablePayment).toLocaleString("en-IN")}
                         </span>
                         <img src={dynamicUpiQrUrl} alt="Clinic UPI QR" className="size-32 object-contain" />
                         <span className="text-[9px] font-mono text-slate-500">{CLINIC_UPI_ID}</span>

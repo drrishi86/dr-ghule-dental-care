@@ -1834,8 +1834,10 @@ export async function upsertPrescriptionToCloud(rx: PrescriptionRecord): Promise
   try {
     const { error } = await supabase.from("prescriptions").upsert({
       id: rx.id,
+      episode_id: rx.episodeId || null,
       patient_id: rx.patientId,
       patient_name: rx.patientName || "",
+      registration_id: rx.registrationId || "",
       date: rx.date,
       items: rx.items || [],
       instructions: rx.instructions || "",
@@ -1958,12 +1960,13 @@ export async function syncWorkdoneFromCloud(): Promise<WorkdoneItem[]> {
   try {
     const { data, error } = await supabase
       .from("workdone")
-      .select("id, patient_id, patient_name, registration_id, date, procedure_done, tooth_no, clinical_notes, next_appointment_date, next_appointment_slot, status, performed_by, created_at")
+      .select("id, episode_id, patient_id, patient_name, registration_id, date, procedure_done, tooth_no, clinical_notes, next_appointment_date, next_appointment_slot, status, performed_by, created_at")
       .order("created_at", { ascending: false })
       .limit(1000);
     if (!error && data) {
       const formatted: WorkdoneItem[] = data.map((d: any) => ({
         id: d.id,
+        episodeId: d.episode_id || d.episodeId || undefined,
         patientId: d.patient_id || "",
         patientName: d.patient_name || "",
         registrationId: d.registration_id || "",
@@ -1995,6 +1998,7 @@ export async function upsertWorkdoneToCloud(item: WorkdoneItem): Promise<void> {
   try {
     const { error } = await supabase.from("workdone").upsert({
       id: item.id,
+      episode_id: item.episodeId || null,
       patient_id: item.patientId,
       patient_name: item.patientName || "",
       registration_id: item.registrationId || "",
@@ -2002,8 +2006,8 @@ export async function upsertWorkdoneToCloud(item: WorkdoneItem): Promise<void> {
       procedure_done: item.procedureDone || "",
       tooth_no: item.toothNo || "General",
       clinical_notes: item.clinicalNotes || "",
-      next_appointment_date: item.nextAppointmentDate || "",
-      next_appointment_slot: item.nextAppointmentSlot || "",
+      next_appointment_date: item.nextAppointmentDate || null,
+      next_appointment_slot: item.nextAppointmentSlot || null,
       status: item.status || "Completed",
       performed_by: item.performedBy || "Dr. Hrishikesh Ghule",
     });

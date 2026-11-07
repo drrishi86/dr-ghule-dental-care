@@ -1246,7 +1246,7 @@ function WorkdoneClientOnly() {
     const promises = labOrderRows.map(row => {
       let compiledNotes = row.labNotes || "";
       // जुना कोणताही टॅग काढून फक्त सध्या निवडलेला एकच टॅग लावणे
-      compiledNotes = compiledNotes.replace(/\[Units:\s*(SPLINTED\vert{}SEPARATE)\]/gi, "").trim();
+      compiledNotes = compiledNotes.replace(/\[Units:\s*(SPLINTED|SEPARATE)\]/gi, "").trim();
       const isMulti = (row.toothNo || "").includes(",") || (row.toothNo || "").includes("-") || (row.toothNo || "").trim().length > 2;
       if (isMulti) {
         const choiceTag = row.splintChoice === "Separate" ? "[Units: SEPARATE]" : "[Units: SPLINTED]";

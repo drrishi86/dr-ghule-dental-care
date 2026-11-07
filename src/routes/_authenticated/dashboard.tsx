@@ -77,7 +77,7 @@ const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const EXPENSES_STORAGE_KEY = "clinic_expenses_data";
 const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
 const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
-const CLINIC_UPI_ID = "9067801333@upi";
+const CLINIC_UPI_ID = "9067801333@okbizaxis";
 const CLINIC_NAME_UPI = "Dr Ghule Dental Care";
 
 function parseClinicDate(rawDate?: string, fallbackIso?: string): Date | null {

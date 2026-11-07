@@ -88,7 +88,7 @@ export function PublicViewPassbookPage() {
           const { data: rxData } = await supabase
             .from("prescriptions")
             .select("*")
-            .or(`patient_id.eq.${resolvedId},registration_id.eq.${regId}`)
+            .eq("patient_id", resolvedId)
             .order("date", { ascending: false })
             .limit(1);
 

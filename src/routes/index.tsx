@@ -59,6 +59,7 @@ export function LoginPage() {
         name: "Dr. Hrishikesh Ghule",
         role: "dentist" as const,
       };
+      sessionStorage.setItem("clinic_portal_unlocked", "true");
       setCurrentUserSession(doctorUser);
       localStorage.setItem("clinic_session", JSON.stringify(doctorUser));
       localStorage.setItem("clinic_user_session", JSON.stringify(doctorUser));
@@ -68,6 +69,7 @@ export function LoginPage() {
         name: "Clinic Reception Desk",
         role: "receptionist" as const,
       };
+      sessionStorage.setItem("clinic_portal_unlocked", "true");
       setCurrentUserSession(receptionistUser);
       localStorage.setItem("clinic_session", JSON.stringify(receptionistUser));
       localStorage.setItem("clinic_user_session", JSON.stringify(receptionistUser));
@@ -136,7 +138,7 @@ export function LoginPage() {
 
             {error && (
               <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-[11px] text-red-600 font-semibold text-center">
-                Invalid login credentials. Please enter ADMIN123.
+                Invalid email or access credentials. Authorized clinic staff only.
               </div>
             )}
 

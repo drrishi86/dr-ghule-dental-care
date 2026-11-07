@@ -73,7 +73,7 @@ const BILLS_STORAGE_KEY = "clinic_bills_data";
 const PATIENT_WEIGHTS_KEY = "clinic_patient_weights_data";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
-const CLINIC_UPI_ID = "9067801333@upi";
+const CLINIC_UPI_ID = "9067801333@okbizaxis";
 const CLINIC_NAME_UPI = "Dr Ghule Dental Care";
 
 export function RegistrationPage() {

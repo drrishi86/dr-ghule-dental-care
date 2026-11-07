@@ -157,13 +157,15 @@ export function AnalysisPage() {
     "collection" | "procedureMatrix" | "fyComparison" | "clinical" | "dues" | "cashClose" | "all"
   >("collection");
   const [periodMode, setPeriodMode] = useState<"month" | "financialYear">("month");
-  const [selectedMonthKey, setSelectedMonthKey] = useState<string>(() =>
-    new Date().toISOString().substring(0, 7)
-  );
+  const [selectedMonthKey, setSelectedMonthKey] = useState<string>(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  });
   const [selectedFY, setSelectedFY] = useState<string>("2026-2027");
-  const [cashCloseDate, setCashCloseDate] = useState<string>(() =>
-    new Date().toISOString().split("T")[0]
-  );
+  const [cashCloseDate, setCashCloseDate] = useState<string>(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  });
   const [loading, setLoading] = useState(true);
 
   // Print Modal State & Section-wise checkmark toggles
