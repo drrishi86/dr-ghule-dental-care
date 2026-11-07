@@ -5175,10 +5175,10 @@ export function RvgAutoBridge({ patientId, patientName }: { patientId?: string, 
             id: `rep_rvg_${Date.now()}`,
             patient_id: String(patientId),
             patient_name: patientName || "Patient",
-            report_type: "IOPA Digital X-Ray (RVG)",
+            report_type: "IOPA",
             date: todayIso,
-            file_url: pubData.publicUrl,
-            notes: `Auto-synced from RVG sensor (${newestFile.name})`,
+            file_urls: [pubData.publicUrl],
+            notes: `[IOPA]: Auto-synced from RVG sensor (${newestFile.name})`,
           });
           window.dispatchEvent(new Event("clinic_reports_updated"));
         }
@@ -6072,7 +6072,11 @@ export function UniversalWhatsAppHub({
       alert("à¤…à¤µà¥ˆà¤§ à¤®à¥‹à¤¬à¤¾à¤ˆà¤² à¤¨à¤‚à¤¬à¤°! à¤•à¥ƒà¤ªà¤¯à¤¾ à¤°à¥à¤—à¥à¤£à¤¾à¤šà¤¾ à¥§à¥¦ à¤…à¤‚à¤•à¥€ à¤®à¥‹à¤¬à¤¾à¤ˆà¤² à¤¨à¤‚à¤¬à¤° à¤¤à¤ªà¤¾à¤¸à¤¾.");
       return;
     }
-    const encoded = encodeURIComponent(rawMessage.trim());
+    let safeText = rawMessage.trim();
+    if (safeText.length > 1800) {
+      safeText = safeText.substring(0, 1800) + "...\n\n[Note truncated due to length. Contact clinic for full report]";
+    }
+    const encoded = encodeURIComponent(safeText);
     const waUrl = `https://wa.me/91${cleanMobile}?text=${encoded}`;
     recordAutomaticDispatch(typeKey);
     window.open(waUrl, "_blank", "noopener,noreferrer");
@@ -16626,11 +16630,33 @@ function PublicViewDossierPage() {
           supabase.from("bills").select("*").eq("patient_id", actualPatId),
         ]);
 
-        if (examRes.data && examRes.data.length > 0) setExam(examRes.data[0]);
-        if (repRes.data) setReports(repRes.data);
-        if (rxRes.data) setPrescriptions(rxRes.data);
-        if (workRes.data) setWorkdone(workRes.data);
-        if (billRes.data) setBills(billRes.data);
+        if (examRes.data && examRes.data.length > 0) {
+          setExam(examRes.data[0]);
+        } else {
+          try {
+            const localExams = JSON.parse(localStorage.getItem("clinic_clinical_records_data") || "[]");
+            const foundExam = localExams.find((r: any) => String(r.patientId || r.patient_id) === String(actualPatId));
+            if (foundExam) setExam(foundExam);
+          } catch {}
+        }
+        if (repRes.data && repRes.data.length > 0) setReports(repRes.data);
+        if (rxRes.data && rxRes.data.length > 0) {
+          setPrescriptions(rxRes.data);
+        } else {
+          try {
+            const localRx = JSON.parse(localStorage.getItem("clinic_prescriptions_data") || "[]");
+            setPrescriptions(localRx.filter((r: any) => String(r.patientId || r.patient_id) === String(actualPatId)));
+          } catch {}
+        }
+        if (workRes.data && workRes.data.length > 0) {
+          setWorkdone(workRes.data);
+        } else {
+          try {
+            const localWd = JSON.parse(localStorage.getItem("clinic_workdone_data") || "[]");
+            setWorkdone(localWd.filter((w: any) => String(w.patientId || w.patient_id) === String(actualPatId)));
+          } catch {}
+        }
+        if (billRes.data && billRes.data.length > 0) setBills(billRes.data);
 
       } catch (err: any) {
         setErrorMsg("à¤¡à¥‡à¤Ÿà¤¾ à¤²à¥‹à¤¡ à¤•à¤°à¤¤à¤¾à¤¨à¤¾ à¤¤à¤¾à¤‚à¤¤à¥à¤°à¤¿à¤• à¤¤à¥à¤°à¥à¤Ÿà¥€ à¤†à¤²à¥€.");
@@ -18252,9 +18278,32 @@ function ClinicCloudSyncBadge() {
     }
   };
 
+  const flushPendingQueue = async () => {
+    if (!navigator.onLine) return;
+    try {
+      const qRaw = localStorage.getItem("clinic_pending_sync_queue");
+      if (!qRaw) return;
+      const queue: any[] = JSON.parse(qRaw);
+      if (!Array.isArray(queue) || queue.length === 0) return;
+      setSyncState("syncing");
+      const { supabase } = await import("../lib/supabase");
+      const remaining: any[] = [];
+      for (const item of queue) {
+        if (item?.table && item?.payload) {
+          const { error } = await supabase.from(item.table).upsert(item.payload);
+          if (error) remaining.push(item);
+        }
+      }
+      localStorage.setItem("clinic_pending_sync_queue", JSON.stringify(remaining));
+      checkQueue();
+    } catch {
+      checkQueue();
+    }
+  };
+
   useEffect(() => {
     checkQueue();
-    const handleOnline = () => { checkQueue(); window.dispatchEvent(new Event("clinic_network_online")); };
+    const handleOnline = () => { flushPendingQueue(); window.dispatchEvent(new Event("clinic_network_online")); };
     const handleOffline = () => setSyncState("offline");
     const handleSyncing = () => {
       setSyncState("syncing");
@@ -18300,7 +18349,7 @@ function ClinicCloudSyncBadge() {
       )}
       {syncState === "pending" && (
         <button 
-          onClick={() => { setSyncState("syncing"); window.dispatchEvent(new Event("clinic_network_online")); }}
+          onClick={() => { flushPendingQueue(); window.dispatchEvent(new Event("clinic_network_online")); }}
           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50/90 border border-indigo-300 text-indigo-800 text-[10px] font-bold shadow-2xs backdrop-blur-xs cursor-pointer hover:bg-indigo-100 transition-colors"
           title="Click to force sync pending records to cloud"
         >
@@ -26002,7 +26051,8 @@ function ClinicalRecordsWrapper() {
 
 function getSameDayClinicalRecordId(records: ClinicalRecord[], patientId: string): string | null {
   if (!patientId || !Array.isArray(records)) return null;
-  const todayStr = new Date().toISOString().split("T")[0];
+  const d = new Date();
+  const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const existing = records.find((r) => String(r.patientId) === String(patientId) && r.date === todayStr);
   return existing ? existing.id : null;
 }
@@ -26417,8 +26467,6 @@ function ClinicalRecordsClientOnly() {
     const targetLabel = (pillLabelForCount || cleanPhrase).trim().toLowerCase();
 
     if (!currentText || !currentText.trim()) {
-      // à¤ªà¤¹à¤¿à¤²à¥€à¤š à¤µà¥‡à¤³: à¤ªà¤¿à¤² à¤¸à¤¿à¤²à¥‡à¤•à¥à¤Ÿ à¤à¤¾à¤²à¥€ (SELECT) -> à¤«à¤•à¥à¤¤ à¤‡à¤¥à¥‡à¤š +à¥§ à¤•à¤¾à¤Šà¤‚à¤Ÿ à¤µà¤¾à¤¢à¥‡à¤²
-      recordPillClick(targetLabel);
       setter(cleanPhrase);
       return;
     }
@@ -33616,10 +33664,10 @@ export function DashboardView() {
   const [collectionPeriod, setCollectionPeriod] = useState<"daily" | "weekly" | "monthly">("daily");
   
   const todayObj = new Date();
-  const todayStr = todayObj.toISOString().slice(0, 10);
+  const todayStr = `${todayObj.getFullYear()}-${String(todayObj.getMonth() + 1).padStart(2, "0")}-${String(todayObj.getDate()).padStart(2, "0")}`;
   const tomorrowObj = new Date(todayObj);
   tomorrowObj.setDate(tomorrowObj.getDate() + 1);
-  const tomorrowStr = tomorrowObj.toISOString().slice(0, 10);
+  const tomorrowStr = `${tomorrowObj.getFullYear()}-${String(tomorrowObj.getMonth() + 1).padStart(2, "0")}-${String(tomorrowObj.getDate()).padStart(2, "0")}`;
   
   const [calMonth, setCalMonth] = useState(todayObj.getMonth());
   const [calYear, setCalYear] = useState(todayObj.getFullYear());
@@ -49897,7 +49945,8 @@ export interface LocalTreatmentPlanRecord {
 
 function getSameDayTreatmentPlanId(plans: LocalTreatmentPlanRecord[], patientId: string): string | null {
   if (!patientId) return null;
-  const todayStr = new Date().toISOString().split("T")[0];
+  const d = new Date();
+  const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const existing = plans.find(
     (p) => String(p.patientId) === String(patientId) && p.date === todayStr
   );
@@ -50878,9 +50927,13 @@ function TreatmentPlanClientOnly() {
       
       const updatedPatients = patients.map((p) => {
         if (String(p.id) === String(patId)) {
-          const consult = (p as any).isComplimentary ? 0 : (Number((p as any).consultationFee) || 200);
-          const iopa = Number((p as any).iopaCharges) || 0;
-          const totalCharges = Number(consult) + Number(iopa) + Number(effectiveTreatmentCharge);
+          const consult = (p as any).isComplimentary || (p as any).waiveConsultation ? 0 : (Number((p as any).consultationFee) ?? 200);
+          const iopa = (p as any).waiveIopa ? 0 : (Number((p as any).iopaCharges) || 0);
+          // ðŸ›¡ï¸ SQA FINANCIAL LEDGER SYNC FIX: Sum other episodes' treatment plans so multi-episode historical charges are never wiped out
+          const otherPlansCost = treatmentPlans
+            .filter((tp) => String(tp.patientId) === String(patId) && tp.id !== planId && (currentEpisodeId ? tp.episodeId !== currentEpisodeId : false))
+            .reduce((sum, tp) => sum + (Number(tp.patientPreferredFinalCost ?? tp.finalTreatmentCost ?? 0)), 0);
+          const totalCharges = Number(consult) + Number(iopa) + Number(otherPlansCost) + Number(effectiveTreatmentCharge);
           const totalPaid = Number((p as any).totalPaid) || 0;
           const outstandingBalance = Math.max(0, totalCharges - totalPaid);
 

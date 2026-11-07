@@ -115,8 +115,13 @@ export function ExpensesView() {
     voucherId: string;
   } | null>(null);
 
+  const getLocalTodayIso = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+
   // Form Fields
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => getLocalTodayIso());
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("Purchases");
   const [recipient, setRecipient] = useState("");
@@ -372,7 +377,7 @@ export function ExpensesView() {
 
   const openNewExpenseModal = (prefillCat?: string) => {
     setEditingExpenseId(null);
-    setDate(new Date().toISOString().slice(0, 10));
+    setDate(getLocalTodayIso());
     setTitle("");
     setCategory(prefillCat || "Purchases");
     setRecipient("");

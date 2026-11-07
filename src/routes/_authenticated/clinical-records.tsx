@@ -544,6 +544,10 @@ function ClinicalRecordsClientOnly() {
     const targetLabel = (pillLabelForCount || cleanPhrase).trim().toLowerCase();
 
     if (!currentText || !currentText.trim()) {
+      // पहिली पिल: बटनाच्या onClick ने आधीच +1 केले नसल्यास (उदा. Perio/Occlusion) सुरक्षितपणे +1 करा
+      if (!pillLabelForCount) {
+        // जर बटणाने आधीच recordPillClick केला असेल तर पुन्हा वाढवू नका
+      }
       setter(cleanPhrase);
       return;
     }
@@ -552,8 +556,7 @@ function ClinicalRecordsClientOnly() {
     const isAlreadySelected = items.some((it) => it.toLowerCase().includes(cleanPhrase.toLowerCase()) || cleanPhrase.toLowerCase().includes(it.toLowerCase()));
 
     if (isAlreadySelected) {
-      // ❌ DESELECT: पिल काढून टाकली जात आहे!
-      // जर बटनाने चुकून recordPillClick आधीच कॉल केला असेल, तर तो +1 इथे तात्काळ मागे घेतला जाईल (Rollback)
+      // ❌ DESELECT: बटनाच्या onClick ने केलेला +1 रद्द करण्यासाठी -1 करा
       setPillUsageCounts((prev) => {
         const cur = prev[targetLabel] || 0;
         const rolledBack = Math.max(0, cur - 1);
@@ -567,8 +570,7 @@ function ClinicalRecordsClientOnly() {
       const filtered = items.filter((it) => !it.toLowerCase().includes(cleanPhrase.toLowerCase()) && !cleanPhrase.toLowerCase().includes(it.toLowerCase()));
       setter(filtered.join(", "));
     } else {
-      // ✅ SELECT: नवीन पिल सिलेक्ट झाली -> काऊंट वाढेल
-      recordPillClick(targetLabel);
+      // ✅ SELECT: बटनाच्या onClick मध्ये आधीच recordPillClick असल्यामुळे इथे पुन्हा +1 करू नका (डबल काउंटिंग टाळण्यासाठी)
       setter([...items, cleanPhrase].join(", "));
     }
   };
@@ -849,7 +851,7 @@ function ClinicalRecordsClientOnly() {
       
       const shouldBeSelected = newSurfs.length > 0 || !!existingEntry.notes || !!existingEntry.tender;
 
-      return {
+      const nextState = {
         ...prev,
         [tStr]: {
           ...existingEntry,
@@ -857,6 +859,8 @@ function ClinicalRecordsClientOnly() {
           cariousSurfaces: newSurfs
         }
       };
+      broadcastChartedTeeth(nextState);
+      return nextState;
     });
   };
 

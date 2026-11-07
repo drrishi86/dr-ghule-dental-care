@@ -79,7 +79,14 @@ export function RetentionAnalyticsDashboard() {
           } else {
             const pData = patients?.find((p: any) => p.id === pid);
             if (pData) {
-              const estimatedLoss = 5000;
+              let realPlanEstimate = 0;
+              try {
+                const rawPlans = localStorage.getItem("clinic_treatment_plans_data");
+                const localPlans = rawPlans ? JSON.parse(rawPlans) : [];
+                const matchedPlan = localPlans.find((tp: any) => String(tp.patientId || tp.patient_id) === String(pid));
+                realPlanEstimate = Number(matchedPlan?.patientPreferredFinalCost ?? matchedPlan?.finalTreatmentCost ?? matchedPlan?.estimatedTotal ?? 0);
+              } catch {}
+              const estimatedLoss = realPlanEstimate > 0 ? realPlanEstimate : 5000;
               lostRev += estimatedLoss;
               
               dropoutList.push({

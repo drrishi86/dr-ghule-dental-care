@@ -422,7 +422,10 @@ export function ReportsPage() {
     }
 
     const reportId = editingReportId || `rep_${Date.now()}`;
-    const safeDate = new Date().toISOString().split("T")[0] || "";
+    const dNow = new Date();
+    const localTodayIso = `${dNow.getFullYear()}-${String(dNow.getMonth() + 1).padStart(2, "0")}-${String(dNow.getDate()).padStart(2, "0")}`;
+    const existingRepObj = reports.find((r) => r.id === reportId);
+    const safeDate = existingRepObj?.date || localTodayIso;
     const newReport: PatientReport = {
       id: reportId,
       episodeId: currentEpisodeId || undefined,

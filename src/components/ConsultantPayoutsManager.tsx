@@ -35,9 +35,14 @@ export function ConsultantPayoutsManager() {
       supabase.from("treatment_plans").select("*")
     ]);
 
-    if (workdoneRes.error) throw workdoneRes.error;
-    const workdone = workdoneRes.data || [];
-    const plans = plansRes.data || [];
+    const localWdRaw = typeof window !== "undefined" ? localStorage.getItem("clinic_workdone_data") : null;
+    const localPlansRaw = typeof window !== "undefined" ? localStorage.getItem("clinic_treatment_plans_data") : null;
+    const workdone = (workdoneRes.data && workdoneRes.data.length > 0)
+      ? workdoneRes.data
+      : (localWdRaw ? JSON.parse(localWdRaw) : []);
+    const plans = (plansRes.data && plansRes.data.length > 0)
+      ? plansRes.data
+      : (localPlansRaw ? JSON.parse(localPlansRaw) : []);
 
     // ३. रेकॉर्ड्सवरून डॉक्टरांचे केसेस आणि खरी रेव्हेन्यू कॅल्क्युलेट करणे
     const docStats: Record<string, { cases: number; revenue: number }> = {};

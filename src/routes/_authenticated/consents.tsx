@@ -714,7 +714,10 @@ export function ConsentsPage() {
 
       const dynamicTitle = activeElectronicTemplates.map((t) => t.name).join(" + ") || "Informed Consent";
       const consentId = editingConsentId || `consent_${Date.now()}`;
-      const safeDate = new Date().toISOString().split("T")[0] || "";
+      const dNow = new Date();
+      const localTodayIso = `${dNow.getFullYear()}-${String(dNow.getMonth() + 1).padStart(2, "0")}-${String(dNow.getDate()).padStart(2, "0")}`;
+      const existingConsentObj = consents.find((c) => c.id === consentId);
+      const safeDate = existingConsentObj?.date || localTodayIso;
 
       const newConsent: any = {
         id: consentId,

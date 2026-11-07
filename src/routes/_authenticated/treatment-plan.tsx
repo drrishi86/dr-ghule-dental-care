@@ -1036,7 +1036,10 @@ function TreatmentPlanClientOnly() {
       localStorage.setItem(PROCEDURES_MASTER_KEY, JSON.stringify(updatedMaster));
 
       const planId = editingPlanId || `plan_${Date.now()}`;
-      const todayIso = new Date().toISOString().split("T")[0];
+      const dNow = new Date();
+      const localTodayIso = `${dNow.getFullYear()}-${String(dNow.getMonth() + 1).padStart(2, "0")}-${String(dNow.getDate()).padStart(2, "0")}`;
+      const existingPlanObj = treatmentPlans.find((tp) => tp.id === planId);
+      const todayIso = existingPlanObj?.date || localTodayIso;
 
       const newPlan: LocalTreatmentPlanRecord = {
         id: planId,
