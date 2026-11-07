@@ -66,11 +66,22 @@ export function RetentionAnalyticsDashboard() {
         patientJourneys[pid].push((a.visit_type || "").toLowerCase());
       });
 
+      let localWorkdoneList: any[] = [];
+      try {
+        const rawWd = localStorage.getItem("clinic_workdone_data");
+        localWorkdoneList = rawWd ? JSON.parse(rawWd) : [];
+      } catch {}
+
       // Analyze each patient's journey
       Object.keys(patientJourneys).forEach((pid) => {
         const visits = patientJourneys[pid];
-        const hadConsultation = visits.some(v => v.includes("consultation") || v.includes("exam"));
-        const hadTreatment = visits.some(v => v.includes("treatment") || v.includes("rct") || v.includes("follow-up"));
+        const hadConsultation = visits.some(v => v.includes("consultation") || v.includes("exam") || v.includes("checkup"));
+        const hasWorkdoneRecord = localWorkdoneList.some((w: any) => String(w.patientId || w.patient_id) === String(pid));
+        const hadTreatment = hasWorkdoneRecord || visits.some(v =>
+          v.includes("treatment") || v.includes("rct") || v.includes("follow") ||
+          v.includes("scaling") || v.includes("extraction") || v.includes("crown") ||
+          v.includes("implant") || v.includes("filling") || v.includes("surgery") || v.includes("recall")
+        );
 
         if (hadConsultation) {
           consults++;

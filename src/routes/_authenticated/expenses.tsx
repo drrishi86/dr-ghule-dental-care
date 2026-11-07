@@ -391,7 +391,18 @@ export function ExpensesView() {
 
   const openEditExpense = (item: ExpenseEntry) => {
     setEditingExpenseId(item.id);
-    setDate(item.date ? item.date.split("/").reverse().join("-") : new Date().toISOString().slice(0, 10));
+    let normalizedDate = getLocalTodayIso();
+    if (item.date) {
+      const parts = item.date.trim().split(/[\/\-]/);
+      if (parts.length === 3) {
+        if (parts[0].length === 4) {
+          normalizedDate = `${parts[0]}-${parts[1].padStart(2, "0")}-${parts[2].padStart(2, "0")}`;
+        } else {
+          normalizedDate = `${parts[2]}-${parts[1].padStart(2, "0")}-${parts[0].padStart(2, "0")}`;
+        }
+      }
+    }
+    setDate(normalizedDate);
     setTitle(item.description);
     setCategory(item.category);
     setRecipient(item.recipient || "");
@@ -484,7 +495,7 @@ export function ExpensesView() {
       role: newStaffRole.trim() || "Clinic Staff",
       monthlySalary: Number(newStaffSalary) || 0,
       contactNumber: newStaffContact.trim() || "",
-      joiningDate: new Date().toISOString().slice(0, 10),
+      joiningDate: getLocalTodayIso(),
     };
     const updated = [...staffList, newStaff];
     setStaffList(updated);

@@ -119,7 +119,7 @@ export function PublicViewPassbookPage() {
             const { data: recData } = await supabase
               .from("receipts")
               .select("*")
-              .eq("bill_no", billNo)
+              .or(`bill_no.eq.${billNo},patient_id.eq.${resolvedId}`)
               .order("date", { ascending: true });
             if (recData) setReceipts(recData);
           } else {
@@ -390,13 +390,13 @@ export function PublicViewPassbookPage() {
             <div className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200">
               <span className="text-[10px] text-slate-400 font-bold uppercase block">एकूण खर्च</span>
               <strong className="text-xs font-mono font-extrabold text-slate-900 block mt-0.5">
-                ₹{Number(bill?.total_amount ?? bill?.totalAmount ?? 0).toLocaleString("en-IN")}
+                ₹{Number(bill?.total_amount ?? bill?.totalAmount ?? patient?.total_charges ?? patient?.totalCharges ?? 0).toLocaleString("en-IN")}
               </strong>
             </div>
             <div className="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200">
               <span className="text-[10px] text-emerald-700 font-bold uppercase block">जमा रक्कम</span>
               <strong className="text-xs font-mono font-extrabold text-emerald-800 block mt-0.5">
-                ₹{Number(bill?.paid_amount ?? bill?.paidAmount ?? 0).toLocaleString("en-IN")}
+                ₹{Number(bill?.paid_amount ?? bill?.paidAmount ?? patient?.total_paid ?? patient?.totalPaid ?? 0).toLocaleString("en-IN")}
               </strong>
             </div>
             <div className={`p-2.5 rounded-2xl border ${balDue > 0 ? "bg-rose-50 border-rose-200" : "bg-emerald-50 border-emerald-200"}`}>

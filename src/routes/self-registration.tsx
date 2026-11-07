@@ -28,7 +28,8 @@ export function SelfRegistrationPage() {
       setAge("");
       return;
     }
-    const birthDate = new Date(val);
+    const parts = val.split("-").map(Number);
+    const birthDate = parts.length === 3 ? new Date(parts[0], parts[1] - 1, parts[2]) : new Date(val);
     const today = new Date();
     let calculatedAge = today.getFullYear() - birthDate.getFullYear();
     const m = today.getMonth() - birthDate.getMonth();
@@ -40,6 +41,7 @@ export function SelfRegistrationPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     if (!firstName.trim() || !lastName.trim()) {
       alert("कृपया नाव आणि आडनाव प्रविष्ट करा.");
       return;

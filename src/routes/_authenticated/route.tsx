@@ -357,7 +357,8 @@ export function AuthenticatedLayout() {
         "/analysis",
         "/consents",
       ];
-      if (dentistOnlyPaths.includes(currentPath)) {
+      const normalizedPath = currentPath.replace(/\/+$/, "") || "/";
+      if (dentistOnlyPaths.some((p) => normalizedPath === p || normalizedPath.startsWith(`${p}/`))) {
         navigate({ to: "/dashboard" });
       }
     }

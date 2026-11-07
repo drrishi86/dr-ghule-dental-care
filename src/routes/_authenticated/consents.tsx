@@ -570,14 +570,22 @@ export function ConsentsPage() {
     setActivePatientId(consent.patientId);
     setCurrentEpisodeId(consent.episodeId || null);
 
+    const storedKeys = (consent as any).customFields?.templateKeys;
     const storedItems = (consent as any).customFields?.treatmentItems || [];
     if (storedItems.length > 0) {
       setLiveTreatmentItems(storedItems);
       setLiveTotalCost(storedItems.reduce((acc: number, it: any) => acc + (Number(it.cost) || 0), 0));
-      const autoDetected = detectRequiredConsentForms(storedItems);
-      setSelectedTemplateKeys(autoDetected.map((t) => t.id));
+      if (Array.isArray(storedKeys) && storedKeys.length > 0) {
+        setSelectedTemplateKeys(storedKeys);
+      } else {
+        const autoDetected = detectRequiredConsentForms(storedItems);
+        setSelectedTemplateKeys(autoDetected.map((t) => t.id));
+      }
     } else {
       refreshActiveTreatmentItems(consent.patientId);
+      if (Array.isArray(storedKeys) && storedKeys.length > 0) {
+        setSelectedTemplateKeys(storedKeys);
+      }
     }
 
     const extraSigns = (consent as any).customFields?.signatures || {};
@@ -1464,8 +1472,10 @@ export function ConsentsPage() {
                 };
                 const totalCost = storedItems.reduce((acc, it) => acc + (Number(it.cost) || 0), 0);
                 
-                // संबंधित फॉर्म्स ओळखणे
-                const activeTemplates = detectRequiredConsentForms(storedItems);
+                // संबंधित फॉर्म्स ओळखणे (डॉक्टरांनी निवडलेले templateKeys प्राधान्याने वापरणे)
+                const storedTemplateKeys: string[] = (viewingConsent as any).customFields?.templateKeys || [];
+                const manualTemplates = storedTemplateKeys.map((k) => CONSENT_TEMPLATES[k]).filter(Boolean);
+                const activeTemplates = manualTemplates.length > 0 ? manualTemplates : detectRequiredConsentForms(storedItems);
 
                 return (
                   <div className="max-w-3xl mx-auto bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-slate-200 space-y-6 print:w-full print:max-w-none print:shadow-none print:border-none print:p-0">

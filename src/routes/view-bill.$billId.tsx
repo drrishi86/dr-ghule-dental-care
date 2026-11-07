@@ -169,13 +169,16 @@ function PublicViewBillPage() {
   }
 
   const billTot = Number(bill.totalAmount || 0);
-  const paidTot = Number(bill.paidAmount || 0);
-  const balDue = Number(bill.balanceDue || 0);
+  const receiptsSum = receiptsList.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+  const paidTot = Math.max(Number(bill.paidAmount || 0), receiptsSum);
+  const balDue = bill.balanceDue !== undefined && receiptsSum <= Number(bill.paidAmount || 0)
+    ? Math.max(0, Number(bill.balanceDue || 0))
+    : Math.max(0, billTot - paidTot);
   const billDiscount = Number(bill.discount || 0);
   const isSettled = balDue <= 0;
   const billItems = Array.isArray(bill.items) ? bill.items : [];
 
-  const upiPayLink = `upi://pay?pa=${CLINIC_UPI_ID}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${balDue}&cu=INR&tn=${encodeURIComponent(`${bill.registrationId}-${bill.billNo}`)}`;
+  const upiPayLink = `upi://pay?pa=${CLINIC_UPI_ID}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${Math.max(0, balDue)}&cu=INR&tn=${encodeURIComponent(`${bill.registrationId}-${bill.billNo}`)}`;
 
   return (
     <div className="min-h-screen bg-slate-100/70 p-2 sm:p-6 font-sans text-xs print:p-0 print:bg-white">

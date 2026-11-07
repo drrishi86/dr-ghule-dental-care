@@ -560,11 +560,16 @@ function ClinicalRecordsClientOnly() {
     const isAlreadySelected = items.some((it) => it.toLowerCase().includes(cleanPhrase.toLowerCase()) || cleanPhrase.toLowerCase().includes(it.toLowerCase()));
 
     if (isAlreadySelected) {
-      // âŒ DESELECT: à¤¬à¤Ÿà¤¨à¤¾à¤šà¥à¤¯à¤¾ onClick à¤¨à¥‡ à¤•à¥‡à¤²à¥‡à¤²à¤¾ +1 à¤°à¤¦à¥à¤¦ à¤•à¤°à¤£à¥à¤¯à¤¾à¤¸à¤¾à¤ à¥€ -1 à¤•à¤°à¤¾
+      // âŒ DESELECT: pill.text à¤µà¤°à¥‚à¤¨ à¤®à¥‚à¤³ pill.label à¤¶à¥‹à¤§à¤£à¥‡ à¤†à¤£à¤¿ à¤¸à¤¿à¤²à¥‡à¤•à¥à¤Ÿà¤šà¤¾ +1 à¤µ à¤¡à¥€-à¤¸à¤¿à¤²à¥‡à¤•à¥à¤Ÿ à¤•à¥à¤²à¤¿à¤•à¤šà¤¾ +1 à¤…à¤¸à¥‡ à¤¦à¥‹à¤¨à¥à¤¹à¥€ (-2) à¤®à¤¾à¤—à¥‡ à¤˜à¥‡à¤£à¥‡
+      const allObjectPills = [...ccPills, ...hopiPills, ...pastDentalPills, ...extraoralPills, ...softTissuePills, ...habitsPills];
+      const matchedPillObj = allObjectPills.find((p) => p.text.trim().toLowerCase() === cleanPhrase.toLowerCase());
+      const resolvedKey = matchedPillObj ? matchedPillObj.label.trim().toLowerCase() : targetLabel;
+      const decrementBy = matchedPillObj ? 2 : 1;
+
       setPillUsageCounts((prev) => {
-        const cur = prev[targetLabel] || 0;
-        const rolledBack = Math.max(0, cur - 1);
-        const updated = { ...prev, [targetLabel]: rolledBack };
+        const cur = prev[resolvedKey] || 0;
+        const rolledBack = Math.max(0, cur - decrementBy);
+        const updated = { ...prev, [resolvedKey]: rolledBack };
         try {
           localStorage.setItem(PILL_USAGE_COUNTS_KEY, JSON.stringify(updated));
         } catch {}
@@ -1280,7 +1285,9 @@ function ClinicalRecordsClientOnly() {
 
     const recordId = editingRecordId || `rec_${Date.now()}`;
     const originalRecord = records.find(r => r.id === editingRecordId);
-    const recordDate = originalRecord ? originalRecord.date : new Date().toISOString().split("T")[0];
+    const dNow = new Date();
+    const localTodayIso = `${dNow.getFullYear()}-${String(dNow.getMonth() + 1).padStart(2, "0")}-${String(dNow.getDate()).padStart(2, "0")}`;
+    const recordDate = originalRecord ? originalRecord.date : localTodayIso;
 
     const currentChartedTeeth = Object.keys(odontogramData || {})
       .filter((k) => odontogramData[k]?.selected)
@@ -5853,10 +5860,11 @@ ${liveDossierUrl}`;
 
                     {targetBills.length > 0 ? (
                       targetBills.map((b, i) => {
-                        const billConsult = Number(b.consultationFee ?? (b as any).consultation_fee ?? 200);
+                        const billConsult = Number(b.consultationFee ?? (b as any).consultation_fee ?? 0);
                         const billIopa = Number(b.iopaFee ?? (b as any).iopa_fee ?? 0);
-                        const billTxGross = Number(b.treatmentsTotal ?? (b as any).treatments_total ?? 0);
-                        const grossTotal = (billTxGross > 0 ? billTxGross : (Number(b.totalAmount || 0) + Number(b.discount || 0) - billConsult - billIopa)) + billConsult + billIopa;
+                        const rawTxGross = Number(b.treatmentsTotal ?? (b as any).treatments_total ?? 0);
+                        const billTxGross = rawTxGross > 0 ? rawTxGross : Math.max(0, Number(b.totalAmount || 0) + Number(b.discount || 0) - billConsult - billIopa);
+                        const grossTotal = billTxGross + billConsult + billIopa;
                         const billDiscount = Number(b.discount || 0);
                         const billFinal = Number(b.totalAmount || b.finalAmount || (grossTotal - billDiscount));
                         const billPaid = Number(b.paidAmount || (b as any).paid_amount || 0);
@@ -6475,8 +6483,12 @@ export function ConsentsPage() {
   // ðŸŒŸ à¤¦à¥‹à¤¨à¥à¤¹à¥€ à¤¡à¥‰à¤•à¥à¤Ÿà¤°à¤¾à¤‚à¤šà¥€ à¤¸à¤¹à¥€ à¤¸à¥à¤µà¤¤à¤‚à¤¤à¥à¤°à¤ªà¤£à¥‡ à¤•à¥à¤°à¥‰à¤ª à¤•à¤°à¥‚à¤¨ à¤•à¥…à¤¨à¤µà¥à¤¹à¤¾à¤¸à¤µà¤° à¤†à¤£à¤£à¥‡
   // ðŸŒŸ à¤¦à¥‹à¤¨à¥à¤¹à¥€ à¤¡à¥‰à¤•à¥à¤Ÿà¤°à¤¾à¤‚à¤šà¥€ à¤¸à¤¹à¥€ à¤…à¤šà¥‚à¤• à¤…à¤²à¤¾à¤ˆà¤¨ à¤•à¤°à¥‚à¤¨ à¤•à¥…à¤¨à¤µà¥à¤¹à¤¾à¤¸à¤µà¤° à¤†à¤£à¤£à¥‡ (à¤¦à¥‹à¤¨à¥à¤¹à¥€ à¤«à¤¾à¤ˆà¤² à¤¨à¤¾à¤µà¤¾à¤‚à¤šà¥€ à¤–à¤¾à¤¤à¥à¤°à¥€)
   const loadDoctorPresetSignature = (doctor: "dr_hrishikesh" | "dr_ashwini") => {
-    setActiveSignRole("doctor");
     const canvas = canvasRef.current;
+    if (canvas && activeSignRole !== "doctor" && !isCanvasBlank(canvas)) {
+      const currentCanvasData = canvas.toDataURL("image/png");
+      setSignatures((prev) => ({ ...prev, [activeSignRole]: currentCanvasData }));
+    }
+    setActiveSignRole("doctor");
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
@@ -8003,8 +8015,10 @@ export function DashboardView() {
       const patId = String(p.id);
       const patBill = bills.find((b) => String(b.patientId) === patId);
       const isComp = Boolean((p as any).isComplimentary);
-      const consultCharge = isComp ? 0 : Number(patBill?.consultationFee ?? (p as any).consultationFee ?? 200);
-      const iopaCharge = isComp ? 0 : Number(patBill?.iopaFee ?? (p as any).iopaCharges ?? 0);
+      const waiveConsult = isComp || Boolean((p as any).waiveConsultation);
+      const waiveIopa = isComp || Boolean((p as any).waiveIopa);
+      const consultCharge = waiveConsult ? 0 : Number(patBill?.consultationFee ?? (p as any).consultationFee ?? 200);
+      const iopaCharge = waiveIopa ? 0 : Number(patBill?.iopaFee ?? (p as any).iopaCharges ?? 0);
       const patReceipts = receipts
         .filter((r) => String(r.patientId || r.patient_id) === patId)
         .sort((a, b) => {
@@ -9922,7 +9936,7 @@ export function ExpensesView() {
     const advanceTaken = getStaffAdvanceForMonth(staff.name, m);
     const netSalaryPayable = Math.max(0, staff.monthlySalary - advanceTaken);
     setEditingExpenseId(null);
-    setDate(new Date().toISOString().slice(0, 10));
+    setDate(getLocalTodayIso());
     setTitle(`Monthly Salary for ${m} - ${staff.name}`);
     setCategory("Salary of staff");
     setRecipient(staff.name);
@@ -9936,7 +9950,7 @@ export function ExpensesView() {
 
   const recordAdvanceForStaff = (staff: StaffMember, m: string) => {
     setEditingExpenseId(null);
-    setDate(new Date().toISOString().slice(0, 10));
+    setDate(getLocalTodayIso());
     setTitle(`Mid-Month Salary Advance for ${m} - ${staff.name}`);
     setCategory("Salary Advance");
     setRecipient(staff.name);
@@ -15872,10 +15886,11 @@ export default function PatientDossierPage() {
                           <p className="text-xs text-slate-400 py-4 font-medium">No invoices generated for this patient.</p>
                         ) : (
                           bills.map((b) => {
-                            const billConsult = Number(b.consultationFee ?? (b as any).consultation_fee ?? 200);
+                            const billConsult = Number(b.consultationFee ?? (b as any).consultation_fee ?? 0);
                             const billIopa = Number(b.iopaFee ?? (b as any).iopa_fee ?? 0);
-                            const billTxGross = Number(b.treatmentsTotal ?? (b as any).treatments_total ?? 0);
-                            const grossTotal = (billTxGross > 0 ? billTxGross : (Number(b.totalAmount || 0) + Number(b.discount || 0) - billConsult - billIopa)) + billConsult + billIopa;
+                            const rawTxGross = Number(b.treatmentsTotal ?? (b as any).treatments_total ?? 0);
+                            const billTxGross = rawTxGross > 0 ? rawTxGross : Math.max(0, Number(b.totalAmount || 0) + Number(b.discount || 0) - billConsult - billIopa);
+                            const grossTotal = billTxGross + billConsult + billIopa;
                             const billDiscount = Number(b.discount || 0);
                             const billFinal = Number(b.totalAmount || b.finalAmount || (grossTotal - billDiscount));
                             const billPaid = Number(b.paidAmount || (b as any).paid_amount || 0);
