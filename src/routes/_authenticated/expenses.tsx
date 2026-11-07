@@ -575,7 +575,7 @@ export function ExpensesView() {
     const advanceTaken = getStaffAdvanceForMonth(staff.name, m);
     const netSalaryPayable = Math.max(0, staff.monthlySalary - advanceTaken);
     setEditingExpenseId(null);
-    setDate(new Date().toISOString().slice(0, 10));
+    setDate(getLocalTodayIso());
     setTitle(`Monthly Salary for ${m} - ${staff.name}`);
     setCategory("Salary of staff");
     setRecipient(staff.name);
@@ -589,7 +589,7 @@ export function ExpensesView() {
 
   const recordAdvanceForStaff = (staff: StaffMember, m: string) => {
     setEditingExpenseId(null);
-    setDate(new Date().toISOString().slice(0, 10));
+    setDate(getLocalTodayIso());
     setTitle(`Mid-Month Salary Advance for ${m} - ${staff.name}`);
     setCategory("Salary Advance");
     setRecipient(staff.name);

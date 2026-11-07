@@ -367,8 +367,10 @@ export function DashboardView() {
       const patId = String(p.id);
       const patBill = bills.find((b) => String(b.patientId) === patId);
       const isComp = Boolean((p as any).isComplimentary);
-      const consultCharge = isComp ? 0 : Number(patBill?.consultationFee ?? (p as any).consultationFee ?? 200);
-      const iopaCharge = isComp ? 0 : Number(patBill?.iopaFee ?? (p as any).iopaCharges ?? 0);
+      const waiveConsult = isComp || Boolean((p as any).waiveConsultation);
+      const waiveIopa = isComp || Boolean((p as any).waiveIopa);
+      const consultCharge = waiveConsult ? 0 : Number(patBill?.consultationFee ?? (p as any).consultationFee ?? 200);
+      const iopaCharge = waiveIopa ? 0 : Number(patBill?.iopaFee ?? (p as any).iopaCharges ?? 0);
       const patReceipts = receipts
         .filter((r) => String(r.patientId || r.patient_id) === patId)
         .sort((a, b) => {

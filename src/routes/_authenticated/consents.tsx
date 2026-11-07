@@ -467,8 +467,12 @@ export function ConsentsPage() {
   // 🌟 दोन्ही डॉक्टरांची सही स्वतंत्रपणे क्रॉप करून कॅनव्हासवर आणणे
   // 🌟 दोन्ही डॉक्टरांची सही अचूक अलाईन करून कॅनव्हासवर आणणे (दोन्ही फाईल नावांची खात्री)
   const loadDoctorPresetSignature = (doctor: "dr_hrishikesh" | "dr_ashwini") => {
-    setActiveSignRole("doctor");
     const canvas = canvasRef.current;
+    if (canvas && activeSignRole !== "doctor" && !isCanvasBlank(canvas)) {
+      const currentCanvasData = canvas.toDataURL("image/png");
+      setSignatures((prev) => ({ ...prev, [activeSignRole]: currentCanvasData }));
+    }
+    setActiveSignRole("doctor");
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;

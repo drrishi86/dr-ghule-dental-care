@@ -180,7 +180,7 @@ ${financeSection}
 ${liveBillUrl}
 
 📲 *Pay Instantly via UPI / GPay / PhonePe:*
-upi://pay?pa=${UPI_ID}&pn=Dr%20Ghule%20Dental%20Care&am=${balanceDue}&cu=INR&tn=${regId}-${billNo}
+upi://pay?pa=${UPI_ID}&pn=Dr%20Ghule%20Dental%20Care&am=${Math.max(0, balanceDue)}&cu=INR&tn=${regId}-${billNo}
 (UPI ID: ${UPI_ID})
 
 _Thank you for choosing Dr. Ghule Dental Care!_

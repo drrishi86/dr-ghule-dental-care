@@ -91,6 +91,7 @@ export function LiveSessionSecurity() {
             alert("Security Notice: This active device access was revoked by clinic admin.");
             try {
               sessionStorage.clear();
+              localStorage.removeItem("clinic_session");
               localStorage.removeItem("clinic_user_session");
               localStorage.removeItem("clinic_active_patient_id");
               localStorage.removeItem("clinic_patients_data");

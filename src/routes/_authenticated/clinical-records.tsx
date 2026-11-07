@@ -556,11 +556,16 @@ function ClinicalRecordsClientOnly() {
     const isAlreadySelected = items.some((it) => it.toLowerCase().includes(cleanPhrase.toLowerCase()) || cleanPhrase.toLowerCase().includes(it.toLowerCase()));
 
     if (isAlreadySelected) {
-      // ❌ DESELECT: बटनाच्या onClick ने केलेला +1 रद्द करण्यासाठी -1 करा
+      // ❌ DESELECT: pill.text वरून मूळ pill.label शोधणे आणि सिलेक्टचा +1 व डी-सिलेक्ट क्लिकचा +1 असे दोन्ही (-2) मागे घेणे
+      const allObjectPills = [...ccPills, ...hopiPills, ...pastDentalPills, ...extraoralPills, ...softTissuePills, ...habitsPills];
+      const matchedPillObj = allObjectPills.find((p) => p.text.trim().toLowerCase() === cleanPhrase.toLowerCase());
+      const resolvedKey = matchedPillObj ? matchedPillObj.label.trim().toLowerCase() : targetLabel;
+      const decrementBy = matchedPillObj ? 2 : 1;
+
       setPillUsageCounts((prev) => {
-        const cur = prev[targetLabel] || 0;
-        const rolledBack = Math.max(0, cur - 1);
-        const updated = { ...prev, [targetLabel]: rolledBack };
+        const cur = prev[resolvedKey] || 0;
+        const rolledBack = Math.max(0, cur - decrementBy);
+        const updated = { ...prev, [resolvedKey]: rolledBack };
         try {
           localStorage.setItem(PILL_USAGE_COUNTS_KEY, JSON.stringify(updated));
         } catch {}
@@ -1276,7 +1281,9 @@ function ClinicalRecordsClientOnly() {
 
     const recordId = editingRecordId || `rec_${Date.now()}`;
     const originalRecord = records.find(r => r.id === editingRecordId);
-    const recordDate = originalRecord ? originalRecord.date : new Date().toISOString().split("T")[0];
+    const dNow = new Date();
+    const localTodayIso = `${dNow.getFullYear()}-${String(dNow.getMonth() + 1).padStart(2, "0")}-${String(dNow.getDate()).padStart(2, "0")}`;
+    const recordDate = originalRecord ? originalRecord.date : localTodayIso;
 
     const currentChartedTeeth = Object.keys(odontogramData || {})
       .filter((k) => odontogramData[k]?.selected)

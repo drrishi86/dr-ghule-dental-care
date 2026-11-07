@@ -1200,10 +1200,11 @@ ${liveDossierUrl}`;
 
                     {targetBills.length > 0 ? (
                       targetBills.map((b, i) => {
-                        const billConsult = Number(b.consultationFee ?? (b as any).consultation_fee ?? 200);
+                        const billConsult = Number(b.consultationFee ?? (b as any).consultation_fee ?? 0);
                         const billIopa = Number(b.iopaFee ?? (b as any).iopa_fee ?? 0);
-                        const billTxGross = Number(b.treatmentsTotal ?? (b as any).treatments_total ?? 0);
-                        const grossTotal = (billTxGross > 0 ? billTxGross : (Number(b.totalAmount || 0) + Number(b.discount || 0) - billConsult - billIopa)) + billConsult + billIopa;
+                        const rawTxGross = Number(b.treatmentsTotal ?? (b as any).treatments_total ?? 0);
+                        const billTxGross = rawTxGross > 0 ? rawTxGross : Math.max(0, Number(b.totalAmount || 0) + Number(b.discount || 0) - billConsult - billIopa);
+                        const grossTotal = billTxGross + billConsult + billIopa;
                         const billDiscount = Number(b.discount || 0);
                         const billFinal = Number(b.totalAmount || b.finalAmount || (grossTotal - billDiscount));
                         const billPaid = Number(b.paidAmount || (b as any).paid_amount || 0);

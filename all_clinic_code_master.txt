@@ -1954,9 +1954,14 @@ export function ConsultantPayoutsManager() {
       supabase.from("treatment_plans").select("*")
     ]);
 
-    if (workdoneRes.error) throw workdoneRes.error;
-    const workdone = workdoneRes.data || [];
-    const plans = plansRes.data || [];
+    const localWdRaw = typeof window !== "undefined" ? localStorage.getItem("clinic_workdone_data") : null;
+    const localPlansRaw = typeof window !== "undefined" ? localStorage.getItem("clinic_treatment_plans_data") : null;
+    const workdone = (workdoneRes.data && workdoneRes.data.length > 0)
+      ? workdoneRes.data
+      : (localWdRaw ? JSON.parse(localWdRaw) : []);
+    const plans = (plansRes.data && plansRes.data.length > 0)
+      ? plansRes.data
+      : (localPlansRaw ? JSON.parse(localPlansRaw) : []);
 
     // à¥©. à¤°à¥‡à¤•à¥‰à¤°à¥à¤¡à¥à¤¸à¤µà¤°à¥‚à¤¨ à¤¡à¥‰à¤•à¥à¤Ÿà¤°à¤¾à¤‚à¤šà¥‡ à¤•à¥‡à¤¸à¥‡à¤¸ à¤†à¤£à¤¿ à¤–à¤°à¥€ à¤°à¥‡à¤µà¥à¤¹à¥‡à¤¨à¥à¤¯à¥‚ à¤•à¥…à¤²à¥à¤•à¥à¤¯à¥à¤²à¥‡à¤Ÿ à¤•à¤°à¤£à¥‡
     const docStats: Record<string, { cases: number; revenue: number }> = {};
@@ -4950,7 +4955,14 @@ export function RetentionAnalyticsDashboard() {
           } else {
             const pData = patients?.find((p: any) => p.id === pid);
             if (pData) {
-              const estimatedLoss = 5000;
+              let realPlanEstimate = 0;
+              try {
+                const rawPlans = localStorage.getItem("clinic_treatment_plans_data");
+                const localPlans = rawPlans ? JSON.parse(rawPlans) : [];
+                const matchedPlan = localPlans.find((tp: any) => String(tp.patientId || tp.patient_id) === String(pid));
+                realPlanEstimate = Number(matchedPlan?.patientPreferredFinalCost ?? matchedPlan?.finalTreatmentCost ?? matchedPlan?.estimatedTotal ?? 0);
+              } catch {}
+              const estimatedLoss = realPlanEstimate > 0 ? realPlanEstimate : 5000;
               lostRev += estimatedLoss;
               
               dropoutList.push({
@@ -26467,6 +26479,10 @@ function ClinicalRecordsClientOnly() {
     const targetLabel = (pillLabelForCount || cleanPhrase).trim().toLowerCase();
 
     if (!currentText || !currentText.trim()) {
+      // à¤ªà¤¹à¤¿à¤²à¥€ à¤ªà¤¿à¤²: à¤¬à¤Ÿà¤¨à¤¾à¤šà¥à¤¯à¤¾ onClick à¤¨à¥‡ à¤†à¤§à¥€à¤š +1 à¤•à¥‡à¤²à¥‡ à¤¨à¤¸à¤²à¥à¤¯à¤¾à¤¸ (à¤‰à¤¦à¤¾. Perio/Occlusion) à¤¸à¥à¤°à¤•à¥à¤·à¤¿à¤¤à¤ªà¤£à¥‡ +1 à¤•à¤°à¤¾
+      if (!pillLabelForCount) {
+        // à¤œà¤° à¤¬à¤Ÿà¤£à¤¾à¤¨à¥‡ à¤†à¤§à¥€à¤š recordPillClick à¤•à¥‡à¤²à¤¾ à¤…à¤¸à¥‡à¤² à¤¤à¤° à¤ªà¥à¤¨à¥à¤¹à¤¾ à¤µà¤¾à¤¢à¤µà¥‚ à¤¨à¤•à¤¾
+      }
       setter(cleanPhrase);
       return;
     }
@@ -26475,8 +26491,7 @@ function ClinicalRecordsClientOnly() {
     const isAlreadySelected = items.some((it) => it.toLowerCase().includes(cleanPhrase.toLowerCase()) || cleanPhrase.toLowerCase().includes(it.toLowerCase()));
 
     if (isAlreadySelected) {
-      // âŒ DESELECT: à¤ªà¤¿à¤² à¤•à¤¾à¤¢à¥‚à¤¨ à¤Ÿà¤¾à¤•à¤²à¥€ à¤œà¤¾à¤¤ à¤†à¤¹à¥‡!
-      // à¤œà¤° à¤¬à¤Ÿà¤¨à¤¾à¤¨à¥‡ à¤šà¥à¤•à¥‚à¤¨ recordPillClick à¤†à¤§à¥€à¤š à¤•à¥‰à¤² à¤•à¥‡à¤²à¤¾ à¤…à¤¸à¥‡à¤², à¤¤à¤° à¤¤à¥‹ +1 à¤‡à¤¥à¥‡ à¤¤à¤¾à¤¤à¥à¤•à¤¾à¤³ à¤®à¤¾à¤—à¥‡ à¤˜à¥‡à¤¤à¤²à¤¾ à¤œà¤¾à¤ˆà¤² (Rollback)
+      // âŒ DESELECT: à¤¬à¤Ÿà¤¨à¤¾à¤šà¥à¤¯à¤¾ onClick à¤¨à¥‡ à¤•à¥‡à¤²à¥‡à¤²à¤¾ +1 à¤°à¤¦à¥à¤¦ à¤•à¤°à¤£à¥à¤¯à¤¾à¤¸à¤¾à¤ à¥€ -1 à¤•à¤°à¤¾
       setPillUsageCounts((prev) => {
         const cur = prev[targetLabel] || 0;
         const rolledBack = Math.max(0, cur - 1);
@@ -26490,8 +26505,7 @@ function ClinicalRecordsClientOnly() {
       const filtered = items.filter((it) => !it.toLowerCase().includes(cleanPhrase.toLowerCase()) && !cleanPhrase.toLowerCase().includes(it.toLowerCase()));
       setter(filtered.join(", "));
     } else {
-      // âœ… SELECT: à¤¨à¤µà¥€à¤¨ à¤ªà¤¿à¤² à¤¸à¤¿à¤²à¥‡à¤•à¥à¤Ÿ à¤à¤¾à¤²à¥€ -> à¤•à¤¾à¤Šà¤‚à¤Ÿ à¤µà¤¾à¤¢à¥‡à¤²
-      recordPillClick(targetLabel);
+      // âœ… SELECT: à¤¬à¤Ÿà¤¨à¤¾à¤šà¥à¤¯à¤¾ onClick à¤®à¤§à¥à¤¯à¥‡ à¤†à¤§à¥€à¤š recordPillClick à¤…à¤¸à¤²à¥à¤¯à¤¾à¤®à¥à¤³à¥‡ à¤‡à¤¥à¥‡ à¤ªà¥à¤¨à¥à¤¹à¤¾ +1 à¤•à¤°à¥‚ à¤¨à¤•à¤¾ (à¤¡à¤¬à¤² à¤•à¤¾à¤‰à¤‚à¤Ÿà¤¿à¤‚à¤— à¤Ÿà¤¾à¤³à¤£à¥à¤¯à¤¾à¤¸à¤¾à¤ à¥€)
       setter([...items, cleanPhrase].join(", "));
     }
   };
@@ -26772,7 +26786,7 @@ function ClinicalRecordsClientOnly() {
       
       const shouldBeSelected = newSurfs.length > 0 || !!existingEntry.notes || !!existingEntry.tender;
 
-      return {
+      const nextState = {
         ...prev,
         [tStr]: {
           ...existingEntry,
@@ -26780,6 +26794,8 @@ function ClinicalRecordsClientOnly() {
           cariousSurfaces: newSurfs
         }
       };
+      broadcastChartedTeeth(nextState);
+      return nextState;
     });
   };
 
@@ -32637,7 +32653,10 @@ export function ConsentsPage() {
 
       const dynamicTitle = activeElectronicTemplates.map((t) => t.name).join(" + ") || "Informed Consent";
       const consentId = editingConsentId || `consent_${Date.now()}`;
-      const safeDate = new Date().toISOString().split("T")[0] || "";
+      const dNow = new Date();
+      const localTodayIso = `${dNow.getFullYear()}-${String(dNow.getMonth() + 1).padStart(2, "0")}-${String(dNow.getDate()).padStart(2, "0")}`;
+      const existingConsentObj = consents.find((c) => c.id === consentId);
+      const safeDate = existingConsentObj?.date || localTodayIso;
 
       const newConsent: any = {
         id: consentId,
@@ -35374,8 +35393,13 @@ export function ExpensesView() {
     voucherId: string;
   } | null>(null);
 
+  const getLocalTodayIso = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+
   // Form Fields
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => getLocalTodayIso());
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("Purchases");
   const [recipient, setRecipient] = useState("");
@@ -35631,7 +35655,7 @@ export function ExpensesView() {
 
   const openNewExpenseModal = (prefillCat?: string) => {
     setEditingExpenseId(null);
-    setDate(new Date().toISOString().slice(0, 10));
+    setDate(getLocalTodayIso());
     setTitle("");
     setCategory(prefillCat || "Purchases");
     setRecipient("");
@@ -47956,7 +47980,10 @@ export function ReportsPage() {
     }
 
     const reportId = editingReportId || `rep_${Date.now()}`;
-    const safeDate = new Date().toISOString().split("T")[0] || "";
+    const dNow = new Date();
+    const localTodayIso = `${dNow.getFullYear()}-${String(dNow.getMonth() + 1).padStart(2, "0")}-${String(dNow.getDate()).padStart(2, "0")}`;
+    const existingRepObj = reports.find((r) => r.id === reportId);
+    const safeDate = existingRepObj?.date || localTodayIso;
     const newReport: PatientReport = {
       id: reportId,
       episodeId: currentEpisodeId || undefined,
@@ -50833,7 +50860,10 @@ function TreatmentPlanClientOnly() {
       localStorage.setItem(PROCEDURES_MASTER_KEY, JSON.stringify(updatedMaster));
 
       const planId = editingPlanId || `plan_${Date.now()}`;
-      const todayIso = new Date().toISOString().split("T")[0];
+      const dNow = new Date();
+      const localTodayIso = `${dNow.getFullYear()}-${String(dNow.getMonth() + 1).padStart(2, "0")}-${String(dNow.getDate()).padStart(2, "0")}`;
+      const existingPlanObj = treatmentPlans.find((tp) => tp.id === planId);
+      const todayIso = existingPlanObj?.date || localTodayIso;
 
       const newPlan: LocalTreatmentPlanRecord = {
         id: planId,
