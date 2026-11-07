@@ -116,10 +116,10 @@ export function DashboardView() {
   const [collectionPeriod, setCollectionPeriod] = useState<"daily" | "weekly" | "monthly">("daily");
   
   const todayObj = new Date();
-  const todayStr = todayObj.toISOString().slice(0, 10);
+  const todayStr = `${todayObj.getFullYear()}-${String(todayObj.getMonth() + 1).padStart(2, "0")}-${String(todayObj.getDate()).padStart(2, "0")}`;
   const tomorrowObj = new Date(todayObj);
   tomorrowObj.setDate(tomorrowObj.getDate() + 1);
-  const tomorrowStr = tomorrowObj.toISOString().slice(0, 10);
+  const tomorrowStr = `${tomorrowObj.getFullYear()}-${String(tomorrowObj.getMonth() + 1).padStart(2, "0")}-${String(tomorrowObj.getDate()).padStart(2, "0")}`;
   
   const [calMonth, setCalMonth] = useState(todayObj.getMonth());
   const [calYear, setCalYear] = useState(todayObj.getFullYear());

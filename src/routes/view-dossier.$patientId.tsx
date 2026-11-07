@@ -72,11 +72,33 @@ function PublicViewDossierPage() {
           supabase.from("bills").select("*").eq("patient_id", actualPatId),
         ]);
 
-        if (examRes.data && examRes.data.length > 0) setExam(examRes.data[0]);
-        if (repRes.data) setReports(repRes.data);
-        if (rxRes.data) setPrescriptions(rxRes.data);
-        if (workRes.data) setWorkdone(workRes.data);
-        if (billRes.data) setBills(billRes.data);
+        if (examRes.data && examRes.data.length > 0) {
+          setExam(examRes.data[0]);
+        } else {
+          try {
+            const localExams = JSON.parse(localStorage.getItem("clinic_clinical_records_data") || "[]");
+            const foundExam = localExams.find((r: any) => String(r.patientId || r.patient_id) === String(actualPatId));
+            if (foundExam) setExam(foundExam);
+          } catch {}
+        }
+        if (repRes.data && repRes.data.length > 0) setReports(repRes.data);
+        if (rxRes.data && rxRes.data.length > 0) {
+          setPrescriptions(rxRes.data);
+        } else {
+          try {
+            const localRx = JSON.parse(localStorage.getItem("clinic_prescriptions_data") || "[]");
+            setPrescriptions(localRx.filter((r: any) => String(r.patientId || r.patient_id) === String(actualPatId)));
+          } catch {}
+        }
+        if (workRes.data && workRes.data.length > 0) {
+          setWorkdone(workRes.data);
+        } else {
+          try {
+            const localWd = JSON.parse(localStorage.getItem("clinic_workdone_data") || "[]");
+            setWorkdone(localWd.filter((w: any) => String(w.patientId || w.patient_id) === String(actualPatId)));
+          } catch {}
+        }
+        if (billRes.data && billRes.data.length > 0) setBills(billRes.data);
 
       } catch (err: any) {
         setErrorMsg("डेटा लोड करताना तांत्रिक त्रुटी आली.");

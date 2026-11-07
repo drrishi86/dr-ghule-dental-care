@@ -128,7 +128,8 @@ function ClinicalRecordsWrapper() {
 
 function getSameDayClinicalRecordId(records: ClinicalRecord[], patientId: string): string | null {
   if (!patientId || !Array.isArray(records)) return null;
-  const todayStr = new Date().toISOString().split("T")[0];
+  const d = new Date();
+  const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const existing = records.find((r) => String(r.patientId) === String(patientId) && r.date === todayStr);
   return existing ? existing.id : null;
 }
@@ -543,8 +544,6 @@ function ClinicalRecordsClientOnly() {
     const targetLabel = (pillLabelForCount || cleanPhrase).trim().toLowerCase();
 
     if (!currentText || !currentText.trim()) {
-      // पहिलीच वेळ: पिल सिलेक्ट झाली (SELECT) -> फक्त इथेच +१ काऊंट वाढेल
-      recordPillClick(targetLabel);
       setter(cleanPhrase);
       return;
     }

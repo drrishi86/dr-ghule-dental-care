@@ -1978,8 +1978,44 @@ export function ConsultantPayoutsManager() {
       }
     });
 
-    // à¤¸à¥à¤Ÿà¥‡à¤Ÿ à¤…à¤ªà¤¡à¥‡à¤Ÿ à¤•à¤°à¤£à¥‡
-    // (à¤¤à¥à¤®à¤šà¥à¤¯à¤¾ à¤‰à¤°à¥à¤µà¤°à¤¿à¤¤ à¤¸à¥à¤Ÿà¥‡à¤Ÿ à¤²à¥‰à¤œà¤¿à¤•à¤¨à¥à¤¸à¤¾à¤° à¤ªà¥à¤¢à¥‡ à¤¡à¥‡à¤Ÿà¤¾ à¤¸à¥‡à¤Ÿ à¤•à¤°à¤¾à¤µà¤¾)
+    const { data: cloudPayoutRows } = await supabase.from("consultant_payouts").select("*");
+    (cloudPayoutRows || []).forEach((cp: any) => {
+      const cName = cp.consultant_name || cp.consultantName;
+      if (cName && !docStats[cName]) {
+        docStats[cName] = {
+          cases: 1,
+          revenue: Number(cp.total_treatment_fee || cp.totalTreatmentFee || 0),
+        };
+      }
+    });
+
+    const computedList: DoctorPayout[] = Object.entries(docStats).map(([docName, stat], idx) => {
+      const cleanName = docName.split(" (")[0].trim();
+      const matchedProfile = masterConsultants.find(
+        (mc) => mc.name.toLowerCase() === cleanName.toLowerCase() || docName.toLowerCase().includes(mc.name.toLowerCase())
+      );
+      const isFixed = matchedProfile?.payoutType === "fixed" || Boolean(matchedProfile?.fixedFee);
+      const rate = Number(matchedProfile?.defaultSharePercent ?? 35);
+      const fixedAmt = Number(matchedProfile?.fixedFee ?? 0);
+      const docShare = isFixed ? fixedAmt * stat.cases : Math.round((stat.revenue * rate) / 100);
+      const settledRow = (cloudPayoutRows || []).find(
+        (cp: any) => (cp.consultant_name === docName || cp.consultant_name === cleanName) && (cp.payment_status === "paid" || cp.payment_status === "settled")
+      );
+
+      return {
+        id: matchedProfile?.id || `doc_pay_${idx}`,
+        doctorName: cleanName,
+        specialty: matchedProfile?.specialty || "Visiting Specialist",
+        shareDisplay: isFixed ? `Fixed â‚¹${fixedAmt}` : `${rate}% Share`,
+        totalCases: stat.cases,
+        totalGenerated: stat.revenue,
+        doctorShare: docShare,
+        clinicShare: Math.max(0, stat.revenue - docShare),
+        isPaid: Boolean(settledRow),
+      };
+    });
+
+    setPayouts(computedList);
     setLoading(false);
   } catch (err) {
     console.error("Error fetching payout data:", err);
@@ -5885,6 +5921,7 @@ if (typeKey === "due_reminder") {
         .eq("patient_id", patient.id);
       if (!error && bills && bills.length > 0) {
         liveDue = bills.reduce((acc, b: any) => acc + (Number(b.balance_due ?? b.balanceDue) || 0), 0);
+        secureExtraData.balanceDue = liveDue;
       }
     } catch (err) {
       console.error("Ledger sync error:", err);
@@ -10388,6 +10425,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         setRole(staff.role);
         setStaffName(staff.name);
+        localStorage.setItem(
+          "clinic_session",
+          JSON.stringify({ name: staff.name || data.session.user.email || "Staff", role: staff.role })
+        );
       }
       setLoading(false);
     });
@@ -12410,6 +12451,7 @@ export async function syncBillsFromCloud(): Promise<BillRecord[]> {
     if (!error && data) {
       const formatted: BillRecord[] = data.map((d: any) => ({
         id: d.id,
+        episodeId: d.episode_id || undefined,
         billNo: d.bill_no,
         patientId: d.patient_id,
         patientName: d.patient_name,
@@ -12753,8 +12795,10 @@ export async function syncPrescriptionsFromCloud(): Promise<PrescriptionRecord[]
     if (!error && data && data.length > 0) {
       const formatted: PrescriptionRecord[] = data.map((d: any) => ({
         id: d.id,
+        episodeId: d.episode_id || d.episodeId || undefined,
         patientId: d.patient_id || "",
         patientName: d.patient_name || "",
+        registrationId: d.registration_id || undefined,
         date: d.date || "",
         items: d.items || [],
         instructions: d.instructions || "",
@@ -12779,8 +12823,10 @@ export async function upsertPrescriptionToCloud(rx: PrescriptionRecord): Promise
   try {
     const { error } = await supabase.from("prescriptions").upsert({
       id: rx.id,
+      episode_id: rx.episodeId || null,
       patient_id: rx.patientId,
       patient_name: rx.patientName || "",
+      registration_id: rx.registrationId || "",
       date: rx.date,
       items: rx.items || [],
       instructions: rx.instructions || "",
@@ -12903,12 +12949,13 @@ export async function syncWorkdoneFromCloud(): Promise<WorkdoneItem[]> {
   try {
     const { data, error } = await supabase
       .from("workdone")
-      .select("id, patient_id, patient_name, registration_id, date, procedure_done, tooth_no, clinical_notes, next_appointment_date, next_appointment_slot, status, performed_by, created_at")
+      .select("id, episode_id, patient_id, patient_name, registration_id, date, procedure_done, tooth_no, clinical_notes, next_appointment_date, next_appointment_slot, status, performed_by, created_at")
       .order("created_at", { ascending: false })
       .limit(1000);
     if (!error && data) {
       const formatted: WorkdoneItem[] = data.map((d: any) => ({
         id: d.id,
+        episodeId: d.episode_id || d.episodeId || undefined,
         patientId: d.patient_id || "",
         patientName: d.patient_name || "",
         registrationId: d.registration_id || "",
@@ -12940,6 +12987,7 @@ export async function upsertWorkdoneToCloud(item: WorkdoneItem): Promise<void> {
   try {
     const { error } = await supabase.from("workdone").upsert({
       id: item.id,
+      episode_id: item.episodeId || null,
       patient_id: item.patientId,
       patient_name: item.patientName || "",
       registration_id: item.registrationId || "",
@@ -12947,8 +12995,8 @@ export async function upsertWorkdoneToCloud(item: WorkdoneItem): Promise<void> {
       procedure_done: item.procedureDone || "",
       tooth_no: item.toothNo || "General",
       clinical_notes: item.clinicalNotes || "",
-      next_appointment_date: item.nextAppointmentDate || "",
-      next_appointment_slot: item.nextAppointmentSlot || "",
+      next_appointment_date: item.nextAppointmentDate || null,
+      next_appointment_slot: item.nextAppointmentSlot || null,
       status: item.status || "Completed",
       performed_by: item.performedBy || "Dr. Hrishikesh Ghule",
     });
@@ -13988,6 +14036,13 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
     keysToWipe.forEach((key) => {
       localStorage.removeItem(key);
       sessionStorage.removeItem(key);
+    });
+
+    // à¤¸à¤°à¥à¤µ à¤®à¤¹à¤¿à¤¨à¥à¤¯à¤¾à¤‚à¤šà¥‡ à¤¡à¤¾à¤¯à¤¨à¥…à¤®à¤¿à¤• à¤°à¤œà¤¿à¤¸à¥à¤Ÿà¥à¤°à¥‡à¤¶à¤¨ à¤•à¤¾à¤‰à¤‚à¤Ÿà¤°à¥à¤¸ (clinic_reg_counter_YYYY-MM) à¤¶à¥‚à¤¨à¥à¤¯à¤¾à¤µà¤° à¤°à¥€à¤¸à¥‡à¤Ÿ à¤•à¤°à¤£à¥‡
+    Object.keys(localStorage).forEach((k) => {
+      if (k.startsWith("clinic_reg_counter_")) {
+        localStorage.removeItem(k);
+      }
     });
 
     // à¥¨. à¤•à¥à¤²à¤¾à¤‰à¤¡ à¤¸à¤°à¥à¤µà¥à¤¹à¤°à¤µà¤°à¥€à¤² (Supabase Cloud) à¤¸à¤°à¥à¤µ à¤ªà¥‡à¤¶à¤‚à¤Ÿ à¤µ à¤•à¥à¤²à¤¿à¤¨à¤¿à¤•à¤² à¤Ÿà¥‡à¤¬à¤²à¥à¤¸ à¤°à¤¿à¤•à¤¾à¤®à¥‡ à¤•à¤°à¤£à¥‡
@@ -15660,6 +15715,7 @@ export function LoginPage() {
         name: "Dr. Hrishikesh Ghule",
         role: "dentist" as const,
       };
+      sessionStorage.setItem("clinic_portal_unlocked", "true");
       setCurrentUserSession(doctorUser);
       localStorage.setItem("clinic_session", JSON.stringify(doctorUser));
       localStorage.setItem("clinic_user_session", JSON.stringify(doctorUser));
@@ -15669,6 +15725,7 @@ export function LoginPage() {
         name: "Clinic Reception Desk",
         role: "receptionist" as const,
       };
+      sessionStorage.setItem("clinic_portal_unlocked", "true");
       setCurrentUserSession(receptionistUser);
       localStorage.setItem("clinic_session", JSON.stringify(receptionistUser));
       localStorage.setItem("clinic_user_session", JSON.stringify(receptionistUser));
@@ -15737,7 +15794,7 @@ export function LoginPage() {
 
             {error && (
               <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-[11px] text-red-600 font-semibold text-center">
-                Invalid login credentials. Please enter ADMIN123.
+                Invalid email or access credentials. Authorized clinic staff only.
               </div>
             )}
 
@@ -16894,7 +16951,7 @@ export function PublicViewPassbookPage() {
           const { data: rxData } = await supabase
             .from("prescriptions")
             .select("*")
-            .or(`patient_id.eq.${resolvedId},registration_id.eq.${regId}`)
+            .eq("patient_id", resolvedId)
             .order("date", { ascending: false })
             .limit(1);
 
@@ -18531,13 +18588,15 @@ export function AnalysisPage() {
     "collection" | "procedureMatrix" | "fyComparison" | "clinical" | "dues" | "cashClose" | "all"
   >("collection");
   const [periodMode, setPeriodMode] = useState<"month" | "financialYear">("month");
-  const [selectedMonthKey, setSelectedMonthKey] = useState<string>(() =>
-    new Date().toISOString().substring(0, 7)
-  );
+  const [selectedMonthKey, setSelectedMonthKey] = useState<string>(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  });
   const [selectedFY, setSelectedFY] = useState<string>("2026-2027");
-  const [cashCloseDate, setCashCloseDate] = useState<string>(() =>
-    new Date().toISOString().split("T")[0]
-  );
+  const [cashCloseDate, setCashCloseDate] = useState<string>(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  });
   const [loading, setLoading] = useState(true);
 
   // Print Modal State & Section-wise checkmark toggles
@@ -18928,18 +18987,17 @@ export function AnalysisPage() {
   const netClinicMargin = totalRevenueCollected - totalClinicExpenses;
 
   const dayEndStats = useMemo(() => {
-    // ðŸ›¡ï¸ SQA STRING-MATCH FIX: Directly match native localized DD-MM-YYYY and YYYY-MM-DD formats before complex Date parsing
-    const targetDateObj = new Date(cashCloseDate);
-    const targetLocalStr = `${String(targetDateObj.getDate()).padStart(2, "0")}/${String(targetDateObj.getMonth() + 1).padStart(2, "0")}/${targetDateObj.getFullYear()}`;
-    const targetLocalDashStr = `${String(targetDateObj.getDate()).padStart(2, "0")}-${String(targetDateObj.getMonth() + 1).padStart(2, "0")}-${targetDateObj.getFullYear()}`;
+    const toLocalIso = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-    const isMatch = (dStr: string) => {
-      if (!dStr) return false;
-      return dStr === cashCloseDate || dStr === targetLocalStr || dStr === targetLocalDashStr || dStr.startsWith(cashCloseDate);
-    };
-
-    const matchedReceipts = receipts.filter((r) => isMatch(r.date || r.isoDate || r.created_at));
-    const matchedExpenses = expenses.filter((e) => isMatch(e.date || e.isoDate || e.created_at));
+    const matchedReceipts = receipts.filter((r) => {
+      const parsed = parseClinicDate(r.date, r.isoDate || r.created_at);
+      return parsed ? toLocalIso(parsed) === cashCloseDate : false;
+    });
+    const matchedExpenses = expenses.filter((e) => {
+      const parsed = parseClinicDate(e.date, e.isoDate || e.created_at);
+      return parsed ? toLocalIso(parsed) === cashCloseDate : false;
+    });
     let cashTotal = 0;
     let upiTotal = 0;
     let bankTotal = 0;
@@ -24041,10 +24099,12 @@ function BillingClientOnly() {
       alert("This bill is already fully settled. Nil dues pending!");
       return;
     }
+    const dNow = new Date();
+    const localIsoToday = `${dNow.getFullYear()}-${String(dNow.getMonth() + 1).padStart(2, "0")}-${String(dNow.getDate()).padStart(2, "0")}`;
     setFastCollectBill(bill);
     setFastCollectAmount(currentBalance);
     setFastCollectMode("UPI");
-    setFastCollectDate(new Date().toLocaleDateString("en-IN"));
+    setFastCollectDate(localIsoToday);
   };
 
   const handleFastCollectSubmit = async () => {
@@ -24399,20 +24459,25 @@ function BillingClientOnly() {
           });
         if (billCloudErr) console.error("Bill save error:", billCloudErr);
 
+        const patAllBills = updatedBills.filter((b) => String(b.patientId) === String(patId));
+        const aggTotalCharges = patAllBills.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0);
+        const aggTotalPaid = patAllBills.reduce((s, b) => s + (Number(b.paidAmount) || 0), 0);
+        const aggBalanceDue = Math.max(0, aggTotalCharges - aggTotalPaid);
+
         const updatedPatients = patients.map((p) => {
           if (String(p.id) === String(patId)) {
             const patUpdated: Patient = {
               ...p,
               treatmentCharges: treatmentsTotal,
-              totalCharges: totalAmount,
-              totalPaid: updatedEpisodePaid,
-              outstandingBalance: updatedBalanceDue,
+              totalCharges: aggTotalCharges,
+              totalPaid: aggTotalPaid,
+              outstandingBalance: aggBalanceDue,
             };
             supabase.from("patients").update({
               treatment_charges: treatmentsTotal,
-              total_charges: totalAmount,
-              total_paid: updatedEpisodePaid,
-              outstanding_balance: updatedBalanceDue,
+              total_charges: aggTotalCharges,
+              total_paid: aggTotalPaid,
+              outstanding_balance: aggBalanceDue,
             }).eq("id", patId).then();
             return patUpdated;
           }
@@ -24816,7 +24881,48 @@ function BillingClientOnly() {
                             onShare={() => {
                               sendInvoiceWhatsApp(bill);
                             }}
-                            onDelete={!isReceptionist ? () => handleDeleteClick(bill.billNo || (bill as any).bill_no) : undefined}
+                            onDelete={!isReceptionist ? async () => {
+                              const targetBNo = bill.billNo || (bill as any).bill_no;
+                              const safeBillsArray = Array.isArray(bills) ? bills.filter(Boolean) : [];
+                              const updatedBills = safeBillsArray.filter(
+                                (b) => b && String(b.billNo || (b as any).bill_no) !== String(targetBNo)
+                              );
+                              setBills(updatedBills);
+                              try { localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updatedBills)); } catch {}
+
+                              const safeReceiptsArray = Array.isArray(receipts) ? receipts.filter(Boolean) : [];
+                              const updatedReceipts = safeReceiptsArray.filter(
+                                (r) => r && String(r.billNo || (r as any).bill_no) !== String(targetBNo)
+                              );
+                              setReceipts(updatedReceipts);
+                              try { localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceipts)); } catch {}
+
+                              try {
+                                await supabase.from("bills").delete().eq("bill_no", targetBNo);
+                                await supabase.from("receipts").delete().eq("bill_no", targetBNo);
+                              } catch (e) {
+                                console.error("Supabase bill delete error:", e);
+                              }
+
+                              if (bill.patientId) {
+                                const patBills = updatedBills.filter((b) => String(b.patientId) === String(bill.patientId));
+                                const newTot = patBills.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0);
+                                const newPaid = patBills.reduce((s, b) => s + (Number(b.paidAmount) || 0), 0);
+                                const newDue = Math.max(0, newTot - newPaid);
+                                const updatedPts = patients.map((p) =>
+                                  String(p.id) === String(bill.patientId)
+                                    ? { ...p, totalCharges: newTot, totalPaid: newPaid, outstandingBalance: newDue }
+                                    : p
+                                );
+                                setPatients(updatedPts);
+                                try { localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPts)); } catch {}
+                                await supabase.from("patients").update({
+                                  total_charges: newTot,
+                                  total_paid: newPaid,
+                                  outstanding_balance: newDue,
+                                }).eq("id", bill.patientId);
+                              }
+                            } : undefined}
                             canDelete={!isReceptionist}
                             deleteDisabledTooltip="Permission Denied: Only Owner Dentist can delete invoices"
                             viewTitle="View Bill &amp; Receipts"
@@ -25230,6 +25336,16 @@ function BillingClientOnly() {
                         <span>{showUpiQr ? "Hide QR" : "Show UPI QR"}</span>
                       </button>
                     </div>
+
+                    {showUpiQr && dynamicUpiQrUrl && (
+                      <div className="mb-3 p-3 bg-white rounded-xl border border-emerald-200 flex flex-col items-center justify-center space-y-1 shadow-2xs">
+                        <span className="text-[10px] font-extrabold text-emerald-800 uppercase">
+                          Scan to Pay â‚¹{(paymentTodayNum > 0 ? paymentTodayNum : maxAllowablePayment).toLocaleString("en-IN")}
+                        </span>
+                        <img src={dynamicUpiQrUrl} alt="Clinic UPI QR" className="size-32 object-contain" />
+                        <span className="text-[9px] font-mono text-slate-500">{CLINIC_UPI_ID}</span>
+                      </div>
+                    )}
 
                     {historicalReceipts.length > 0 ? (
                       <div className="mb-3 max-h-28 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-2xs text-[10px]">
@@ -26855,6 +26971,15 @@ function ClinicalRecordsClientOnly() {
       setOcclusionNotes(rec.occlusion || "");
       setOrthodonticFindings(Array.isArray(rec.orthodonticFindings) ? rec.orthodonticFindings : []);
       setDiagnosisList(Array.isArray(rec.diagnosis) ? rec.diagnosis : []);
+      const loadedProg: Record<string, any> = {};
+      if (Array.isArray(rec.prognosis)) {
+        rec.prognosis.forEach((p: any) => {
+          const key = `${p.toothNo || "Full Mouth"}_${p.category}`;
+          loadedProg[key] = { status: p.status || "", notes: p.notes || "" };
+        });
+      }
+      setPrognosisData(loadedProg);
+      setImplantChecklist((prev) => prev.map((item) => ({ ...item, checked: false, value: "" })));
       setVitals({
         heartRate: rec.vitals?.heartRate || "",
         pulse: rec.vitals?.pulse || "",
@@ -32446,14 +32571,14 @@ export function ConsentsPage() {
       return;
     }
     let finalSignatures = { ...signatures };
-    if (canvasRef.current) {
+    if (canvasRef.current && !isCanvasBlank(canvasRef.current)) {
       const activeData = canvasRef.current.toDataURL("image/png");
       finalSignatures[activeSignRole] = activeData;
     }
 
     if (!finalSignatures.patient && !finalSignatures.guardian) {
       alert("à¤°à¥à¤—à¥à¤£à¤¾à¤šà¥€ à¤•à¤¿à¤‚à¤µà¤¾ à¤ªà¤¾à¤²à¤•à¤¾à¤‚à¤šà¥€ à¤¸à¥à¤µà¤¾à¤•à¥à¤·à¤°à¥€ à¤…à¤¸à¤£à¥‡ à¤†à¤µà¤¶à¥à¤¯à¤• à¤†à¤¹à¥‡.");
-      setActiveSignRole("patient");
+      handleRoleChange("patient");
       return;
     }
 
@@ -33452,7 +33577,7 @@ const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const EXPENSES_STORAGE_KEY = "clinic_expenses_data";
 const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
 const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
-const CLINIC_UPI_ID = "9067801333@upi";
+const CLINIC_UPI_ID = "9067801333@okbizaxis";
 const CLINIC_NAME_UPI = "Dr Ghule Dental Care";
 
 function parseClinicDate(rawDate?: string, fallbackIso?: string): Date | null {
@@ -33963,17 +34088,18 @@ export function DashboardView() {
   };
 
   const dayEndStats = useMemo(() => {
+    const toLocalIso = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
     const matchedReceipts = receipts.filter((r) => {
       const rDate = parseClinicDate(r.date, r.isoDate || r.created_at);
       if (!rDate) return false;
-      const iso = rDate.toISOString().split("T")[0];
-      return iso === cashCloseDate;
+      return toLocalIso(rDate) === cashCloseDate;
     });
     const matchedExpenses = expenses.filter((e) => {
       const eDate = parseClinicDate(e.date, e.isoDate || e.created_at);
       if (!eDate) return false;
-      const iso = eDate.toISOString().split("T")[0];
-      return iso === cashCloseDate;
+      return toLocalIso(eDate) === cashCloseDate;
     });
     let cashTotal = 0;
     let upiTotal = 0;
@@ -35489,9 +35615,9 @@ export function ExpensesView() {
       alert("Please fill in title and amount.");
       return;
     }
-    const recDate = date
-      ? new Date(date).toLocaleDateString("en-GB")
-      : new Date().toLocaleDateString("en-GB");
+    const dNow = new Date();
+    const localTodayIso = `${dNow.getFullYear()}-${String(dNow.getMonth() + 1).padStart(2, "0")}-${String(dNow.getDate()).padStart(2, "0")}`;
+    const recDate = date || localTodayIso;
     const numAmount = parseFloat(amount) || 0;
     const expRecipient = recipient || "Vendor / Staff";
     const recordId = editingExpenseId || `exp-${Date.now()}`;
@@ -40685,7 +40811,16 @@ import {
   setActivePatientId,
   getActivePatientId,
   Patient,
-  getClinicLetterheadConfig
+  getClinicLetterheadConfig,
+  syncPatientsFromCloud,
+  syncClinicalRecordsFromCloud,
+  syncReportsFromCloud,
+  syncPrescriptionsFromCloud,
+  syncTreatmentPlansFromCloud,
+  syncWorkdoneFromCloud,
+  syncBillsFromCloud,
+  syncReceiptsFromCloud,
+  syncLabOrdersFromCloud,
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
@@ -40731,17 +40866,38 @@ export default function PatientDossierPage() {
     const allPatients = getLocalPatients();
     setPatients(allPatients);
 
-    const currentActiveId = getActivePatientId() || (typeof window !== "undefined" ? localStorage.getItem("clinic_active_patient_id") : null);
-    if (currentActiveId && allPatients.length > 0) {
-      const match = allPatients.find((p) => String(p.id) === String(currentActiveId));
-      if (match) {
-        handleSelectPatient(match);
-        return;
+    const selectInitial = (ptList: Patient[]) => {
+      const currentActiveId = getActivePatientId() || (typeof window !== "undefined" ? localStorage.getItem("clinic_active_patient_id") : null);
+      if (currentActiveId && ptList.length > 0) {
+        const match = ptList.find((p) => String(p.id) === String(currentActiveId));
+        if (match) {
+          handleSelectPatient(match);
+          return;
+        }
       }
-    }
-    if (allPatients.length > 0) {
-      handleSelectPatient(allPatients[0]);
-    }
+      if (ptList.length > 0) {
+        handleSelectPatient(ptList[0]);
+      }
+    };
+
+    selectInitial(allPatients);
+
+    Promise.all([
+      syncPatientsFromCloud().catch(() => allPatients),
+      syncClinicalRecordsFromCloud().catch(() => []),
+      syncReportsFromCloud().catch(() => []),
+      syncPrescriptionsFromCloud().catch(() => []),
+      syncTreatmentPlansFromCloud().catch(() => []),
+      syncWorkdoneFromCloud().catch(() => []),
+      syncBillsFromCloud().catch(() => []),
+      syncReceiptsFromCloud().catch(() => []),
+      syncLabOrdersFromCloud().catch(() => []),
+    ]).then(([cloudPts]) => {
+      if (Array.isArray(cloudPts) && cloudPts.length > 0) {
+        setPatients(cloudPts);
+        selectInitial(cloudPts);
+      }
+    });
   }, []);
 
   const handleSelectPatient = (pat: Patient) => {
@@ -43171,7 +43327,7 @@ export function PrescriptionsPage() {
       episode_id: currentEpisodeId || null,
       patient_id: String(patId),
       patient_name: newRx.patientName || "",
-      date: todayIso,
+      date: finalRxDate,
       items: newRx.items || [],
       instructions: newRx.instructions || "",
       next_visit: newRx.nextVisit || "",
@@ -44878,7 +45034,7 @@ const BILLS_STORAGE_KEY = "clinic_bills_data";
 const PATIENT_WEIGHTS_KEY = "clinic_patient_weights_data";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
-const CLINIC_UPI_ID = "9067801333@upi";
+const CLINIC_UPI_ID = "9067801333@okbizaxis";
 const CLINIC_NAME_UPI = "Dr Ghule Dental Care";
 
 export function RegistrationPage() {
@@ -44911,9 +45067,10 @@ export function RegistrationPage() {
     if (typeof window === "undefined") return [];
     try {
       const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
-      return {};
+      return [];
     }
   });
 
@@ -45321,6 +45478,42 @@ export function RegistrationPage() {
       };
       billsList = [newEpisodeBill, ...billsList];
       localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(billsList));
+
+      if (newReceiptObj) {
+        await supabase.from("receipts").upsert({
+          id: newReceiptObj.id || `rec_${newReceiptObj.receiptNo}`,
+          receipt_no: newReceiptObj.receiptNo,
+          bill_no: billNo,
+          episode_id: epId,
+          patient_id: newEpisodePatient.id,
+          patient_name: newEpisodePatient.name,
+          registration_id: newReceiptObj.registrationId,
+          date: newReceiptObj.date,
+          iso_date: newReceiptObj.isoDate,
+          amount: newReceiptObj.amount,
+          mode_of_payment: newReceiptObj.modeOfPayment,
+        });
+      }
+
+      await supabase.from("bills").upsert({
+        id: newEpisodeBill.id,
+        bill_no: newEpisodeBill.billNo,
+        episode_id: epId,
+        patient_id: newEpisodePatient.id,
+        patient_name: newEpisodePatient.name,
+        registration_id: newEpisodeBill.registrationId,
+        date: newEpisodeBill.date,
+        consultation_fee: consultCharge,
+        iopa_fee: iopaCharge,
+        treatments_total: treatCharge,
+        discount: 0,
+        total_amount: initialEpisodeCharges,
+        paid_amount: initialEpisodePaid,
+        balance_due: initialEpisodeBalance,
+        outstanding_balance: initialEpisodeBalance,
+        status: newEpisodeBill.status,
+        receipts: newEpisodeBill.receipts,
+      });
     } catch (e) {
       console.error("Error creating returning case bill:", e);
     }
@@ -45633,58 +45826,59 @@ export function RegistrationPage() {
     }
     await upsertPatientToCloud(patientRecord);
 
-    // ðŸŒŸ à¤®à¤¾à¤¸à¥à¤Ÿà¤° à¤¬à¤¿à¤² à¤†à¤£à¤¿ à¤•à¤²à¥‡à¤•à¥à¤Ÿ à¤ªà¥‡à¤®à¥‡à¤‚à¤Ÿà¤¸à¥‹à¤¬à¤¤ à¤°à¤¿à¤…à¤²-à¤Ÿà¤¾à¤‡à¤® à¤…à¤–à¤‚à¤¡ à¤¸à¤¿à¤‚à¤•
-    try {
-      const savedBills = localStorage.getItem("clinic_bills_data");
-      let billsList: any[] = savedBills ? JSON.parse(savedBills) : [];
-      const initialPaidAmt = (!waiveConsultation && collectConsultationNow) ? consultFee : 0;
-      const initialDueAmt = Math.max(0, totalCharges - initialPaidAmt);
+    // ðŸŒŸ à¤«à¤•à¥à¤¤ à¤¨à¤µà¥€à¤¨ à¤ªà¥‡à¤¶à¤‚à¤Ÿ à¤¨à¥‹à¤‚à¤¦à¤£à¥€ à¤µà¥‡à¤³à¥€à¤š à¤ªà¥à¤°à¤¾à¤°à¤‚à¤­à¤¿à¤• à¤®à¤¾à¤¸à¥à¤Ÿà¤° à¤¬à¤¿à¤² à¤¤à¤¯à¤¾à¤° à¤•à¤°à¤¾ (Edit à¤•à¤°à¤¤à¤¾à¤¨à¤¾ à¤œà¥à¤¨à¥‡ à¤¬à¤¿à¤² à¤ªà¥à¤¸à¥‚ à¤¨à¤•à¤¾!)
+    if (!editingPatient) {
+      try {
+        const savedBills = localStorage.getItem("clinic_bills_data");
+        let billsList: any[] = savedBills ? JSON.parse(savedBills) : [];
+        const initialPaidAmt = (!waiveConsultation && collectConsultationNow) ? consultFee : 0;
+        const initialDueAmt = Math.max(0, totalCharges - initialPaidAmt);
 
-      const initialMasterBill = {
-        id: `bill_${patId}`,
-        billNo,
-        patientId: patId,
-        patientName: patientRecord.name,
-        registrationId: nextRegId,
-        date: new Date().toISOString().split("T")[0],
-        consultationFee: consultFee,
-        iopaFee: iopaTotal,
-        treatmentsTotal: treatCharges,
-        discount: 0,
-        totalAmount: totalCharges,
-        paidAmount: initialPaidAmt,
-        balanceDue: initialDueAmt,
-        status: initialDueAmt === 0 && totalCharges > 0 ? "Paid" : initialPaidAmt > 0 ? "Partial" : "Unpaid",
-        receipts: initialReceiptObj ? [initialReceiptObj] : [],
-      };
+        const initialMasterBill = {
+          id: `bill_${patId}`,
+          billNo,
+          patientId: patId,
+          patientName: patientRecord.name,
+          registrationId: nextRegId,
+          date: new Date().toISOString().split("T")[0],
+          consultationFee: consultFee,
+          iopaFee: iopaTotal,
+          treatmentsTotal: treatCharges,
+          discount: 0,
+          totalAmount: totalCharges,
+          paidAmount: initialPaidAmt,
+          balanceDue: initialDueAmt,
+          status: initialDueAmt === 0 && totalCharges > 0 ? "Paid" : initialPaidAmt > 0 ? "Partial" : "Unpaid",
+          receipts: initialReceiptObj ? [initialReceiptObj] : [],
+        };
 
-      billsList = [initialMasterBill, ...billsList.filter((b: any) => String(b.patientId) !== String(patId))];
-      localStorage.setItem("clinic_bills_data", JSON.stringify(billsList));
+        billsList = [initialMasterBill, ...billsList.filter((b: any) => String(b.patientId) !== String(patId))];
+        localStorage.setItem("clinic_bills_data", JSON.stringify(billsList));
 
-      // à¤•à¥à¤²à¤¾à¤‰à¤¡à¤µà¤° à¤¬à¥…à¤•à¤—à¥à¤°à¤¾à¤‰à¤‚à¤¡ à¤¸à¤¿à¤‚à¤•
-      supabase.from("bills").upsert({
-        id: initialMasterBill.id,
-        bill_no: initialMasterBill.billNo,
-        patient_id: patId,
-        patient_name: initialMasterBill.patientName,
-        registration_id: initialMasterBill.registrationId,
-        date: initialMasterBill.date,
-        consultation_fee: consultFee,
-        iopa_fee: iopaTotal,
-        treatments_total: treatCharges,
-        total_amount: totalCharges,
-        paid_amount: initialPaidAmt,
-        balance_due: initialDueAmt,
-        outstanding_balance: initialDueAmt,
-        status: initialMasterBill.status,
-      }).then();
+        supabase.from("bills").upsert({
+          id: initialMasterBill.id,
+          bill_no: initialMasterBill.billNo,
+          patient_id: patId,
+          patient_name: initialMasterBill.patientName,
+          registration_id: initialMasterBill.registrationId,
+          date: initialMasterBill.date,
+          consultation_fee: consultFee,
+          iopa_fee: iopaTotal,
+          treatments_total: treatCharges,
+          total_amount: totalCharges,
+          paid_amount: initialPaidAmt,
+          balance_due: initialDueAmt,
+          outstanding_balance: initialDueAmt,
+          status: initialMasterBill.status,
+          receipts: initialMasterBill.receipts,
+        }).then();
 
-      // à¤•à¥à¤°à¥‰à¤¸-à¤®à¥‰à¤¡à¥à¤¯à¥‚à¤² à¤‡à¤µà¥à¤¹à¥‡à¤‚à¤Ÿ à¤Ÿà¥à¤°à¤¿à¤—à¤°
-      window.dispatchEvent(new Event("clinic_bills_updated"));
-      window.dispatchEvent(new Event("clinic_receipts_updated"));
-      window.dispatchEvent(new Event("storage"));
-    } catch (billSyncErr) {
-      console.error("Initial bill auto-sync failed:", billSyncErr);
+        window.dispatchEvent(new Event("clinic_bills_updated"));
+        window.dispatchEvent(new Event("clinic_receipts_updated"));
+        window.dispatchEvent(new Event("storage"));
+      } catch (billSyncErr) {
+        console.error("Initial bill auto-sync failed:", billSyncErr);
+      }
     }
     
     // à¥§. à¤ªà¥‡à¤¶à¤‚à¤Ÿ à¤¡à¥‡à¤Ÿà¤¾ à¤¸à¥à¤¥à¤¾à¤¨à¤¿à¤• à¤ªà¤¾à¤¤à¤³à¥€à¤µà¤° à¤¤à¤¾à¤¤à¥à¤•à¤¾à¤³ à¤«à¥‹à¤°à¥à¤¸-à¤¸à¤¿à¤‚à¤• à¤•à¤°à¤£à¥‡ (Zero Delay Sync)
@@ -52489,23 +52683,11 @@ function WorkdoneClientOnly() {
     // ðŸŒŸ MasterEntries à¤®à¤§à¥‚à¤¨ à¤¸à¤°à¥à¤µ à¤²à¥…à¤¬à¥à¤¸ à¤†à¤£à¤¿ à¤ªà¥à¤°à¥‹à¤¸à¥à¤¥à¥‡à¤¸à¤¿à¤¸ à¤¥à¥‡à¤Ÿ à¤²à¥‹à¤¡ à¤µ à¤¸à¤¿à¤‚à¤• à¤•à¤°à¤£à¥‡
     const syncMasterEntriesData = () => {
       try {
-        const labRaw = localStorage.getItem("clinic_commercial_dental_labs") || localStorage.getItem("clinic_dental_labs");
-        if (labRaw) {
-          const parsed = JSON.parse(labRaw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            const cleanLabs = parsed.map((l: any) => typeof l === "string" ? l : (l.name || l.labName)).filter(Boolean);
-            if (cleanLabs.length > 0) setLabListMaster(cleanLabs);
-          }
-        }
+        const cleanLabs = getStoredLabs();
+        if (cleanLabs.length > 0) setLabListMaster(cleanLabs);
 
-        const prosthRaw = localStorage.getItem("clinic_prosthesis_work_order_options") || localStorage.getItem("clinic_prosthesis_types");
-        if (prosthRaw) {
-          const parsed = JSON.parse(prosthRaw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            const cleanProsth = parsed.map((p: any) => typeof p === "string" ? p : (p.name || p.title)).filter(Boolean);
-            if (cleanProsth.length > 0) setProsthListMaster(cleanProsth);
-          }
-        }
+        const cleanProsth = getStoredProsthesis();
+        if (cleanProsth.length > 0) setProsthListMaster(cleanProsth);
       } catch (err) {
         console.error("Failed to sync master entries to lab work order:", err);
       }
@@ -52971,23 +53153,20 @@ function WorkdoneClientOnly() {
     d.setDate(d.getDate() + 4); 
     const expDate = d.toISOString().split("T")[0];
 
-    // ðŸŒŸ à¤ªà¤¹à¤¿à¤²à¥à¤¯à¤¾ à¤°à¥‹ à¤®à¤§à¥à¤¯à¥‡ à¤¸à¥à¤¦à¥à¤§à¤¾ MasterEntries à¤®à¤§à¥€à¤² à¤ªà¤¹à¤¿à¤²à¥€ à¤²à¥…à¤¬ à¤†à¤£à¤¿ à¤ªà¤¹à¤¿à¤²à¤¾ à¤ªà¥à¤°à¥‹à¤¸à¥à¤¥à¥‡à¤¸à¤¿à¤¸ à¤ªà¥à¤°à¤•à¤¾à¤° à¤†à¤ªà¥‹à¤†à¤ª à¤¨à¤¿à¤µà¤¡à¤²à¤¾ à¤œà¤¾à¤ˆà¤²
     setLabOrderRows([{ 
       _tempId: Date.now().toString(), 
       toothNo: "", 
       isBridge: false, 
       splintChoice: "", 
       selectedLabName: freshLabs[0] || "Sai Dental Lab Latur",
-      selectedCategory: "Zirconia Prosthesis", // ðŸŒŸ NEW DEFAULT
-      selectedProsthesis: "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
-      prosthesis: "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
-      prosthesisType: "Zirconia Monolithic Crown (Multi-Layer / Katana ML)", 
-      shade: "A2", 
-      stage: "Impression Sent", 
-      dispatchDate: todayIso, 
-      dueDate: expDate, 
-      instructions: "" 
-    } as any]);
+      selectedCategory: "Zirconia Prosthesis",
+      selectedProsthesis: freshProsth[0] || "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
+      selectedShade: "A2", 
+      labStatus: "Impression Sent", 
+      labDispatchDate: todayIso, 
+      labExpectedDate: expDate, 
+      labNotes: "" 
+    }]);
 
     setIsLabOrderModalOpen(true);
   };
@@ -53179,7 +53358,7 @@ function WorkdoneClientOnly() {
     const promises = labOrderRows.map(row => {
       let compiledNotes = row.labNotes || "";
       // à¤œà¥à¤¨à¤¾ à¤•à¥‹à¤£à¤¤à¤¾à¤¹à¥€ à¤Ÿà¥…à¤— à¤•à¤¾à¤¢à¥‚à¤¨ à¤«à¤•à¥à¤¤ à¤¸à¤§à¥à¤¯à¤¾ à¤¨à¤¿à¤µà¤¡à¤²à¥‡à¤²à¤¾ à¤à¤•à¤š à¤Ÿà¥…à¤— à¤²à¤¾à¤µà¤£à¥‡
-      compiledNotes = compiledNotes.replace(/\[Units:\s*(SPLINTED\vert{}SEPARATE)\]/gi, "").trim();
+      compiledNotes = compiledNotes.replace(/\[Units:\s*(SPLINTED|SEPARATE)\]/gi, "").trim();
       const isMulti = (row.toothNo || "").includes(",") || (row.toothNo || "").includes("-") || (row.toothNo || "").trim().length > 2;
       if (isMulti) {
         const choiceTag = row.splintChoice === "Separate" ? "[Units: SEPARATE]" : "[Units: SPLINTED]";

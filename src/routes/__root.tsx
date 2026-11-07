@@ -557,9 +557,32 @@ function ClinicCloudSyncBadge() {
     }
   };
 
+  const flushPendingQueue = async () => {
+    if (!navigator.onLine) return;
+    try {
+      const qRaw = localStorage.getItem("clinic_pending_sync_queue");
+      if (!qRaw) return;
+      const queue: any[] = JSON.parse(qRaw);
+      if (!Array.isArray(queue) || queue.length === 0) return;
+      setSyncState("syncing");
+      const { supabase } = await import("../lib/supabase");
+      const remaining: any[] = [];
+      for (const item of queue) {
+        if (item?.table && item?.payload) {
+          const { error } = await supabase.from(item.table).upsert(item.payload);
+          if (error) remaining.push(item);
+        }
+      }
+      localStorage.setItem("clinic_pending_sync_queue", JSON.stringify(remaining));
+      checkQueue();
+    } catch {
+      checkQueue();
+    }
+  };
+
   useEffect(() => {
     checkQueue();
-    const handleOnline = () => { checkQueue(); window.dispatchEvent(new Event("clinic_network_online")); };
+    const handleOnline = () => { flushPendingQueue(); window.dispatchEvent(new Event("clinic_network_online")); };
     const handleOffline = () => setSyncState("offline");
     const handleSyncing = () => {
       setSyncState("syncing");
@@ -605,7 +628,7 @@ function ClinicCloudSyncBadge() {
       )}
       {syncState === "pending" && (
         <button 
-          onClick={() => { setSyncState("syncing"); window.dispatchEvent(new Event("clinic_network_online")); }}
+          onClick={() => { flushPendingQueue(); window.dispatchEvent(new Event("clinic_network_online")); }}
           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50/90 border border-indigo-300 text-indigo-800 text-[10px] font-bold shadow-2xs backdrop-blur-xs cursor-pointer hover:bg-indigo-100 transition-colors"
           title="Click to force sync pending records to cloud"
         >

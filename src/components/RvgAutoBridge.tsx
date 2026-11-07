@@ -72,10 +72,10 @@ export function RvgAutoBridge({ patientId, patientName }: { patientId?: string, 
             id: `rep_rvg_${Date.now()}`,
             patient_id: String(patientId),
             patient_name: patientName || "Patient",
-            report_type: "IOPA Digital X-Ray (RVG)",
+            report_type: "IOPA",
             date: todayIso,
-            file_url: pubData.publicUrl,
-            notes: `Auto-synced from RVG sensor (${newestFile.name})`,
+            file_urls: [pubData.publicUrl],
+            notes: `[IOPA]: Auto-synced from RVG sensor (${newestFile.name})`,
           });
           window.dispatchEvent(new Event("clinic_reports_updated"));
         }

@@ -148,7 +148,8 @@ export interface LocalTreatmentPlanRecord {
 
 function getSameDayTreatmentPlanId(plans: LocalTreatmentPlanRecord[], patientId: string): string | null {
   if (!patientId) return null;
-  const todayStr = new Date().toISOString().split("T")[0];
+  const d = new Date();
+  const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const existing = plans.find(
     (p) => String(p.patientId) === String(patientId) && p.date === todayStr
   );
@@ -1129,9 +1130,13 @@ function TreatmentPlanClientOnly() {
       
       const updatedPatients = patients.map((p) => {
         if (String(p.id) === String(patId)) {
-          const consult = (p as any).isComplimentary ? 0 : (Number((p as any).consultationFee) || 200);
-          const iopa = Number((p as any).iopaCharges) || 0;
-          const totalCharges = Number(consult) + Number(iopa) + Number(effectiveTreatmentCharge);
+          const consult = (p as any).isComplimentary || (p as any).waiveConsultation ? 0 : (Number((p as any).consultationFee) ?? 200);
+          const iopa = (p as any).waiveIopa ? 0 : (Number((p as any).iopaCharges) || 0);
+          // 🛡️ SQA FINANCIAL LEDGER SYNC FIX: Sum other episodes' treatment plans so multi-episode historical charges are never wiped out
+          const otherPlansCost = treatmentPlans
+            .filter((tp) => String(tp.patientId) === String(patId) && tp.id !== planId && (currentEpisodeId ? tp.episodeId !== currentEpisodeId : false))
+            .reduce((sum, tp) => sum + (Number(tp.patientPreferredFinalCost ?? tp.finalTreatmentCost ?? 0)), 0);
+          const totalCharges = Number(consult) + Number(iopa) + Number(otherPlansCost) + Number(effectiveTreatmentCharge);
           const totalPaid = Number((p as any).totalPaid) || 0;
           const outstandingBalance = Math.max(0, totalCharges - totalPaid);
 

@@ -434,7 +434,11 @@ export function UniversalWhatsAppHub({
       alert("अवैध मोबाईल नंबर! कृपया रुग्णाचा १० अंकी मोबाईल नंबर तपासा.");
       return;
     }
-    const encoded = encodeURIComponent(rawMessage.trim());
+    let safeText = rawMessage.trim();
+    if (safeText.length > 1800) {
+      safeText = safeText.substring(0, 1800) + "...\n\n[Note truncated due to length. Contact clinic for full report]";
+    }
+    const encoded = encodeURIComponent(safeText);
     const waUrl = `https://wa.me/91${cleanMobile}?text=${encoded}`;
     recordAutomaticDispatch(typeKey);
     window.open(waUrl, "_blank", "noopener,noreferrer");
