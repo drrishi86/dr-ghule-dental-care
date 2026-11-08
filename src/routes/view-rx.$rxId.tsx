@@ -3,13 +3,14 @@ import React, { useState, useEffect } from "react";
 import { Pill, Printer, ShieldCheck, AlertTriangle, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { getClinicLocalDate, formatClinicDateDisplay } from "@/lib/clinicalDecisionRules";
 
 export const Route = createFileRoute("/view-rx/$rxId")({
   beforeLoad: () => ({}),
   component: PublicViewRxPage,
 });
 
-export function PublicViewRxPage() {
+function PublicViewRxPage() {
   const params = Route.useParams() as { rxId: string };
   const rxId = String(params.rxId || "").replace(/[^a-zA-Z0-9_\-\/]/g, "").trim();
   const [rx, setRx] = useState<any | null>(null);
@@ -52,7 +53,7 @@ export function PublicViewRxPage() {
         const patId = currentRx.patient_id || currentRx.patientId;
         const { data: patData } = await supabase
           .from("patients")
-          .select("*")
+          .select("id, name, registration_id, age, gender, mobile")
           .or(`id.eq.${patId},registration_id.eq.${currentRx.registration_id || currentRx.registrationId}`)
           .maybeSingle();
 
@@ -103,21 +104,10 @@ export function PublicViewRxPage() {
   const patReg = patient?.registration_id || patient?.registrationId || rx.registration_id || rx.registrationId || "—";
   const patAge = patient?.age || rx.age || "—";
   const patGender = patient?.gender || rx.gender || "—";
-  const rawDate = rx.date || new Date().toISOString().split("T")[0];
+  const rawDate = rx.date || getClinicLocalDate();
 
-  const formatToDDMMYYYY = (dStr: string) => {
-    if (!dStr) return "";
-    const clean = dStr.trim();
-    if (clean.includes("/")) return clean;
-    const parts = clean.split("-");
-    if (parts.length === 3) {
-      return `${parts[2]}/${parts[1]}/${parts[0]}`;
-    }
-    return dStr;
-  };
-
-  const rxDate = formatToDDMMYYYY(rawDate);
-  const nextVisitFormatted = formatToDDMMYYYY(rx.next_visit || rx.nextVisit || "");
+  const rxDate = formatClinicDateDisplay(rawDate);
+  const nextVisitFormatted = rx.next_visit || rx.nextVisit ? formatClinicDateDisplay(rx.next_visit || rx.nextVisit) : "";
 
   return (
     <div className="min-h-screen bg-slate-100/70 p-2 sm:p-6 font-sans text-xs print:p-0 print:bg-white">

@@ -535,7 +535,7 @@ export function ConsentsPage() {
   };
 
   const handleRoleChange = (role: "doctor" | "patient" | "guardian") => {
-  let updatedSigns = { ...signatures };
+  const updatedSigns = { ...signatures };
   if (canvasRef.current && !isCanvasBlank(canvasRef.current)) {
     const currentCanvasData = canvasRef.current.toDataURL("image/png");
     updatedSigns[activeSignRole] = currentCanvasData;
@@ -710,7 +710,7 @@ export function ConsentsPage() {
       alert("कृपया आधी नोंदणीकृत रुग्ण निवडा.");
       return;
     }
-    let finalSignatures = { ...signatures };
+    const finalSignatures = { ...signatures };
     if (canvasRef.current && !isCanvasBlank(canvasRef.current)) {
       const activeData = canvasRef.current.toDataURL("image/png");
       finalSignatures[activeSignRole] = activeData;
@@ -811,7 +811,7 @@ export function ConsentsPage() {
   const handleShareConsentWhatsApp = (consent: ConsentRecord) => {
     const allPts = Array.isArray(patients) ? patients : [];
     const targetKey = String(consent.patientId || consent.registrationId || "").trim();
-    let matchedPat = allPts.find(
+    const matchedPat = allPts.find(
       (p) => String(p.id).trim() === targetKey || String(p.registrationId || "").trim() === targetKey
     );
     let finalMobile = matchedPat?.mobile || (consent as any).mobile || "";

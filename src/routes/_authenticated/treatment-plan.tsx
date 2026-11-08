@@ -636,7 +636,7 @@ function TreatmentPlanClientOnly() {
     if (pId) {
       try { localStorage.setItem("clinic_active_patient_id", pId); } catch { }
       const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
-      let patEps = safeEps.filter((e) => e && String(e.patientId) === String(pId));
+      const patEps = safeEps.filter((e) => e && String(e.patientId) === String(pId));
       let activeEp = patEps.find((e) => e.status === "Active");
       if (!activeEp && patEps.length > 0) {
         activeEp = [...patEps].sort((a, b) => new Date(a?.startDate || 0).getTime() - new Date(b?.startDate || 0).getTime())[0];
@@ -849,7 +849,7 @@ function TreatmentPlanClientOnly() {
     } catch { }
     if (patId) {
       const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
-      let patEps = safeEps.filter((e) => e && String(e.patientId) === String(patId));
+      const patEps = safeEps.filter((e) => e && String(e.patientId) === String(patId));
       let activeEp = patEps.find((e) => e.status === "Active");
       if (!activeEp && patEps.length > 0) {
         activeEp = [...patEps].sort((a, b) => new Date(a?.startDate || 0).getTime() - new Date(b?.startDate || 0).getTime())[0];
@@ -1021,7 +1021,7 @@ function TreatmentPlanClientOnly() {
       const validPrefRows = patientPreferredRows.filter((r) => (r.procedure || "").trim().length > 0);
       const prefRowsToSave = validPrefRows.length > 0 ? validPrefRows : rowsToSave;
 
-      let updatedMaster = [...proceduresMaster];
+      const updatedMaster = [...proceduresMaster];
       [...validRows, ...validPrefRows].forEach((r) => {
         const trimmedName = (r.procedure || "").trim();
         const existingIdx = updatedMaster.findIndex(
@@ -1137,7 +1137,7 @@ function TreatmentPlanClientOnly() {
       
       const updatedPatients = patients.map((p) => {
         if (String(p.id) === String(patId)) {
-          const consult = (p as any).isComplimentary || (p as any).waiveConsultation ? 0 : (Number((p as any).consultationFee) ?? 200);
+          const consult = (p as any).isComplimentary || (p as any).waiveConsultation ? 0 : (Number((p as any).consultationFee) || 200);
           const iopa = (p as any).waiveIopa ? 0 : (Number((p as any).iopaCharges) || 0);
           // 🛡️ SQA FINANCIAL LEDGER SYNC FIX: Sum other episodes' treatment plans so multi-episode historical charges are never wiped out
           const otherPlansCost = treatmentPlans

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { formatClinicDateDisplay, safeRoundCurrency } from "@/lib/clinicalDecisionRules";
 
 // 🔓 १००% पब्लिक राऊट - ऑथेंटिकेशन गार्ड बायपास (कोणताही पासवर्ड न मागता थेट ओपन होईल)
 export const Route = createFileRoute("/view-passbook/$patientId")({
@@ -33,13 +34,14 @@ export const Route = createFileRoute("/view-passbook/$patientId")({
   component: PublicViewPassbookPage,
 });
 
-export function PublicViewPassbookPage() {
+function PublicViewPassbookPage() {
   const params = Route.useParams() as { patientId: string };
   const patientId = String(params.patientId || "").replace(/[^a-zA-Z0-9_\-\/]/g, "").trim();
 
   const [patient, setPatient] = useState<any | null>(null);
   const [activeRx, setActiveRx] = useState<any | null>(null);
   const [bill, setBill] = useState<any | null>(null);
+  const [patientBills, setPatientBills] = useState<any[]>([]);
   const [receipts, setReceipts] = useState<any[]>([]);
   const [appointments, setAppointments] = useState<any[]>([]);
   const [reports, setReports] = useState<any[]>([]);
@@ -104,34 +106,48 @@ export function PublicViewPassbookPage() {
           }
         } catch {}
 
-        // ३. चालू बिल व पेमेंट पावत्या (Billing & Receipts)
+        // ३. चालू व मागील सर्व बिले आणि पेमेंट पावत्या (Full Ledger Reconciliation)
         try {
           const { data: billData } = await supabase
             .from("bills")
             .select("*")
             .or(`patient_id.eq.${resolvedId},registration_id.eq.${regId}`)
-            .order("date", { ascending: false })
-            .limit(1);
+            .order("date", { ascending: false });
 
-          if (billData && billData.length > 0) {
-            setBill(billData[0]);
-            const billNo = billData[0].bill_no || billData[0].billNo;
-            const { data: recData } = await supabase
-              .from("receipts")
-              .select("*")
-              .or(`bill_no.eq.${billNo},patient_id.eq.${resolvedId}`)
-              .order("date", { ascending: true });
-            if (recData) setReceipts(recData);
+          let allBills: any[] = billData || [];
+          if (allBills.length === 0) {
+            try {
+              const rawBills = localStorage.getItem("clinic_bills_data");
+              const localBills = rawBills ? JSON.parse(rawBills) : [];
+              allBills = localBills.filter(
+                (x: any) => String(x.patientId) === String(resolvedId) || String(x.registrationId) === String(regId)
+              );
+            } catch {}
+          }
+
+          setPatientBills(allBills);
+          if (allBills.length > 0) {
+            setBill(allBills[0]);
+          }
+
+          const { data: recData } = await supabase
+            .from("receipts")
+            .select("*")
+            .or(`patient_id.eq.${resolvedId},registration_id.eq.${regId}`)
+            .order("date", { ascending: false });
+
+          if (recData && recData.length > 0) {
+            setReceipts(recData);
           } else {
-            const rawBills = localStorage.getItem("clinic_bills_data");
-            const localBills = rawBills ? JSON.parse(rawBills) : [];
-            const b = localBills.find((x: any) => String(x.patientId) === String(resolvedId));
-            if (b) {
-              setBill(b);
+            try {
               const rawRecs = localStorage.getItem("clinic_receipts_data");
               const localRecs = rawRecs ? JSON.parse(rawRecs) : [];
-              setReceipts(localRecs.filter((r: any) => String(r.patientId) === String(resolvedId)));
-            }
+              setReceipts(
+                localRecs.filter(
+                  (r: any) => String(r.patientId) === String(resolvedId) || String(r.registrationId) === String(regId)
+                )
+              );
+            } catch {}
           }
         } catch {}
 
@@ -202,20 +218,22 @@ export function PublicViewPassbookPage() {
     );
   }
 
-  const formatDDMMYYYY = (dStr: string) => {
-    if (!dStr) return "—";
-    const clean = dStr.trim();
-    if (clean.includes("/")) return clean;
-    const parts = clean.split("-");
-    if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
-    return dStr;
-  };
-
   const patName = patient.name || "Patient";
   const patReg = patient.registration_id || patient.registrationId || "—";
   const patAge = patient.age || "—";
   const patGender = patient.gender || "—";
-  const balDue = Number(bill?.balance_due ?? bill?.balanceDue ?? patient.outstanding_balance ?? 0);
+
+  const totalChargesReconciled = patientBills.length > 0
+    ? patientBills.reduce((s, b) => s + (Number(b.total_amount ?? b.totalAmount) || 0), 0)
+    : (Number(patient.total_charges ?? patient.totalCharges ?? bill?.total_amount ?? bill?.totalAmount) || 0);
+
+  const totalPaidReconciled = patientBills.length > 0
+    ? patientBills.reduce((s, b) => s + (Number(b.paid_amount ?? b.paidAmount) || 0), 0)
+    : (receipts.length > 0
+        ? receipts.reduce((s, r) => s + (Number(r.amount) || 0), 0)
+        : (Number(patient.total_paid ?? patient.totalPaid ?? bill?.paid_amount ?? bill?.paidAmount) || 0));
+
+  const balDue = Math.max(0, safeRoundCurrency(totalChargesReconciled - totalPaidReconciled));
   const rxItems = Array.isArray(activeRx?.items) ? activeRx.items : [];
 
   return (
@@ -273,7 +291,7 @@ export function PublicViewPassbookPage() {
               <div>
                 <span className="text-[10px] text-indigo-600 font-extrabold uppercase tracking-wider block">तारीख व वेळ:</span>
                 <p className="font-mono font-black text-sm text-slate-900">
-                  📅 {formatDDMMYYYY(appointments[0].date)} · {appointments[0].timeSlot || appointments[0].time_slot || "10:30 AM"}
+                  📅 {formatClinicDateDisplay(appointments[0].date)} · {appointments[0].timeSlot || appointments[0].time_slot || "10:30 AM"}
                 </p>
                 <p className="text-[11px] text-slate-600 font-semibold mt-0.5">
                   उपचार / हेतू: {appointments[0].visitType || appointments[0].visit_type || appointments[0].notes || "Clinical Review"}
@@ -288,7 +306,7 @@ export function PublicViewPassbookPage() {
               <div>
                 <span className="text-[10px] text-indigo-600 font-extrabold uppercase tracking-wider block">पुढील तपासणी तारीख:</span>
                 <p className="font-mono font-black text-sm text-slate-900">
-                  📅 {formatDDMMYYYY(activeRx.next_visit || activeRx.nextVisit)}
+                  📅 {formatClinicDateDisplay(activeRx.next_visit || activeRx.nextVisit)}
                 </p>
               </div>
               <span className="px-2 py-0.5 rounded-md bg-white border border-indigo-200 text-indigo-800 font-bold text-[10px]">
@@ -390,13 +408,13 @@ export function PublicViewPassbookPage() {
             <div className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200">
               <span className="text-[10px] text-slate-400 font-bold uppercase block">एकूण खर्च</span>
               <strong className="text-xs font-mono font-extrabold text-slate-900 block mt-0.5">
-                ₹{Number(bill?.total_amount ?? bill?.totalAmount ?? patient?.total_charges ?? patient?.totalCharges ?? 0).toLocaleString("en-IN")}
+                ₹{totalChargesReconciled.toLocaleString("en-IN")}
               </strong>
             </div>
             <div className="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200">
               <span className="text-[10px] text-emerald-700 font-bold uppercase block">जमा रक्कम</span>
               <strong className="text-xs font-mono font-extrabold text-emerald-800 block mt-0.5">
-                ₹{Number(bill?.paid_amount ?? bill?.paidAmount ?? patient?.total_paid ?? patient?.totalPaid ?? 0).toLocaleString("en-IN")}
+                ₹{totalPaidReconciled.toLocaleString("en-IN")}
               </strong>
             </div>
             <div className={`p-2.5 rounded-2xl border ${balDue > 0 ? "bg-rose-50 border-rose-200" : "bg-emerald-50 border-emerald-200"}`}>
@@ -409,6 +427,43 @@ export function PublicViewPassbookPage() {
             </div>
           </div>
 
+          {/* अनेक बिले असल्यास यादी (Multiple Bills List) */}
+          {patientBills.length > 1 && (
+            <div className="pt-2 border-t border-slate-100 space-y-1">
+              <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block">
+                उपचार बिलांचा तपशील ({patientBills.length}):
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {patientBills.map((b, bi) => {
+                  const bNo = b.bill_no || b.billNo || b.id;
+                  const bTot = Number(b.total_amount ?? b.totalAmount ?? 0);
+                  const bPaid = Number(b.paid_amount ?? b.paidAmount ?? 0);
+                  const bDue = Math.max(0, bTot - bPaid);
+                  return (
+                    <a
+                      key={bi}
+                      href={`/view-bill/${bNo}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center justify-between text-[11px] p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors"
+                    >
+                      <div>
+                        <span className="font-mono font-bold text-slate-800">{bNo}</span>
+                        <span className="text-[10px] text-slate-400 block">{formatClinicDateDisplay(b.date)}</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="font-mono font-bold text-slate-900">₹{bTot.toLocaleString("en-IN")}</span>
+                        <span className={`text-[10px] block font-bold ${bDue > 0 ? "text-rose-600" : "text-emerald-600"}`}>
+                          {bDue > 0 ? `बाकी: ₹${bDue}` : "पूर्ण भरले"}
+                        </span>
+                      </div>
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* जमा पावत्यांची छोटी यादी */}
           {receipts.length > 0 && (
             <div className="pt-2 border-t border-slate-100 space-y-1.5">
@@ -420,7 +475,7 @@ export function PublicViewPassbookPage() {
                   key={i}
                   className="flex items-center justify-between text-[11px] p-2 rounded-xl bg-slate-50 border border-slate-100"
                 >
-                  <span className="font-mono text-slate-600">📅 {formatDDMMYYYY(r.date)}</span>
+                  <span className="font-mono text-slate-600">📅 {formatClinicDateDisplay(r.date)}</span>
                   <span className="font-mono font-bold text-slate-800">{r.receipt_no || r.receiptNo}</span>
                   <span className="font-bold text-emerald-700 font-mono">
                     ₹{Number(r.amount || 0).toLocaleString("en-IN")}
@@ -472,7 +527,7 @@ export function PublicViewPassbookPage() {
                       {rep.report_type || rep.reportType || "IOPA Radiograph"}
                     </div>
                     <div className="text-[9px] font-mono text-slate-400">
-                      {formatDDMMYYYY(rep.date)}
+                      {formatClinicDateDisplay(rep.date)}
                     </div>
                   </div>
                 );

@@ -34,7 +34,7 @@ export function parseMultiFieldVoiceInput(rawText: string): ParsedOpdData {
   }
 
   // ४. रुग्णाचे नाव (Patient Name)
-  const nameMatch = cleanedText.match(/\b(?:patient(?:\s+name)?|नाव)\s*[:=]?\s*([A-Za-z\u0900-\u097F]+(?:\s+[A-Za-z\u0900-\u097F]+)?)/i);
+  const nameMatch = cleanedText.match(/\b(?:patient(?:\s+name)?|नाव)\s*[:=]?\s*([A-Za-z\p{sc=Devanagari}]+(?:\s+[A-Za-z\p{sc=Devanagari}]+)?)/u);
   if (nameMatch) {
     result.name = nameMatch[1].trim();
   }

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Users, IndianRupee, Calculator, CheckCircle, Plus, Calendar, Stethoscope, Link } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { getLocalConsultantsDirectory, ConsultantDoctorProfile } from "@/lib/clinicStore";
+import { getClinicLocalDate, safeRoundCurrency } from "@/lib/clinicalDecisionRules";
 
 interface DoctorPayout {
   id: string;
@@ -44,23 +45,39 @@ export function ConsultantPayoutsManager() {
       ? plansRes.data
       : (localPlansRaw ? JSON.parse(localPlansRaw) : []);
 
-    // ३. रेकॉर्ड्सवरून डॉक्टरांचे केसेस आणि खरी रेव्हेन्यू कॅल्क्युलेट करणे
+    // ३. रेकॉर्ड्सवरून डॉक्टरांचे केसेस आणि खरी रेव्हेन्यू कॅल्क्युलेट करणे (Zero Multi-Visit Overcount)
     const docStats: Record<string, { cases: number; revenue: number }> = {};
-    
+    const processedPlanDedupe = new Set<string>();
+
     workdone.forEach((item: any) => {
       const doc = item.performed_by || item.performedBy || item.consultantDoctor || item.doctorName;
       // फक्त व्हिजिटिंग डॉक्टर्सचे रेकॉर्ड्स घ्या (मुख्य डॉक्टर सोडून)
       if (doc && doc !== "Dr. Hrishikesh Ghule" && doc !== "Dr. Ashwini Shep Ghule") {
-        const patId = item.patient_id || item.patientId;
-        const matchedPlan = plans.find((tp: any) => String(tp.patient_id || tp.patientId) === String(patId));
-        const planCost = Number(matchedPlan?.patient_preferred_final_cost ?? matchedPlan?.final_treatment_cost ?? matchedPlan?.estimated_total ?? 0);
-        
-        // खोटा १५०० ऐवजी सूप्राबेसमधील खरी किंमत किंवा वर्कडोनमधील चार्ज घेणे
-        const cost = Number(item.cost || item.charges || item.amount || planCost || 0);
-        
+        const patId = String(item.patient_id || item.patientId || "");
+        const tooth = String(item.tooth || item.tooth_no || item.toothNo || "");
+        const proc = String(item.procedure || item.treatment || "");
+
+        // १. जर वर्कडोन आयटममध्ये थेट चार्ज असेल तर तो वापरा
+        const directCost = Number(item.cost || item.charges || item.amount || 0);
+
+        let finalItemRevenue = directCost;
+
+        // २. थेट चार्ज नसेल आणि ट्रीटमेंट प्लॅनमधील किंमत घेत असू तर प्रति प्रोसिजर/प्लॅन फक्त एकदाच मोजा
+        if (finalItemRevenue <= 0 && patId) {
+          const dedupeKey = `${doc}_${patId}_${tooth}_${proc}`;
+          if (!processedPlanDedupe.has(dedupeKey)) {
+            const matchedPlan = plans.find((tp: any) => String(tp.patient_id || tp.patientId) === patId);
+            const planCost = Number(
+              matchedPlan?.patient_preferred_final_cost ?? matchedPlan?.final_treatment_cost ?? matchedPlan?.estimated_total ?? 0
+            );
+            finalItemRevenue = planCost;
+            processedPlanDedupe.add(dedupeKey);
+          }
+        }
+
         if (!docStats[doc]) docStats[doc] = { cases: 0, revenue: 0 };
         docStats[doc].cases += 1;
-        docStats[doc].revenue += cost;
+        docStats[doc].revenue += finalItemRevenue;
       }
     });
 
@@ -84,9 +101,17 @@ export function ConsultantPayoutsManager() {
       const rate = Number(matchedProfile?.defaultSharePercent ?? 35);
       const fixedAmt = Number(matchedProfile?.fixedFee ?? 0);
       const docShare = isFixed ? fixedAmt * stat.cases : Math.round((stat.revenue * rate) / 100);
-      const settledRow = (cloudPayoutRows || []).find(
-        (cp: any) => (cp.consultant_name === docName || cp.consultant_name === cleanName) && (cp.payment_status === "paid" || cp.payment_status === "settled")
-      );
+
+      // 🛡️ SQA SETTLEMENT ISOLATION: Calculate exact settled total amount rather than blanket name match
+      const settledAmountForDoc = (cloudPayoutRows || [])
+        .filter(
+          (cp: any) =>
+            (cp.consultant_name === docName || cp.consultant_name === cleanName) &&
+            (cp.payment_status === "paid" || cp.payment_status === "settled")
+        )
+        .reduce((sum: number, cp: any) => sum + (Number(cp.consultant_fee || cp.payout_amount || 0)), 0);
+
+      const isFullySettled = docShare > 0 && settledAmountForDoc >= docShare;
 
       return {
         id: matchedProfile?.id || `doc_pay_${idx}`,
@@ -97,7 +122,7 @@ export function ConsultantPayoutsManager() {
         totalGenerated: stat.revenue,
         doctorShare: docShare,
         clinicShare: Math.max(0, stat.revenue - docShare),
-        isPaid: Boolean(settledRow),
+        isPaid: isFullySettled,
       };
     });
 
@@ -171,15 +196,20 @@ export function ConsultantPayoutsManager() {
                   <button
                     disabled={p.isPaid}
                     onClick={async () => {
+                      if (!confirm(`Confirm payout settlement of ₹${p.doctorShare.toLocaleString("en-IN")} to ${p.doctorName}?`)) {
+                        return;
+                      }
                       setPayouts((prev) => prev.map((item) => item.id === p.id ? { ...item, isPaid: true } : item));
                       try {
-                        await supabase.from("consultant_payouts").upsert({
-                          id: `settle_${p.doctorName.replace(/\s+/g, "_").toLowerCase()}`,
+                        const uniqueSettleId = `settle_${p.doctorName.replace(/\s+/g, "_").toLowerCase()}_${Date.now()}`;
+                        await supabase.from("consultant_payouts").insert({
+                          id: uniqueSettleId,
                           consultant_name: p.doctorName,
                           total_treatment_fee: p.totalGenerated,
                           consultant_fee: p.doctorShare,
                           clinic_retained_amount: p.clinicShare,
                           payment_status: "settled",
+                          settlement_date: getClinicLocalDate(),
                           updated_at: new Date().toISOString(),
                         });
                         window.dispatchEvent(new Event("clinic_expenses_changed"));

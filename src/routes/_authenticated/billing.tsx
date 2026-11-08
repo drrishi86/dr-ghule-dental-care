@@ -58,6 +58,7 @@ import {
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { getClinicLocalDate, safeRoundCurrency } from "@/lib/clinicalDecisionRules";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
@@ -89,8 +90,11 @@ function BillingRouteErrorFallback({ error, reset }: { error: any; reset: () => 
           type="button"
           onClick={() => {
             try {
-              localStorage.removeItem("clinic_bills_data");
-              localStorage.removeItem("clinic_receipts_data");
+              // 🛡️ SQA DATA-LOSS PREVENTION: Archive cached offline data to safe backup slots before clearing
+              const bBak = localStorage.getItem("clinic_bills_data");
+              const rBak = localStorage.getItem("clinic_receipts_data");
+              if (bBak) localStorage.setItem(`clinic_bills_rescue_${Date.now()}`, bBak);
+              if (rBak) localStorage.setItem(`clinic_receipts_rescue_${Date.now()}`, rBak);
               localStorage.removeItem("clinic_active_episode_id");
             } catch { }
             reset();
@@ -99,7 +103,7 @@ function BillingRouteErrorFallback({ error, reset }: { error: any; reset: () => 
           className="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer transition-all"
         >
           <RefreshCw className="size-3.5" />
-          <span>Reset Cache &amp; Reload</span>
+          <span>Safe Recovery &amp; Reload</span>
         </button>
       </div>
     </div>
@@ -295,7 +299,7 @@ function BillingClientOnly() {
   const [billPaymentNotes, setBillPaymentNotes] = useState("");
 
   useEffect(() => {
-    const today = new Date().toISOString().split("T")[0];
+    const today = getClinicLocalDate();
     setNewPaymentDate(today);
     setFastCollectDate(today);
   }, []);
@@ -370,7 +374,7 @@ function BillingClientOnly() {
       relevantReceipts.push({
         id: `rec_init_${patId}_${Date.now()}`,
         receiptNo: `REC-INITIAL-${patId.slice(-4)}`,
-        date: targetBill?.date || new Date().toISOString().split("T")[0],
+        date: targetBill?.date || getClinicLocalDate(),
         amount: priorBPaid - sumOfReceipts,
         modeOfPayment: "Cash",
       });
@@ -391,7 +395,7 @@ function BillingClientOnly() {
     setIsSplitMode(false);
     setShowUpiQr(false);
     setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
-    setNewPaymentDate(new Date().toISOString().split("T")[0]);
+    setNewPaymentDate(getClinicLocalDate());
 
     let rows: BillTreatmentRow[] = [];
     let transferredDiscount = 0;
@@ -662,7 +666,7 @@ function BillingClientOnly() {
       setActivePatientId(patId);
       try { localStorage.setItem("clinic_active_patient_id", patId); } catch { }
       const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
-      let patEps = safeEps.filter((e) => e && String(e.patientId) === String(patId));
+      const patEps = safeEps.filter((e) => e && String(e.patientId) === String(patId));
       let activeEp = patEps.find((e) => e.status === "Active");
       if (!activeEp && patEps.length > 0) {
         activeEp = [...patEps].sort((a, b) => new Date(a?.startDate || 0).getTime() - new Date(b?.startDate || 0).getTime())[0];
@@ -919,7 +923,7 @@ function BillingClientOnly() {
     try { localStorage.setItem("clinic_active_patient_id", patId); } catch { }
     if (patId) {
       const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
-      let patEps = safeEps.filter((e) => e && String(e.patientId) === String(patId));
+      const patEps = safeEps.filter((e) => e && String(e.patientId) === String(patId));
       let activeEp = patEps.find((e) => e.status === "Active");
       if (!activeEp && patEps.length > 0) {
         activeEp = [...patEps].sort((a, b) => new Date(a?.startDate || 0).getTime() - new Date(b?.startDate || 0).getTime())[0];
@@ -1377,7 +1381,7 @@ function BillingClientOnly() {
           patientId: patId,
           patientName: pat.name || "Patient",
           registrationId: pat.registrationId || "",
-          date: editingBillNo ? (safeBillsArray.find((b) => b.id === finalBillId)?.date || new Date().toISOString().split("T")[0]) : new Date().toISOString().split("T")[0],
+          date: editingBillNo ? (safeBillsArray.find((b) => b.id === finalBillId)?.date || getClinicLocalDate()) : getClinicLocalDate(),
           consultationFee: numConsultationFee,
           iopaFee: numIopaFee,
           treatmentsTotal,
@@ -2580,7 +2584,7 @@ function BillingClientOnly() {
                       age: pat?.age,
                       gender: pat?.gender,
                     }}
-                    issueDate={viewingBill.date || new Date().toISOString().split("T")[0]}
+                    issueDate={viewingBill.date || getClinicLocalDate()}
                     episodeId={viewingBill.episodeId}
                   />
 

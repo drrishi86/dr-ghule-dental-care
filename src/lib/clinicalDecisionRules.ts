@@ -409,3 +409,352 @@ export function resolveIopaEnhancedTreatmentOptions(
 
   return null;
 }
+
+// =========================================================================
+// 🌐 16. CENTRAL FINANCIAL & TIMEZONE PRECISION HELPERS (Zero-Drift)
+// =========================================================================
+
+/**
+ * Returns today's date in local clinic timezone (IST / local) formatted as "YYYY-MM-DD".
+ * Permanently prevents the UTC midnight rollover bug (where 00:00 - 05:30 IST rolls back to yesterday).
+ */
+export function getClinicLocalDate(dateObj: Date = new Date()): string {
+  const year = dateObj.getFullYear();
+  const month = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const day = String(dateObj.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Standardizes floating-point currency calculations to avoid JS 0.1 + 0.2 precision drift.
+ */
+export function safeRoundCurrency(amount: number | string | null | undefined): number {
+  const num = Number(amount);
+  if (!num || isNaN(num) || !isFinite(num)) return 0;
+  return Math.round((num + Number.EPSILON) * 100) / 100;
+}
+
+/**
+ * Universal date parser that reliably parses YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, and ISO timestamps.
+ */
+export function parseClinicDate(dStr: string | null | undefined): Date {
+  if (!dStr) return new Date();
+  const clean = String(dStr).trim();
+
+  // 1. DD/MM/YYYY or DD-MM-YYYY
+  if (/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4}$/.test(clean)) {
+    const sep = clean.includes("/") ? "/" : "-";
+    const [d, m, y] = clean.split(sep).map((p) => parseInt(p, 10));
+    return new Date(y, m - 1, d);
+  }
+
+  // 2. YYYY-MM-DD
+  if (/^\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}$/.test(clean)) {
+    const sep = clean.includes("/") ? "/" : "-";
+    const [y, m, d] = clean.split(sep).map((p) => parseInt(p, 10));
+    return new Date(y, m - 1, d);
+  }
+
+  const parsed = new Date(clean);
+  return isNaN(parsed.getTime()) ? new Date() : parsed;
+}
+
+/**
+ * Formats any supported date string or Date object cleanly into Indian display format (DD/MM/YYYY).
+ */
+export function formatClinicDateDisplay(dStr: string | Date | null | undefined): string {
+  if (!dStr) return "—";
+  if (dStr instanceof Date) {
+    const d = String(dStr.getDate()).padStart(2, "0");
+    const m = String(dStr.getMonth() + 1).padStart(2, "0");
+    const y = dStr.getFullYear();
+    return `${d}/${m}/${y}`;
+  }
+  const clean = String(dStr).trim();
+  if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(clean)) return clean;
+  const parsed = parseClinicDate(clean);
+  const d = String(parsed.getDate()).padStart(2, "0");
+  const m = String(parsed.getMonth() + 1).padStart(2, "0");
+  const y = parsed.getFullYear();
+  return `${d}/${m}/${y}`;
+}
+
+// =========================================================================
+// 💊 17. CENTRAL CLINICAL DRUG INTERACTION & SAFETY ENGINE
+// =========================================================================
+
+export interface ClinicalDrugAlert {
+  category: string;
+  alert: string;
+  severity: "critical" | "warning" | "info";
+  color: string;
+}
+
+export interface PatientSafetyProfile {
+  medicalHistory?: string[] | string;
+  currentMedications?: string[] | string;
+  age?: string | number;
+  weight?: string | number;
+  gender?: string;
+  isPregnant?: boolean;
+}
+
+/**
+ * Evaluates a list of prescribed medicines against the patient's medical history,
+ * age, weight, and concurrent drug regimen for life-threatening interactions,
+ * anaphylaxis risk, Samter's triad bronchospasm, and pregnancy contraindications.
+ */
+export function evaluatePrescriptionSafety(
+  patient: PatientSafetyProfile,
+  prescribedMeds: Array<{ name: string; dose?: string }>
+): ClinicalDrugAlert[] {
+  const alerts: ClinicalDrugAlert[] = [];
+  if (!prescribedMeds || prescribedMeds.length === 0) return alerts;
+
+  // Normalize medical history & medications text
+  const medHistoryText = Array.isArray(patient.medicalHistory)
+    ? patient.medicalHistory.join(" ").toLowerCase()
+    : String(patient.medicalHistory || "").toLowerCase();
+
+  const currentMedsText = Array.isArray(patient.currentMedications)
+    ? patient.currentMedications.join(" ").toLowerCase()
+    : String(patient.currentMedications || "").toLowerCase();
+
+  const combinedProfile = `${medHistoryText} ${currentMedsText} ${patient.gender || ""} ${patient.isPregnant ? "pregnant pregnancy" : ""}`.toLowerCase();
+
+  const medNamesLower = prescribedMeds.map((m) => String(m.name || "").toLowerCase());
+
+  // Drug Class Classifiers
+  const hasPenicillin = medNamesLower.some(
+    (n) => n.includes("amoxicillin") || n.includes("ampicillin") || n.includes("clavam") || n.includes("augmentin") || n.includes("mox") || n.includes("penicillin")
+  );
+  const hasCephalosporin = medNamesLower.some(
+    (n) => n.includes("cefixime") || n.includes("zifi") || n.includes("cefpodoxime") || n.includes("mono") || n.includes("taxim") || n.includes("cephalexin")
+  );
+  const hasNSAID = medNamesLower.some(
+    (n) => n.includes("aceclofenac") || n.includes("ibuprofen") || n.includes("combiflam") || n.includes("diclofenac") || n.includes("zerodol") || n.includes("ketorolac") || n.includes("etoricoxib") || n.includes("nimesulide")
+  );
+  const hasMetronidazole = medNamesLower.some(
+    (n) => n.includes("metronidazole") || n.includes("flagyl") || n.includes("metrogyl") || n.includes("ornidazole")
+  );
+  const hasFluoroquinolone = medNamesLower.some(
+    (n) => n.includes("ciprofloxacin") || n.includes("ofloxacin") || n.includes("levofloxacin") || n.includes("norfloxacin")
+  );
+  const hasMacrolide = medNamesLower.some(
+    (n) => n.includes("azithromycin") || n.includes("erythromycin") || n.includes("clarithromycin") || n.includes("azi")
+  );
+  const hasTetracycline = medNamesLower.some(
+    (n) => n.includes("doxycycline") || n.includes("tetracycline") || n.includes("minocycline")
+  );
+
+  // 1. ANAPHYLAXIS & PENICILLIN ALLERGY
+  if (combinedProfile.includes("allergy") || combinedProfile.includes("penicillin")) {
+    if (hasPenicillin) {
+      alerts.push({
+        category: "⚠️ DRUG ALLERGY (ANAPHYLAXIS RISK)",
+        alert: "Patient has documented Penicillin allergy! Strictly avoid Amoxicillin / Ampicillin / Clavam. Risk of severe anaphylactic shock.",
+        severity: "critical",
+        color: "bg-red-600 text-white border-red-800 animate-pulse font-black shadow-md",
+      });
+    }
+    if (hasCephalosporin) {
+      alerts.push({
+        category: "⚠️ CEPHALOSPORIN CROSS-REACTIVITY (10% RISK)",
+        alert: "Patient has Penicillin allergy! Cephalosporins (Cefixime/Zifi) share beta-lactam ring with ~10% cross-allergy potential. Exercise caution.",
+        severity: "warning",
+        color: "bg-amber-500 text-white border-amber-700 font-bold",
+      });
+    }
+  }
+
+  // 2. ASTHMA & NSAIDs (SAMTER'S TRIAD / BRONCHOSPASM)
+  if (combinedProfile.includes("asthma") || combinedProfile.includes("copd") || combinedProfile.includes("wheezing")) {
+    if (hasNSAID) {
+      alerts.push({
+        category: "Asthma / Bronchospasm Risk (Samter's Triad)",
+        alert: "NSAIDs (Aceclofenac, Ibuprofen, Diclofenac) can trigger life-threatening acute bronchospasm in asthmatics. Prefer plain Paracetamol.",
+        severity: "critical",
+        color: "bg-cyan-100 text-cyan-950 border-cyan-400 font-bold",
+      });
+    }
+  }
+
+  // 3. PREGNANCY & LACTATION CONTRAINDICATIONS
+  if (combinedProfile.includes("pregnancy") || combinedProfile.includes("pregnant") || combinedProfile.includes("gestation")) {
+    if (hasNSAID) {
+      alerts.push({
+        category: "Pregnancy Contraindication (NSAIDs)",
+        alert: "NSAIDs in 3rd trimester cause premature closure of ductus arteriosus and oligohydramnios. Strictly use Paracetamol instead.",
+        severity: "critical",
+        color: "bg-purple-100 text-purple-950 border-purple-400 font-bold",
+      });
+    }
+    if (hasMetronidazole) {
+      alerts.push({
+        category: "Metronidazole in 1st Trimester",
+        alert: "Metronidazole is contraindicated in 1st trimester of pregnancy due to theoretical mutagenic risk.",
+        severity: "warning",
+        color: "bg-purple-100 text-purple-950 border-purple-400 font-bold",
+      });
+    }
+    if (hasFluoroquinolone || hasTetracycline) {
+      alerts.push({
+        category: "Teratogenic / Cartilage & Tooth Damage Risk",
+        alert: "Fluoroquinolones cause arthropathy in developing cartilage; Tetracyclines cause permanent tooth discoloration and enamel hypoplasia. Contraindicated.",
+        severity: "critical",
+        color: "bg-red-600 text-white border-red-800 font-black",
+      });
+    }
+  }
+
+  // 4. METRONIDAZOLE SEVERE DRUG-DRUG INTERACTIONS
+  if (hasMetronidazole) {
+    if (combinedProfile.includes("alcohol") || combinedProfile.includes("disulfiram")) {
+      alerts.push({
+        category: "🚨 DISULFIRAM-LIKE REACTION",
+        alert: "Metronidazole + Alcohol: Severe vomiting, facial flushing, tachycardia, and hypotension. Strictly avoid alcohol during & 48h post-course.",
+        severity: "critical",
+        color: "bg-red-600 text-white border-red-800 animate-pulse font-black shadow-md",
+      });
+    }
+    if (combinedProfile.includes("warfarin") || combinedProfile.includes("acitrom") || combinedProfile.includes("blood thinner")) {
+      alerts.push({
+        category: "🚨 SEVERE BLEEDING RISK (INR SPIKE)",
+        alert: "Metronidazole inhibits Warfarin metabolism, causing a rapid spike in INR and severe hemorrhage risk. Monitor PT/INR or adjust dose.",
+        severity: "critical",
+        color: "bg-red-600 text-white border-red-800 font-black",
+      });
+    }
+  }
+
+  // 5. NSAIDs + BLOOD THINNERS / ANTICOAGULANTS
+  if (hasNSAID) {
+    if (
+      combinedProfile.includes("aspirin") ||
+      combinedProfile.includes("ecosprin") ||
+      combinedProfile.includes("warfarin") ||
+      combinedProfile.includes("clopidogrel") ||
+      combinedProfile.includes("blood thinner") ||
+      combinedProfile.includes("anti-platelet") ||
+      combinedProfile.includes("acitrom")
+    ) {
+      alerts.push({
+        category: "🚨 G.I. BLEED & POST-OP HEMORRHAGE RISK",
+        alert: "NSAIDs + Blood Thinners: Dual antiplatelet/anticoagulant effect causes high risk of gastric ulceration and severe post-extraction hemorrhage.",
+        severity: "critical",
+        color: "bg-rose-600 text-white border-rose-800 font-black",
+      });
+    }
+    if (
+      combinedProfile.includes("telmisartan") ||
+      combinedProfile.includes("losartan") ||
+      combinedProfile.includes("enalapril") ||
+      combinedProfile.includes("ramipril") ||
+      combinedProfile.includes("bp") ||
+      combinedProfile.includes("hypertension")
+    ) {
+      alerts.push({
+        category: "Blunted Antihypertensive Efficacy",
+        alert: "NSAIDs reduce renal prostaglandin synthesis, attenuating the blood-pressure lowering efficacy of ACE inhibitors / ARBs.",
+        severity: "info",
+        color: "bg-amber-100 text-amber-950 border-amber-400 font-bold",
+      });
+    }
+  }
+
+  // 6. AMOXICILLIN + METHOTREXATE
+  if (hasPenicillin && combinedProfile.includes("methotrexate")) {
+    alerts.push({
+      category: "🚨 FATAL METHOTREXATE TOXICITY RISK",
+      alert: "Amoxicillin reduces renal clearance of Methotrexate, causing bone marrow suppression and severe toxicity.",
+      severity: "critical",
+      color: "bg-red-600 text-white border-red-800 font-black",
+    });
+  }
+
+  return alerts;
+}
+
+/**
+ * Calculates standard weight-based pediatric dosing for common dental medications.
+ */
+export function calculatePediatricDose(
+  drugName: string,
+  weightKg: number,
+  ageYears?: number
+): {
+  singleDoseMg: number;
+  frequency: string;
+  timing: string;
+  duration: string;
+  instructions: string;
+} | null {
+  const wt = Number(weightKg);
+  if (!wt || wt <= 0 || isNaN(wt)) return null;
+
+  const dLower = drugName.toLowerCase();
+
+  // Paracetamol: 10-15 mg/kg/dose QDS/TDS (max 60 mg/kg/day)
+  if (dLower.includes("paracetamol") || dLower.includes("pcm") || dLower.includes("crocin") || dLower.includes("calpol")) {
+    const singleMg = Math.round(wt * 12.5);
+    return {
+      singleDoseMg: singleMg,
+      frequency: "1-1-1",
+      timing: "After Food",
+      duration: "3 days (SOS for fever/pain)",
+      instructions: `12.5 mg/kg/dose. Give ${singleMg} mg orally every 6-8 hours as needed for fever or pain. Do not exceed 4 doses in 24 hours.`,
+    };
+  }
+
+  // Amoxicillin: 25-40 mg/kg/day in 2 or 3 divided doses
+  if (dLower.includes("amoxicillin") || dLower.includes("novamox") || dLower.includes("mox")) {
+    const dailyTotal = wt * 30;
+    const singleMg = Math.round(dailyTotal / 3);
+    return {
+      singleDoseMg: singleMg,
+      frequency: "1-1-1",
+      timing: "After Food",
+      duration: "5 days",
+      instructions: `30 mg/kg/day divided TDS. Give ${singleMg} mg orally every 8 hours for 5 full days. Complete the full antibiotic course.`,
+    };
+  }
+
+  // Amoxicillin + Clavulanate (Augmentin / Clavam): 25-45 mg/kg/day (based on amoxicillin component)
+  if (dLower.includes("clavam") || dLower.includes("augmentin")) {
+    const dailyTotal = wt * 30;
+    const singleMg = Math.round(dailyTotal / 2);
+    return {
+      singleDoseMg: singleMg,
+      frequency: "1-0-1",
+      timing: "With Food",
+      duration: "5 days",
+      instructions: `30 mg/kg/day divided BD. Give ${singleMg} mg orally every 12 hours with meals to minimize gastrointestinal discomfort.`,
+    };
+  }
+
+  // Ibuprofen: 5-10 mg/kg/dose TDS (max 30-40 mg/kg/day)
+  if (dLower.includes("ibuprofen") || dLower.includes("brufen") || dLower.includes("combiflam")) {
+    const singleMg = Math.round(wt * 7.5);
+    return {
+      singleDoseMg: singleMg,
+      frequency: "1-0-1",
+      timing: "After Food",
+      duration: "3 days (SOS)",
+      instructions: `7.5 mg/kg/dose. Give ${singleMg} mg orally twice or thrice daily strictly after food. Contraindicated in active asthma.`,
+    };
+  }
+
+  // Azithromycin: 10 mg/kg/day OD for 3 days
+  if (dLower.includes("azithromycin") || dLower.includes("azi") || dLower.includes("zady")) {
+    const singleMg = Math.round(wt * 10);
+    return {
+      singleDoseMg: singleMg,
+      frequency: "1-0-0",
+      timing: "1 hr Before or 2 hrs After Food",
+      duration: "3 days",
+      instructions: `10 mg/kg/day once daily for 3 days on an empty stomach.`,
+    };
+  }
+
+  return null;
+}

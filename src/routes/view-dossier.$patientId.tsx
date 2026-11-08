@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { getClinicLocalDate, formatClinicDateDisplay } from "@/lib/clinicalDecisionRules";
 
 // 🔓 १००% पब्लिक राऊट - लॉगिन पासवर्ड बायपास
 export const Route = createFileRoute("/view-dossier/$patientId")({
@@ -184,12 +185,12 @@ function PublicViewDossierPage() {
               age: patient.age,
               gender: patient.gender,
             }}
-            issueDate={new Date().toISOString().split("T")[0]}
+            issueDate={getClinicLocalDate()}
           />
 
           <div className="-mt-2 mb-2 py-1 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 flex justify-between px-2 page-break-avoid">
             <span>COMPREHENSIVE PATIENT MEDICAL DOSSIER &amp; CLINICAL ARCHIVE</span>
-            <span className="font-mono font-bold">DATE: {new Date().toLocaleDateString("en-IN")}</span>
+            <span className="font-mono font-bold">DATE: {formatClinicDateDisplay(new Date())}</span>
           </div>
 
           {/* १. पेशंट प्रोफाईल */}

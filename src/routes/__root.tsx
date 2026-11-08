@@ -408,15 +408,13 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
     currentPath.startsWith("/view-rx") ||
     currentPath === "/view-passbook" ||
     currentPath.startsWith("/view-passbook");
-  if (isPublicRoute) {
-    return <>{children}</>;
-  }
 
   const [isUnlocked, setIsUnlocked] = useState<boolean | null>(null);
   const [enteredPass, setEnteredPass] = useState("");
   const [passError, setPassError] = useState(false);
 
   useEffect(() => {
+    if (isPublicRoute) return;
     if (typeof window !== "undefined") {
       const checkAccess = () => {
         const token = sessionStorage.getItem(CLINIC_ACCESS_TOKEN_KEY);
@@ -433,7 +431,11 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
       window.addEventListener("storage", checkAccess);
       return () => window.removeEventListener("storage", checkAccess);
     }
-  }, []);
+  }, [isPublicRoute]);
+
+  if (isPublicRoute) {
+    return <>{children}</>;
+  }
 
   const handleUnlock = (e: React.FormEvent) => {
     e.preventDefault();

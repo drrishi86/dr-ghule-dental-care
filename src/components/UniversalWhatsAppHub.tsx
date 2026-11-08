@@ -80,7 +80,7 @@ export const generateClinicWhatsAppMessage = (
     // १. ऑनबोर्डिंग
     case "welcome_pass":
       return `*${CLINIC_NAME}*\nTathagat Chowk, Ambajogai · 📞 ${CLINIC_PHONE}\n\nHello *${name}*,\nWelcome to Dr. Ghule Dental Care & Root Canal Centre!\n\n📋 *Registration ID:* ${regId}\n📍 *Clinic Address:* ${CLINIC_ADDRESS}\n🗺️ *Location:* ${CLINIC_MAPS_LINK}\n\nCommitted to your dental health and confident smile. Thank you!`;
-    case "digital_passbook":
+    case "digital_passbook": {
       // 🛡️ SQA SECURITY & PRIVACY FIX: NEVER expose predictable Reg IDs in public URLs. 
       // Using the unguessable Supabase UUID (patient.id) as a secure token to prevent unauthorized URL manipulation & data leakage.
       const securePassToken = patient.id || regId;
@@ -104,22 +104,27 @@ ${livePassbookUrl}
 कोणतीही अडचण किंवा आपत्कालीन सल्ल्यासाठी संपर्क:
 📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई
 📞 २४x७ हेल्पलाइन: ${CLINIC_PHONE}`;
-    case "referral_gratitude":
+    }
+    case "referral_gratitude": {
       const referrer = extraData?.doctorName || (patient as any).doctorName || (patient as any).referredBy || "Doctor";
       return `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${referrer}*,\nThank you for referring patient *${name}* to our center for specialized dental care. Clinical evaluation and treatment protocols have been initiated.\n\nWarm Regards,\n*Dr. Hrishikesh Ghule* (M.D.S.)\nAmbajogai · 📞 ${CLINIC_PHONE}`;
+    }
 
     // २. अपॉइंटमेंट्स
-    case "appt_booked":
+    case "appt_booked": {
       const bookSlot = extraData?.appointmentDate ? `\n📅 *Date:* ${extraData.appointmentDate}${extraData.appointmentTime ? ` · ⏰ ${extraData.appointmentTime}` : ""}` : "";
       return `*${CLINIC_NAME}*\n\nDear *${name}*,\nYour dental consultation has been booked.${bookSlot}\n📋 *Registration ID:* ${regId}\n📍 *Address:* ${CLINIC_ADDRESS}\nPlease arrive on time. Contact: 📞 ${CLINIC_PHONE}`;
+    }
 
-    case "appt_confirm":
+    case "appt_confirm": {
       const confSlot = extraData?.appointmentTime ? ` at *${extraData.appointmentTime}*` : " today";
       return `*${CLINIC_NAME}*\n\nDear *${name}*,\nYour appointment${confSlot} is confirmed. Please arrive 10 minutes prior to your slot.\nHelp desk: 📞 ${CLINIC_PHONE}`;
+    }
 
-    case "appt_rescheduled":
+    case "appt_rescheduled": {
       const reschedSlot = extraData?.appointmentDate ? `\n🗓️ *New Schedule:* ${extraData.appointmentDate}${extraData.appointmentTime ? ` at ${extraData.appointmentTime}` : ""}` : "";
       return `*${CLINIC_NAME}*\n\nDear *${name}*,\nYour clinic appointment has been rescheduled.${reschedSlot}\nPlease note your updated time. Contact: 📞 ${CLINIC_PHONE}`;
+    }
 
     case "appt_cancelled":
       return `*${CLINIC_NAME}*\n\nDear *${name}*,\nYour appointment has been cancelled. To reschedule, please call 9067801333. Thank you!`;
@@ -199,26 +204,30 @@ _Thank you for choosing Dr. Ghule Dental Care!_
       return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nYour treatment payment has been successfully recorded.\n\n✅ *Status:* Nil Balance (All Dues Cleared)\n🧾 *GST Note:* Healthcare services exempt under SAC 999312.\n\nThank you! Dr. Ghule Dental Care, Ambajogai.`;
 
     // ४. क्लिनिकल डॉक्युमेंट्स, Rx व अहवाल
-case "prescription_rx":
+    case "prescription_rx": {
       const rxContent = extraData?.prescriptionDetails
         ? `\n📋 *Prescribed Medications:*\n${extraData.prescriptionDetails}\n`
         : `\n📋 *Prescription Advised:*\nPlease take medicines strictly as directed at meal times.\n`;
       return `*${CLINIC_NAME}*\n*DIGITAL MEDICAL PRESCRIPTION (Rx)*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${getReliableLocalDate()}\n${rxContent}---------------------------------------\n⚠️ *Instructions:*\nDo not skip doses.\nIn case of allergy or discomfort, call immediately.\n📞 Clinic Helpdesk: ${CLINIC_PHONE}`;
+    }
 
     case "treatment_plan_summary":
       return `*${CLINIC_NAME}*\n*TREATMENT ESTIMATE & CLINICAL PLAN*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${getReliableLocalDate()}\n\n${extraData?.planDetails || ""}\n---------------------------------------\nPhase-wise sequencing ensures pain-free and lasting dental restoration.\n📍 Tathagat Chowk, Ambajogai · 📞 ${CLINIC_PHONE}`;
 
-    case "exam_diagnosis":
+    case "exam_diagnosis": {
       const complaint = extraData?.chiefComplaint ? `\n🔍 *Chief Complaint / Evaluation:*\n${extraData.chiefComplaint}\n` : "";
       return `*${CLINIC_NAME}*\n*CLINICAL EXAMINATION & DIAGNOSIS SUMMARY*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${getReliableLocalDate()}\n${complaint}---------------------------------------\nComprehensive chairside oral & radiographic evaluation completed.\nDr. Hrishikesh Ghule (M.D.S.) · 📞 ${CLINIC_PHONE}`;
+    }
 
-    case "workdone_summary":
+    case "workdone_summary": {
       const workDetails = extraData?.treatmentName ? `\n🦷 *Procedure Performed:* ${extraData.treatmentName}\n` : "\n🦷 Dental clinical milestone recorded.\n";
       return `*${CLINIC_NAME}*\n*TREATMENT SESSION & WORKDONE SUMMARY*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${getReliableLocalDate()}\n${workDetails}---------------------------------------\n✅ *Post-op Care:*\nAvoid chewing hard foods for 2 hours.\nMaintain soft diet and gentle brushing.\n📞 Queries & Support: ${CLINIC_PHONE}`;
+    }
 
-    case "digital_consent_ack":
+    case "digital_consent_ack": {
       const cType = extraData?.consentType ? ` for *${extraData.consentType}*` : "";
       return `*${CLINIC_NAME}*\n*DIGITAL INFORMED CONSENT ACKNOWLEDGMENT*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Timestamp:* ${getReliableLocalDate()}\n\nInformed clinical consent${cType} has been recorded and authenticated in clinic records.\n\nThank you for entrusting us with your dental health.\n📞 ${CLINIC_PHONE}`;
+    }
 
     case "complete_dossier":
       return `*${CLINIC_NAME}*\n*COMPREHENSIVE PATIENT HEALTH DOSSIER*\n---------------------------------------\n👤 *Patient:* ${name} (Reg ID: ${regId})\n📅 *Issued Date:* ${getReliableLocalDate()}\n\nYour clinical case profile, dental records, and ledger history are safely archived in our system. You may request printed folios at clinic desk.\n\n📍 ${CLINIC_ADDRESS}\n📞 ${CLINIC_PHONE}`;
@@ -270,7 +279,7 @@ export const directLaunchClinicWhatsApp = async (
     return false;
   }
 
-  let secureExtraData = { ...extraData };
+  const secureExtraData = { ...extraData };
 
   // 🛡️ FINANCIAL SECURITY FIX: NEVER trust client-side extraData for balances.
   // ALWAYS force a fresh live fetch from Supabase to guarantee ledger accuracy.

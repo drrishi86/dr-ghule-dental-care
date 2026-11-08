@@ -28,15 +28,23 @@ async function fetchStaff(user: User): Promise<{ role: StaffRole; name: string |
     .eq("email", user.email ?? "")
     .maybeSingle();
     
-  // 🌟 BUG FIX: Prevent Privilege Starvation (Owner Catch-22 Lockout). 
-  // Maintains "Fail-Closed" security for unknown users, but implements a safe super-admin bypass for clinic owners during initial setup.
+  // 🛡️ SQA SECURITY FIX: Fail-Closed RBAC.
+  // Unknown or arbitrary emails containing the word 'admin' or 'doctor' are strictly prevented from privilege escalation.
   let role: StaffRole = "receptionist";
-  const userEmail = (user.email || "").toLowerCase();
+  const userEmail = (user.email || "").toLowerCase().trim();
+  
+  const AUTHORIZED_DENTIST_EMAILS = [
+    "drrishi86@gmail.com",
+    "dr.hrishikeshghule@gmail.com",
+    "drashwinishep@gmail.com",
+  ];
   
   if (data?.role) {
     role = data.role === "dentist" ? "dentist" : "receptionist";
-  } else if (userEmail.includes("ghule") || userEmail.includes("admin") || userEmail.includes("doctor")) {
+  } else if (AUTHORIZED_DENTIST_EMAILS.includes(userEmail)) {
     role = "dentist";
+  } else {
+    role = "receptionist";
   }
   
   return { role, name: (data?.full_name as string | null) ?? null };

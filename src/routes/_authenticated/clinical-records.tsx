@@ -702,7 +702,7 @@ function ClinicalRecordsClientOnly() {
       .filter((s: string) => s !== tagToRemove)
       .join(", ");
     const shouldKeep = updatedNotes || existing.tender || (existing.cariousSurfaces && existing.cariousSurfaces.length > 0);
-    let updatedData = { ...odontogramData };
+    const updatedData = { ...odontogramData };
     if (!shouldKeep) {
       delete updatedData[key];
     } else {
@@ -714,7 +714,7 @@ function ClinicalRecordsClientOnly() {
 
   const handleRemoveConditionFromAllTeeth = (conditionTag: string) => {
     if (!confirm(`Remove "${conditionTag}" from all assigned teeth?`)) return;
-    let updatedData = { ...odontogramData };
+    const updatedData = { ...odontogramData };
     Object.keys(updatedData).forEach((k) => {
       const existing = updatedData[k];
       if (existing?.notes && existing.notes.includes(conditionTag)) {
@@ -753,7 +753,7 @@ function ClinicalRecordsClientOnly() {
       alert("Please select one or more teeth on the arch first.");
       return;
     }
-    let updatedData = { ...odontogramData };
+    const updatedData = { ...odontogramData };
     batchSelectedTeeth.forEach((t) => {
       const k = t.toString();
       const existing = updatedData[k] || { selected: true, tender: false, cariousSurfaces: [], notes: "" };
@@ -1177,7 +1177,7 @@ function ClinicalRecordsClientOnly() {
     if (pId) {
       setSelectedPatientId(pId);
       syncGlobalPatientId(pId);
-        let safeEps = Array.isArray(episodes) ? episodes : [];
+        const safeEps = Array.isArray(episodes) ? episodes : [];
         const patEps = safeEps.filter(e => String(e.patientId) === String(pId));
         const activeEp = patEps.find(e => e.status === "Active") ||
           (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b.startDate || 0).getTime() - new Date(a.startDate || 0).getTime())[0] : undefined);

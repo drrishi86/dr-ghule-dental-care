@@ -1,5 +1,8 @@
 import { supabase } from "./supabase";
 import { syncGuard } from "@/lib/syncGuard";
+import { getClinicLocalDate, safeRoundCurrency, parseClinicDate, formatClinicDateDisplay } from "@/lib/clinicalDecisionRules";
+
+export { getClinicLocalDate, safeRoundCurrency, parseClinicDate, formatClinicDateDisplay };
 
 // ---------------------------------------------------------
 // SAFE STORAGE HELPER (IndexedDB / LocalStorage Fallback)
@@ -963,7 +966,7 @@ export async function upsertEpisodeToCloud(episode: EpisodeRecord): Promise<void
 export function runEpisodeMigration(): void {
   if (typeof window === "undefined") return;
   if (localStorage.getItem("clinic_episodes_migrated")) return;
-  let episodes = getLocalEpisodes();
+  const episodes = getLocalEpisodes();
   let newEpisodesAdded = false;
   const migrateData = (getter: any, setter: any) => {
     let items = getter();
@@ -980,7 +983,7 @@ export function runEpisodeMigration(): void {
             id: legacyId,
             patientId: item.patientId,
             patientName: item.patientName || "Patient",
-            startDate: item.date || item.createdAt || new Date().toISOString().slice(0, 10),
+            startDate: item.date || item.createdAt || getClinicLocalDate(),
             chiefComplaint: "1st Visit - Consultation",
             status: "Closed"
           });
@@ -2922,7 +2925,7 @@ export function getPostExtractionRecalls(targetFinancialYear?: string): PostExtr
           registrationId: pat?.registrationId || w.registrationId || "—",
           mobile: pat?.mobile,
           extractionDate: w.date,
-          suggestedRecallDate: recallDate.toISOString().split("T")[0],
+          suggestedRecallDate: getClinicLocalDate(recallDate),
           treatedToothNo: w.toothNo || "—",
           daysPassed,
           status,

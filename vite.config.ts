@@ -23,6 +23,9 @@ export default defineConfig({
             if (id.includes("node_modules/pdf-lib")) {
               return "vendor-pdf";
             }
+            if (id.includes("node_modules/xlsx")) {
+              return "vendor-xlsx";
+            }
             if (id.includes("node_modules/@supabase")) {
               return "vendor-supabase";
             }

@@ -57,6 +57,7 @@ import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { UniversalWhatsAppHub, directLaunchClinicWhatsApp } from "@/components/UniversalWhatsAppHub";
+import { getClinicLocalDate } from "@/lib/clinicalDecisionRules";
 
 export const Route = createFileRoute("/_authenticated/prescriptions")({
   component: PrescriptionsPage,
@@ -64,20 +65,20 @@ export const Route = createFileRoute("/_authenticated/prescriptions")({
 
 function getSameDayPrescriptionIdFallback(records: PrescriptionRecord[], patientId: string): string | null {
   if (!patientId) return null;
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = getClinicLocalDate();
   const existing = records.find(
     (r) => String(r.patientId) === String(patientId) && r.date === todayStr
   );
   return existing ? existing.id : null;
 }
 
-export interface FormularyColumnConfig {
+interface FormularyColumnConfig {
   id: string;
   label: string;
   showInRxReference: boolean;
 }
 
-export interface FormularyDropdownsConfig {
+interface FormularyDropdownsConfig {
   types: string[];
   frequencies: string[];
   durations: string[];
@@ -390,7 +391,7 @@ export function PrescriptionsPage() {
     else if (presetLower.includes("3 month")) d.setMonth(d.getMonth() + 3);
     else if (presetLower.includes("6 month")) d.setMonth(d.getMonth() + 6);
     else d.setDate(d.getDate() + 7);
-    return d.toISOString().split("T")[0];
+    return getClinicLocalDate(d);
   };
 
   const loadExistingPrescriptionIntoForm = (rx: PrescriptionRecord) => {
@@ -439,7 +440,7 @@ export function PrescriptionsPage() {
     }
     if (pId) {
       const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
-      let patEps = safeEps.filter(e => e && String(e.patientId) === String(pId));
+      const patEps = safeEps.filter(e => e && String(e.patientId) === String(pId));
       let activeEp = patEps.find(e => e.status === "Active");
 
       if (!activeEp && patEps.length > 0) {
@@ -2505,7 +2506,7 @@ export function PrescriptionsPage() {
                         <Calendar className="size-4 text-indigo-600 pointer-events-none" />
                         <input
                           type="date"
-                          min={new Date().toISOString().split("T")[0]}
+                          min={getClinicLocalDate()}
                           value={specificRecallDate}
                           onChange={(e) => {
                             const chosen = e.target.value;
