@@ -931,31 +931,97 @@ export function DashboardView() {
         const activeAppointmentsCount = appointments.filter((a) => a.status !== "Cancelled").length;
         const totalTreatmentsCount = workdoneList.length;
         const revenuePerPatient = totalPatients > 0 ? Math.round(totalAllTimeCollections / totalPatients) : 0;
-        const procStats: Record<string, { count: number; totalRev: number }> = {};
-        workdoneList.forEach((w: any) => {
-          let raw = String(w.procedureDone || w.procedureName || "Procedure").trim();
-          // Remove bracketed clinical annotations like [Endo: ...] or [Implant: ...]
-          raw = raw.replace(/\s*\[(?:Endo|Implant|File Retrieval|Composite\/DME|[^\]]+):.*?\]/gi, "").trim();
-          const lines = raw.split("\n").map((l) => l.trim()).filter(Boolean);
-          let name = lines[0] || "Procedure";
-          // If the first line is just a generic header like "Procedural Steps -" or "Steps:"
-          if (/^(?:procedural\s+steps?|steps?|protocol|procedure)\s*[-:]?\s*$/i.test(name) && lines.length > 1) {
-            name = lines[1];
-          }
-          // If name starts with "Procedural Steps - Actual Procedure", strip the prefix
-          name = name.replace(/^(?:procedural\s+steps?|steps?|protocol|procedure)\s*[-:]\s*/i, "").trim();
-          // Remove leading numbering or bullets e.g. "1. ", "• "
-          name = name.replace(/^(?:\d+[\.\)]\s*|•\s*|-\s*)/, "").trim();
-          if (!name) name = "Routine Procedure";
+        
+        // 🦷 CLINICAL PROCEDURE CLASSIFIER & SANITIZER
+        // Filters out preparatory steps, anesthetic agents, isolation methods & meta-headers
+        const isNonProcedureAdjunct = (text: string): boolean => {
+          if (!text || text.trim().length === 0) return true;
+          const lower = text.toLowerCase().trim();
+          // 1. Generic headers and procedural boilerplate
+          if (/^(?:procedural\s+steps?|steps?|protocol|procedure\s+done|clinical\s+notes?|notes?|case\s+history|examination|observation|findings?)\s*[-:]?$/i.test(lower)) return true;
+          // 2. Local Anesthesia, Nerve Blocks, Anesthetic agents, Infiltration
+          if (/\b(?:local\s*anesthesia|anesthetic|anesthesia|infiltration|nerve\s*block|ianb|infra-?orbital|mental\s*nerve|psa\s*nerve|lignocaine|articaine|adrenaline|injex|bupivacaine|mepivacaine)\b/i.test(lower)) return true;
+          // 3. Isolation & barriers
+          if (/\b(?:rubber\s*dam|liquid\s*dam|cotton\s*roll|suction|gingival\s*barrier|split\s*dam)\b/i.test(lower)) return true;
+          // 4. Irrigation solutions, medicaments & interim endo steps
+          if (/\b(?:irrigation|naocl|sodium\s*hypochlorite|edta|sonic\s*activation|saline\s*rinse|betadine|chlorhexidine|chx|paper\s*points?|formocresol|calcium\s*hydroxide|cotton\s*pellet|working\s*length|apex\s*locator)\b/i.test(lower)) return true;
+          // 5. Post-op boilerplate, scheduling, recall
+          if (/\b(?:post-?op|instructions?|prescribed|next\s*visit|recall|appointment|scheduled|no\s*treatment)\b/i.test(lower)) return true;
+          // 6. Overly long descriptive prose detailing administration/technique (> 45 chars containing technique words)
+          if (lower.length > 45 && (lower.includes("anesthesia") || lower.includes("block") || lower.includes("adrenaline") || lower.includes("technique"))) return true;
+          return false;
+        };
 
-          const cost = Math.max(0, Number(w.cost ?? w.charges ?? w.amount ?? 0));
-          if (!procStats[name]) procStats[name] = { count: 0, totalRev: 0 };
-          procStats[name].count += 1;
-          procStats[name].totalRev += cost;
+        const procStats: Record<string, { count: number; totalRev: number }> = {};
+
+        const registerClinicalProcedure = (rawName: string, cost: number) => {
+          if (!rawName || typeof rawName !== "string") return;
+          // Remove bracketed clinical annotations like [Endo: ...] or [Implant: ...]
+          let clean = rawName.replace(/\s*\[(?:Endo|Implant|File Retrieval|Composite\/DME|[^\]]+):.*?\]/gi, "").trim();
+          // Strip prefix headers e.g. "Procedural Steps - RCT" -> "RCT"
+          clean = clean.replace(/^(?:procedural\s+steps?|steps?|protocol|procedure)\s*[-:]\s*/i, "").trim();
+          // Strip numbering or bullets e.g. "1. ", "• ", "- "
+          clean = clean.replace(/^(?:\d+[\.\)]\s*|•\s*|-\s*)/, "").trim();
+
+          if (isNonProcedureAdjunct(clean)) return;
+
+          // Standardize common dental treatments into clean professional titles
+          let standardName = clean;
+          if (/\b(?:rct|root\s*canal|endodontic|re-?rct|obturation)\b/i.test(clean)) standardName = "Root Canal Treatment (RCT)";
+          else if (/\b(?:composite|restoration|light\s*cure|filling|gic|miracle\s*mix|amalgam)\b/i.test(clean)) standardName = "Composite Restoration";
+          else if (/\b(?:extraction|exodontia|surgical\s*removal|impaction|disimpaction)\b/i.test(clean)) standardName = "Tooth Extraction";
+          else if (/\b(?:crown|zirconia|pfm|emax|bridge|monolithic)\b/i.test(clean)) standardName = "Crown & Bridge Prosthesis";
+          else if (/\b(?:scaling|prophylaxis|cleaning|polishing|curettage|root\s*planing)\b/i.test(clean)) standardName = "Scaling & Prophylaxis";
+          else if (/\b(?:implant|osseointegrat|sinus\s*lift)\b/i.test(clean)) standardName = "Dental Implants";
+          else if (/\b(?:pulpectomy|pulpotomy)\b/i.test(clean)) standardName = "Pediatric Pulpectomy";
+          else if (/\b(?:denture|rpd|cd\b|complete\s*denture|partial\s*denture)\b/i.test(clean)) standardName = "Dentures (Prosthesis)";
+          else if (/\b(?:ortho|braces|aligner|invisalign)\b/i.test(clean)) standardName = "Orthodontic Treatment";
+          else if (/\b(?:bleaching|whitening)\b/i.test(clean)) standardName = "Teeth Whitening";
+          else if (/\b(?:flap\s*surgery|gingivectomy|frenectomy|perio)\b/i.test(clean)) standardName = "Periodontal Surgery";
+
+          // If custom procedure title is still too long (> 38 chars), trim gracefully
+          if (standardName.length > 38) {
+            standardName = standardName.split(/[,;\-]/)[0].trim();
+            if (standardName.length > 38) standardName = standardName.slice(0, 35) + "...";
+          }
+
+          if (!procStats[standardName]) procStats[standardName] = { count: 0, totalRev: 0 };
+          procStats[standardName].count += 1;
+          procStats[standardName].totalRev += Math.max(0, cost);
+        };
+
+        // 1. Process Workdone logs (both itemized rows and multi-line descriptions)
+        workdoneList.forEach((w: any) => {
+          if (Array.isArray(w.workLogRows) && w.workLogRows.length > 0) {
+            w.workLogRows.forEach((r: any) => {
+              registerClinicalProcedure(r.procedure || r.procedureDone || "", Number(r.cost ?? 0));
+            });
+          }
+          const raw = String(w.procedureDone || w.procedureName || "").trim();
+          if (raw) {
+            const lines = raw.split(/\n|;\s*/).map((l) => l.trim()).filter(Boolean);
+            const wCost = Math.max(0, Number(w.cost ?? w.charges ?? w.amount ?? 0));
+            lines.forEach((line) => {
+              registerClinicalProcedure(line, wCost > 0 ? Math.round(wCost / lines.length) : 0);
+            });
+          }
         });
-        let mostFrequentTreatment = "Root Canal Treatment";
+
+        // 2. Process Planned Treatments (guarantees real clinical procedures are counted)
+        if (Array.isArray(treatmentPlans)) {
+          treatmentPlans.forEach((tp: any) => {
+            const planRows = Array.isArray(tp.patientPreferredFinalProcedures) && tp.patientPreferredFinalProcedures.length > 0
+              ? tp.patientPreferredFinalProcedures
+              : (Array.isArray(tp.procedures) ? tp.procedures : []);
+            planRows.forEach((p: any) => {
+              registerClinicalProcedure(p.procedure || p.name || "", Number(p.cost ?? p.total ?? 0));
+            });
+          });
+        }
+
+        let mostFrequentTreatment = "Root Canal Treatment (RCT)";
         let maxFreqCount = 0;
-        let highestGrossingTreatment = "Dental Implants";
+        let highestGrossingTreatment = "Crown & Bridge Prosthesis";
         let maxGrossRev = 0;
         Object.entries(procStats).forEach(([name, data]) => {
           if (data.count > maxFreqCount) {
@@ -1122,8 +1188,13 @@ export function DashboardView() {
                     {mostFrequentTreatment}
                   </span>
                 </div>
-                <div className="mt-3 pt-2.5 border-t border-white/25">
+                <div className="mt-3 pt-2.5 border-t border-white/25 flex items-center justify-between">
                   <span className="text-[10px] font-bold text-white block truncate">● Clinical Leader</span>
+                  {maxFreqCount > 0 && (
+                    <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-white/20 text-white">
+                      {maxFreqCount} {maxFreqCount === 1 ? "case" : "cases"}
+                    </span>
+                  )}
                 </div>
               </div>
               {/* Highest Grossing Treatment */}
@@ -1140,8 +1211,13 @@ export function DashboardView() {
                     {highestGrossingTreatment}
                   </span>
                 </div>
-                <div className="mt-3 pt-2.5 border-t border-white/25">
+                <div className="mt-3 pt-2.5 border-t border-white/25 flex items-center justify-between">
                   <span className="text-[10px] font-bold text-white block truncate">▲ Max Revenue Share</span>
+                  {maxGrossRev > 0 && (
+                    <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-white/20 text-white">
+                      ₹{maxGrossRev.toLocaleString("en-IN")}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
