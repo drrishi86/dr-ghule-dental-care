@@ -2039,7 +2039,7 @@ export function DashboardView() {
     let treatmentCollected = 0;
     patients.forEach((p) => {
       const patId = String(p.id);
-      const patBill = bills.find((b) => String(b.patientId) === patId);
+      const patBill = bills.find((b) => String(b.patientId || (b as any).patient_id) === patId);
       const isComp = Boolean((p as any).isComplimentary);
       const waiveConsult = isComp || Boolean((p as any).waiveConsultation);
       const waiveIopa = isComp || Boolean((p as any).waiveIopa);
@@ -2295,12 +2295,14 @@ export function DashboardView() {
     let totalExpensesToday = 0;
     let cashExpensesToday = 0;
     matchedExpenses.forEach((e) => {
-      const amt = Number(e.amount) || 0;
-      totalExpensesToday += amt;
+      const amt = Math.max(0, Number(e.amount) || 0);
       const mode = String(e.payment_mode || e.paymentMode || "Cash").trim().toLowerCase();
       const isPaid = (e.status || "Paid").toLowerCase() === "paid";
-      if (isPaid && !mode.includes("upi") && !mode.includes("bank") && !mode.includes("card") && !mode.includes("cheque") && !mode.includes("transfer")) {
-        cashExpensesToday += amt;
+      if (isPaid) {
+        totalExpensesToday += amt;
+        if (!mode.includes("upi") && !mode.includes("bank") && !mode.includes("card") && !mode.includes("cheque") && !mode.includes("transfer")) {
+          cashExpensesToday += amt;
+        }
       }
     });
     const netCashDrawer = Math.max(0, cashTotal - cashExpensesToday);

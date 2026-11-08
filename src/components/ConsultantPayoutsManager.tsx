@@ -179,9 +179,10 @@ export function ConsultantPayoutsManager() {
                           total_treatment_fee: p.totalGenerated,
                           consultant_fee: p.doctorShare,
                           clinic_retained_amount: p.clinicShare,
-                          payment_status: "paid",
+                          payment_status: "settled",
                           updated_at: new Date().toISOString(),
                         });
+                        window.dispatchEvent(new Event("clinic_expenses_changed"));
                       } catch {}
                       alert(`Payout settlement recorded for ${p.doctorName}: ₹${p.doctorShare.toLocaleString("en-IN")}`);
                     }}

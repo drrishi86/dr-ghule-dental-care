@@ -1171,13 +1171,13 @@ function TreatmentPlanClientOnly() {
       // 🌟 Treatment Plan मधील Discount थेट Billing Module साठी सिंक करणे
       try {
         const effectiveDiscount = Number(
-          patientPreferredDiscount > 0 ? patientPreferredDiscount : discountAmount
+          hasValidPref ? effectivePrefDiscount : safeDiscount
         ) || 0;
         const transferPayload = {
           patientId: patId,
           discount: effectiveDiscount,
           items: prefRowsToSave,
-          finalCost: preferredFinalCost,
+          finalCost: effectiveTreatmentCharge,
           timestamp: Date.now(),
         };
         localStorage.setItem("clinic_last_workdone_transfer", JSON.stringify(transferPayload));
@@ -2129,9 +2129,10 @@ function TreatmentPlanClientOnly() {
                       <button
                         type="button"
                         onClick={async () => {
-                          // 🧠 ठरलेले दात, प्रोसिजर आणि फी कन्सेंटसाठी तात्पुरते सेव्ह करणे
-                          const activeItems = (patientPreferredRows.length > 0 ? patientPreferredRows : procedureRows)
-                            .filter((r) => (r.procedure || "").trim().length > 0)
+                          // 🧠 ठरलेले दात, प्रोसिजर आणि फी कन्सेन्टसाठी तात्पुरते सेव्ह करणे
+                          const validPrefList = patientPreferredRows.filter((r) => (r.procedure || "").trim().length > 0);
+                          const validPropList = procedureRows.filter((r) => (r.procedure || "").trim().length > 0);
+                          const activeItems = (validPrefList.length > 0 ? validPrefList : validPropList)
                             .map((r) => ({
                               toothNo: r.toothNo || "—",
                               procedure: r.procedure,
@@ -2145,7 +2146,7 @@ function TreatmentPlanClientOnly() {
                             patientId: String(effectivePatientId),
                             date: localConsentDate,
                             items: activeItems,
-                            totalCost: validPrefRows.length > 0 ? preferredFinalCost : finalTreatmentCost,
+                            totalCost: validPrefList.length > 0 ? preferredFinalCost : finalTreatmentCost,
                           };
 
                           try {

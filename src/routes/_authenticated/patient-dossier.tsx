@@ -158,10 +158,14 @@ export default function PatientDossierPage() {
     window.addEventListener("clinic_charted_teeth_changed", handleStorageChange);
     window.addEventListener("clinic_active_patient_changed", handleStorageChange);
     window.addEventListener("clinic_reports_changed", handleStorageChange);
+    window.addEventListener("clinic_bills_updated", handleStorageChange);
+    window.addEventListener("storage", handleStorageChange);
     return () => {
       window.removeEventListener("clinic_charted_teeth_changed", handleStorageChange);
       window.removeEventListener("clinic_active_patient_changed", handleStorageChange);
       window.removeEventListener("clinic_reports_changed", handleStorageChange);
+      window.removeEventListener("clinic_bills_updated", handleStorageChange);
+      window.removeEventListener("storage", handleStorageChange);
     };
   }, [selectedPatient?.id]);
 
@@ -1270,19 +1274,26 @@ export default function PatientDossierPage() {
                     );
                   })()}
 
-                  {/* ५. बिलिंग व पेमेंट सारांश */}
-                  <div className="pt-2 flex justify-between items-center text-[11px]">
-                    <div>
-                      <span className="font-bold text-slate-600">Financial Ledger Status: </span>
-                      <span className={`font-extrabold ${Number(selectedPatient.outstandingBalance || 0) > 0 ? "text-rose-600" : "text-emerald-700"}`}>
-                        {Number(selectedPatient.outstandingBalance || 0) > 0 ? `Balance Due: ₹${selectedPatient.outstandingBalance}` : "All Treatment Dues Cleared ✓"}
-                      </span>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-extrabold text-slate-900 text-xs">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
-                      <p className="text-slate-500 text-[10px]">Authorized Signature &amp; Clinic Stamp</p>
-                    </div>
-                  </div>
+                  {/* ५. बिलिंग व पेमेंट सारांश (Live Synced with Bills Ledger) */}
+                  {(() => {
+                    const printLiveDue = bills.length > 0
+                      ? bills.reduce((sum, b) => sum + Math.max(0, Number(b.balanceDue ?? b.balance_due ?? 0)), 0)
+                      : Number(selectedPatient.outstandingBalance || 0);
+                    return (
+                      <div className="pt-2 flex justify-between items-center text-[11px]">
+                        <div>
+                          <span className="font-bold text-slate-600">Financial Ledger Status: </span>
+                          <span className={`font-extrabold ${printLiveDue > 0 ? "text-rose-600" : "text-emerald-700"}`}>
+                            {printLiveDue > 0 ? `Balance Due: ₹${printLiveDue.toLocaleString("en-IN")}` : "All Treatment Dues Cleared ✓"}
+                          </span>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-extrabold text-slate-900 text-xs">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
+                          <p className="text-slate-500 text-[10px]">Authorized Signature &amp; Clinic Stamp</p>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </ClinicLetterhead>
             </div>

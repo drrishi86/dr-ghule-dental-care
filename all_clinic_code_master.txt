@@ -5210,6 +5210,7 @@ export function RvgAutoBridge({ patientId, patientName }: { patientId?: string, 
             notes: `[IOPA]: Auto-synced from RVG sensor (${newestFile.name})`,
           });
           window.dispatchEvent(new Event("clinic_reports_updated"));
+          window.dispatchEvent(new Event("clinic_reports_changed"));
         }
 
         // à¤®à¥‡à¤®à¤°à¥€ à¤²à¥€à¤• à¤Ÿà¤¾à¤³à¤£à¥à¤¯à¤¾à¤¸à¤¾à¤ à¥€ à¤œà¥à¤¨à¤¾ URL à¤¨à¤·à¥à¤Ÿ à¤•à¤°à¥‚à¤¨ à¤¨à¤µà¥€à¤¨ à¤¤à¤¯à¤¾à¤° à¤•à¤°à¤£à¥‡
@@ -15721,27 +15722,22 @@ export function LoginPage() {
     const cleanEmail = email.trim().toLowerCase();
     const cleanPassword = password.trim();
 
-    const savedAdminPwd = localStorage.getItem("clinic_admin_password") || "ADMIN123";
-    const savedStaffPin = localStorage.getItem("clinic_staff_pin") || "CLINIC123";
+    const savedAdminPwd = (localStorage.getItem("clinic_admin_password") || "ADMIN123").trim();
+    const savedStaffPin = (localStorage.getItem("clinic_staff_pin") || "CLINIC123").trim();
 
-    // Doctor / Owner Dentist Credentials
+    // Doctor / Owner Dentist Credentials (Strict Custom Password Enforcement)
     const isDoctor =
       (cleanEmail === "drrishi86@gmail.com" ||
         cleanEmail === "dr.hrishikeshghule@gmail.com" ||
         cleanEmail.includes("rishi")) &&
-      (cleanPassword === savedAdminPwd || cleanPassword === "ADMIN123" || cleanPassword === "admin123");
+      cleanPassword === savedAdminPwd;
 
     // Receptionist / Front Desk Credentials
     const isReceptionist =
       (cleanEmail === "reception@clinic.com" ||
         cleanEmail === "receptionist@clinic.com" ||
         cleanEmail.includes("reception")) &&
-      (cleanPassword === savedStaffPin ||
-        cleanPassword === "REC123" ||
-        cleanPassword === "rec123" ||
-        cleanPassword === savedAdminPwd ||
-        cleanPassword === "ADMIN123" ||
-        cleanPassword === "admin123");
+      (cleanPassword === savedStaffPin || cleanPassword === savedAdminPwd);
 
     if (isDoctor) {
       const doctorUser = {
@@ -34032,7 +34028,7 @@ export function DashboardView() {
     let treatmentCollected = 0;
     patients.forEach((p) => {
       const patId = String(p.id);
-      const patBill = bills.find((b) => String(b.patientId) === patId);
+      const patBill = bills.find((b) => String(b.patientId || (b as any).patient_id) === patId);
       const isComp = Boolean((p as any).isComplimentary);
       const waiveConsult = isComp || Boolean((p as any).waiveConsultation);
       const waiveIopa = isComp || Boolean((p as any).waiveIopa);
@@ -34288,12 +34284,14 @@ export function DashboardView() {
     let totalExpensesToday = 0;
     let cashExpensesToday = 0;
     matchedExpenses.forEach((e) => {
-      const amt = Number(e.amount) || 0;
-      totalExpensesToday += amt;
+      const amt = Math.max(0, Number(e.amount) || 0);
       const mode = String(e.payment_mode || e.paymentMode || "Cash").trim().toLowerCase();
       const isPaid = (e.status || "Paid").toLowerCase() === "paid";
-      if (isPaid && !mode.includes("upi") && !mode.includes("bank") && !mode.includes("card") && !mode.includes("cheque") && !mode.includes("transfer")) {
-        cashExpensesToday += amt;
+      if (isPaid) {
+        totalExpensesToday += amt;
+        if (!mode.includes("upi") && !mode.includes("bank") && !mode.includes("card") && !mode.includes("cheque") && !mode.includes("transfer")) {
+          cashExpensesToday += amt;
+        }
       }
     });
     const netCashDrawer = Math.max(0, cashTotal - cashExpensesToday);
@@ -41356,17 +41354,24 @@ export default function PatientDossierPage() {
               </select>
             </div>
             
-            {/* Outstanding Balance */}
-            <div className="text-right pl-3">
-              <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">
-                Balance Due
-              </span>
-              <span className={`text-sm font-black font-mono ${
-                Number(selectedPatient.outstandingBalance || 0) > 0 ? "text-rose-600" : "text-emerald-600"
-              }`}>
-                â‚¹{Number(selectedPatient.outstandingBalance || 0).toLocaleString("en-IN")}
-              </span>
-            </div>
+            {/* Outstanding Balance (Live Synced with Bills Ledger) */}
+            {(() => {
+              const liveDue = bills.length > 0
+                ? bills.reduce((sum, b) => sum + Math.max(0, Number(b.balanceDue ?? b.balance_due ?? 0)), 0)
+                : Number(selectedPatient.outstandingBalance || 0);
+              return (
+                <div className="text-right pl-3">
+                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">
+                    Balance Due
+                  </span>
+                  <span className={`text-sm font-black font-mono ${
+                    liveDue > 0 ? "text-rose-600" : "text-emerald-600"
+                  }`}>
+                    â‚¹{liveDue.toLocaleString("en-IN")}
+                  </span>
+                </div>
+              );
+            })()}
           </div>
           
           <div className="flex justify-end mb-4">
@@ -47747,10 +47752,11 @@ export const Route = createFileRoute("/_authenticated/reports")({
   component: ReportsPage,
 });
 
-// Self-contained same-day encounter resolver fallback
+// Self-contained same-day encounter resolver fallback (Local Timezone Safe)
 function getSameDayReportIdFallback(reports: PatientReport[], patientId: string): string | null {
   if (!patientId) return null;
-  const todayStr = new Date().toISOString().split("T")[0];
+  const d = new Date();
+  const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const existing = reports.find(
     (r) => String(r.patientId) === String(patientId) && r.date === todayStr
   );
@@ -49271,10 +49277,9 @@ export function AuthenticatedLayout() {
       } else if (roleParam === "dentist") {
         const baseSession = getCurrentUserSession();
         if (baseSession?.role !== "dentist") {
-          const updated = { ...baseSession, role: "dentist" as const, name: "Dr. Hrishikesh Ghule" };
-          setCurrentUserSession(updated);
-          setUser(updated);
-          window.dispatchEvent(new Event("clinic_user_role_changed"));
+          setShowRolePasswordModal(true);
+          setRolePassword("");
+          setRolePasswordError(false);
         }
         window.history.replaceState({}, "", window.location.pathname);
       } else if (window.location.search.includes("role=")) {
@@ -51044,11 +51049,11 @@ function TreatmentPlanClientOnly() {
         procedures: rowsToSave,
         items: rowsToSave,
         estimated_total: Number(estimatedTotalCost || 0),
-        discount: Number(discountAmount || 0),
+        discount: Number(safeDiscount || 0),
         final_treatment_cost: Number(finalTreatmentCost || 0),
         patient_preferred_procedures: prefRowsToSave,
         patient_preferred_estimated_total: Number(preferredEstimatedTotal || 0),
-        patient_preferred_discount: Number(patientPreferredDiscount || 0),
+        patient_preferred_discount: Number(effectivePrefDiscount || 0),
         patient_preferred_final_cost: Number(preferredFinalCost || 0),
         notes: isConsultantCase ? `Consultant: ${consultantDoctorName}` : "",
       };
@@ -51064,7 +51069,8 @@ function TreatmentPlanClientOnly() {
         localStorage.setItem("clinic_pending_sync_queue", JSON.stringify(queue));
       }
 
-      const effectiveTreatmentCharge = Number(preferredFinalCost > 0 ? preferredFinalCost : finalTreatmentCost) || 0;
+      const hasValidPref = validPrefRows.length > 0;
+      const effectiveTreatmentCharge = Number(hasValidPref ? preferredFinalCost : finalTreatmentCost) || 0;
 
       // ðŸŒŸ à¤•à¤¨à¥à¤¸à¤²à¥à¤Ÿà¤‚à¤Ÿ à¤•à¥‡à¤¸ à¤…à¤¸à¤²à¥à¤¯à¤¾à¤¸ à¤¥à¥‡à¤Ÿ Payout à¤²à¥‡à¤œà¤°à¤®à¤§à¥à¤¯à¥‡ à¤…à¤šà¥‚à¤• à¤¨à¥‹à¤‚à¤¦ à¤•à¤°à¤£à¥‡
       if (isConsultantCase && patId) {
@@ -52101,11 +52107,13 @@ function TreatmentPlanClientOnly() {
                             }));
 
                           const effectivePatientId = selectedPatientId || activePatient?.id || "";
+                          const dNowLocal = new Date();
+                          const localConsentDate = `${dNowLocal.getFullYear()}-${String(dNowLocal.getMonth() + 1).padStart(2, "0")}-${String(dNowLocal.getDate()).padStart(2, "0")}`;
                           const consentData = {
                             patientId: String(effectivePatientId),
-                            date: new Date().toISOString().split("T")[0],
+                            date: localConsentDate,
                             items: activeItems,
-                            totalCost: preferredFinalCost || finalTreatmentCost || 0,
+                            totalCost: validPrefRows.length > 0 ? preferredFinalCost : finalTreatmentCost,
                           };
 
                           try {

@@ -295,20 +295,33 @@ function PublicViewDossierPage() {
             </div>
           )}
 
-          {/* ५. आर्थिक ताळेबंद */}
-          <div className="border border-slate-400 p-2.5 bg-white space-y-1.5 page-break-avoid">
-            <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
-              <Receipt className="size-3.5" />
-              5. Financial Statement &amp; Accounts Ledger
-            </h3>
-            <div className="grid grid-cols-3 gap-2 text-xs border border-slate-300 p-2 bg-slate-50/50">
-              <p>Total Treatment Billed: <strong className="font-mono text-slate-900">₹{Number(patient.totalCharges || patient.total_charges || 0).toLocaleString("en-IN")}</strong></p>
-              <p>Total Amount Paid: <strong className="font-mono text-emerald-800 font-bold">₹{Number(patient.totalPaid || patient.total_paid || 0).toLocaleString("en-IN")}</strong></p>
-              <p>Outstanding Balance: <strong className={`font-mono font-bold ${Number(patient.outstandingBalance || patient.outstanding_balance || 0) > 0 ? "text-rose-700" : "text-emerald-700"}`}>
-                ₹{Number(patient.outstandingBalance || patient.outstanding_balance || 0).toLocaleString("en-IN")}
-              </strong></p>
-            </div>
-          </div>
+          {/* ५. आर्थिक ताळेबंद (Synced with Live Bills Table) */}
+          {(() => {
+            const totalBilled = bills.length > 0
+              ? bills.reduce((sum, b) => sum + (Number(b.total_amount ?? b.totalAmount) || 0), 0)
+              : Number(patient.totalCharges || patient.total_charges || 0);
+            const totalPaid = bills.length > 0
+              ? bills.reduce((sum, b) => sum + (Number(b.paid_amount ?? b.paidAmount) || 0), 0)
+              : Number(patient.totalPaid || patient.total_paid || 0);
+            const liveDue = bills.length > 0
+              ? bills.reduce((sum, b) => sum + Math.max(0, Number(b.balance_due ?? b.balanceDue ?? 0)), 0)
+              : Number(patient.outstandingBalance || patient.outstanding_balance || 0);
+            return (
+              <div className="border border-slate-400 p-2.5 bg-white space-y-1.5 page-break-avoid">
+                <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
+                  <Receipt className="size-3.5" />
+                  5. Financial Statement &amp; Accounts Ledger
+                </h3>
+                <div className="grid grid-cols-3 gap-2 text-xs border border-slate-300 p-2 bg-slate-50/50">
+                  <p>Total Treatment Billed: <strong className="font-mono text-slate-900">₹{totalBilled.toLocaleString("en-IN")}</strong></p>
+                  <p>Total Amount Paid: <strong className="font-mono text-emerald-800 font-bold">₹{totalPaid.toLocaleString("en-IN")}</strong></p>
+                  <p>Outstanding Balance: <strong className={`font-mono font-bold ${liveDue > 0 ? "text-rose-700" : "text-emerald-700"}`}>
+                    ₹{liveDue.toLocaleString("en-IN")}
+                  </strong></p>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* डॉक्टर्स अटेस्टेशन */}
           <div className="pt-8 border-t border-slate-300 flex items-end justify-between text-xs mt-6 page-break-avoid">

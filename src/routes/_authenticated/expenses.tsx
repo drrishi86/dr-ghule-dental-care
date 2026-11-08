@@ -212,6 +212,7 @@ export function ExpensesView() {
                   isoSettleDate = `${parsedD.getFullYear()}-${String(parsedD.getMonth() + 1).padStart(2, "0")}-${String(parsedD.getDate()).padStart(2, "0")}`;
                 }
               }
+              const pStatusLower = String(p.paymentStatus || "").toLowerCase();
               const payoutEntry: ExpenseEntry = {
                 id: payoutId,
                 date: isoSettleDate,
@@ -220,7 +221,7 @@ export function ExpensesView() {
                 recipient: p.consultantName,
                 paymentMode: "Bank Transfer",
                 amount: Number(p.consultantFee) || 0,
-                status: p.paymentStatus === "settled" ? "Paid" : "Due",
+                status: pStatusLower === "settled" || pStatusLower === "paid" ? "Paid" : "Due",
               };
 
               if (existingIdx >= 0) {
