@@ -78,6 +78,7 @@ export function RvgAutoBridge({ patientId, patientName }: { patientId?: string, 
             notes: `[IOPA]: Auto-synced from RVG sensor (${newestFile.name})`,
           });
           window.dispatchEvent(new Event("clinic_reports_updated"));
+          window.dispatchEvent(new Event("clinic_reports_changed"));
         }
 
         // मेमरी लीक टाळण्यासाठी जुना URL नष्ट करून नवीन तयार करणे

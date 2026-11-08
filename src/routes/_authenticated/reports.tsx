@@ -53,10 +53,11 @@ export const Route = createFileRoute("/_authenticated/reports")({
   component: ReportsPage,
 });
 
-// Self-contained same-day encounter resolver fallback
+// Self-contained same-day encounter resolver fallback (Local Timezone Safe)
 function getSameDayReportIdFallback(reports: PatientReport[], patientId: string): string | null {
   if (!patientId) return null;
-  const todayStr = new Date().toISOString().split("T")[0];
+  const d = new Date();
+  const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const existing = reports.find(
     (r) => String(r.patientId) === String(patientId) && r.date === todayStr
   );

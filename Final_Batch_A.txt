@@ -3586,9 +3586,19 @@ export function ExpensesView() {
             if (p.consultantFee > 0) {
               const payoutId = `payout-${p.id}`;
               const existingIdx = combinedExpenses.findIndex((e) => e.id === payoutId);
+              const rawSettleDate = p.settledDate || p.createdAt || "";
+              let isoSettleDate = getLocalTodayIso();
+              if (/^\d{4}-\d{2}-\d{2}/.test(rawSettleDate)) {
+                isoSettleDate = rawSettleDate.slice(0, 10);
+              } else if (rawSettleDate) {
+                const parsedD = new Date(rawSettleDate);
+                if (!isNaN(parsedD.getTime())) {
+                  isoSettleDate = `${parsedD.getFullYear()}-${String(parsedD.getMonth() + 1).padStart(2, "0")}-${String(parsedD.getDate()).padStart(2, "0")}`;
+                }
+              }
               const payoutEntry: ExpenseEntry = {
                 id: payoutId,
-                date: p.settledDate || (p.createdAt ? new Date(p.createdAt).toLocaleDateString("en-GB") : new Date().toLocaleDateString("en-GB")),
+                date: isoSettleDate,
                 description: `Consultant Share (${p.consultantName}) - ${p.patientName || "Patient Case"}`,
                 category: "Consultant doctor fees",
                 recipient: p.consultantName,

@@ -311,10 +311,9 @@ export function AuthenticatedLayout() {
       } else if (roleParam === "dentist") {
         const baseSession = getCurrentUserSession();
         if (baseSession?.role !== "dentist") {
-          const updated = { ...baseSession, role: "dentist" as const, name: "Dr. Hrishikesh Ghule" };
-          setCurrentUserSession(updated);
-          setUser(updated);
-          window.dispatchEvent(new Event("clinic_user_role_changed"));
+          setShowRolePasswordModal(true);
+          setRolePassword("");
+          setRolePasswordError(false);
         }
         window.history.replaceState({}, "", window.location.pathname);
       } else if (window.location.search.includes("role=")) {

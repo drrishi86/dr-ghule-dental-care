@@ -32,27 +32,22 @@ export function LoginPage() {
     const cleanEmail = email.trim().toLowerCase();
     const cleanPassword = password.trim();
 
-    const savedAdminPwd = localStorage.getItem("clinic_admin_password") || "ADMIN123";
-    const savedStaffPin = localStorage.getItem("clinic_staff_pin") || "CLINIC123";
+    const savedAdminPwd = (localStorage.getItem("clinic_admin_password") || "ADMIN123").trim();
+    const savedStaffPin = (localStorage.getItem("clinic_staff_pin") || "CLINIC123").trim();
 
-    // Doctor / Owner Dentist Credentials
+    // Doctor / Owner Dentist Credentials (Strict Custom Password Enforcement)
     const isDoctor =
       (cleanEmail === "drrishi86@gmail.com" ||
         cleanEmail === "dr.hrishikeshghule@gmail.com" ||
         cleanEmail.includes("rishi")) &&
-      (cleanPassword === savedAdminPwd || cleanPassword === "ADMIN123" || cleanPassword === "admin123");
+      cleanPassword === savedAdminPwd;
 
     // Receptionist / Front Desk Credentials
     const isReceptionist =
       (cleanEmail === "reception@clinic.com" ||
         cleanEmail === "receptionist@clinic.com" ||
         cleanEmail.includes("reception")) &&
-      (cleanPassword === savedStaffPin ||
-        cleanPassword === "REC123" ||
-        cleanPassword === "rec123" ||
-        cleanPassword === savedAdminPwd ||
-        cleanPassword === "ADMIN123" ||
-        cleanPassword === "admin123");
+      (cleanPassword === savedStaffPin || cleanPassword === savedAdminPwd);
 
     if (isDoctor) {
       const doctorUser = {

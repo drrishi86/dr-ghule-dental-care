@@ -1081,11 +1081,11 @@ function TreatmentPlanClientOnly() {
         procedures: rowsToSave,
         items: rowsToSave,
         estimated_total: Number(estimatedTotalCost || 0),
-        discount: Number(discountAmount || 0),
+        discount: Number(safeDiscount || 0),
         final_treatment_cost: Number(finalTreatmentCost || 0),
         patient_preferred_procedures: prefRowsToSave,
         patient_preferred_estimated_total: Number(preferredEstimatedTotal || 0),
-        patient_preferred_discount: Number(patientPreferredDiscount || 0),
+        patient_preferred_discount: Number(effectivePrefDiscount || 0),
         patient_preferred_final_cost: Number(preferredFinalCost || 0),
         notes: isConsultantCase ? `Consultant: ${consultantDoctorName}` : "",
       };
@@ -1101,7 +1101,8 @@ function TreatmentPlanClientOnly() {
         localStorage.setItem("clinic_pending_sync_queue", JSON.stringify(queue));
       }
 
-      const effectiveTreatmentCharge = Number(preferredFinalCost > 0 ? preferredFinalCost : finalTreatmentCost) || 0;
+      const hasValidPref = validPrefRows.length > 0;
+      const effectiveTreatmentCharge = Number(hasValidPref ? preferredFinalCost : finalTreatmentCost) || 0;
 
       // 🌟 कन्सल्टंट केस असल्यास थेट Payout लेजरमध्ये अचूक नोंद करणे
       if (isConsultantCase && patId) {
@@ -2138,11 +2139,13 @@ function TreatmentPlanClientOnly() {
                             }));
 
                           const effectivePatientId = selectedPatientId || activePatient?.id || "";
+                          const dNowLocal = new Date();
+                          const localConsentDate = `${dNowLocal.getFullYear()}-${String(dNowLocal.getMonth() + 1).padStart(2, "0")}-${String(dNowLocal.getDate()).padStart(2, "0")}`;
                           const consentData = {
                             patientId: String(effectivePatientId),
-                            date: new Date().toISOString().split("T")[0],
+                            date: localConsentDate,
                             items: activeItems,
-                            totalCost: preferredFinalCost || finalTreatmentCost || 0,
+                            totalCost: validPrefRows.length > 0 ? preferredFinalCost : finalTreatmentCost,
                           };
 
                           try {

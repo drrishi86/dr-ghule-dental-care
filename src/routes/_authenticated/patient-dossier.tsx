@@ -354,17 +354,24 @@ export default function PatientDossierPage() {
               </select>
             </div>
             
-            {/* Outstanding Balance */}
-            <div className="text-right pl-3">
-              <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">
-                Balance Due
-              </span>
-              <span className={`text-sm font-black font-mono ${
-                Number(selectedPatient.outstandingBalance || 0) > 0 ? "text-rose-600" : "text-emerald-600"
-              }`}>
-                ₹{Number(selectedPatient.outstandingBalance || 0).toLocaleString("en-IN")}
-              </span>
-            </div>
+            {/* Outstanding Balance (Live Synced with Bills Ledger) */}
+            {(() => {
+              const liveDue = bills.length > 0
+                ? bills.reduce((sum, b) => sum + Math.max(0, Number(b.balanceDue ?? b.balance_due ?? 0)), 0)
+                : Number(selectedPatient.outstandingBalance || 0);
+              return (
+                <div className="text-right pl-3">
+                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">
+                    Balance Due
+                  </span>
+                  <span className={`text-sm font-black font-mono ${
+                    liveDue > 0 ? "text-rose-600" : "text-emerald-600"
+                  }`}>
+                    ₹{liveDue.toLocaleString("en-IN")}
+                  </span>
+                </div>
+              );
+            })()}
           </div>
           
           <div className="flex justify-end mb-4">

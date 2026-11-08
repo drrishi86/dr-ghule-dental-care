@@ -15924,7 +15924,7 @@ export function SelfRegistrationPage() {
 
     // Jar DOB nsel tar age varun estimated DOB tayar karne
     let finalDob = dob;
-    if (!finalDob && age !== "") {
+    if (!finalDob && String(age) !== "") {
       const birthYear = new Date().getFullYear() - Number(age);
       finalDob = `${birthYear}-01-01`;
     }
@@ -16215,7 +16215,7 @@ const CLINIC_NAME_UPI = "Dr Ghule Dental Care";
 
 function PublicViewBillPage() {
   const params = Route.useParams() as { billId: string };
-  const billId = params.billId;
+  const billId = String(params.billId || "").replace(/[^a-zA-Z0-9_\-\/]/g, "").trim();
   const [bill, setBill] = useState<any | null>(null);
   const [receiptsList, setReceiptsList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -16610,7 +16610,7 @@ export const Route = createFileRoute("/view-dossier/$patientId")({
 
 function PublicViewDossierPage() {
   const params = Route.useParams() as { patientId: string };
-  const patientId = params.patientId;
+  const patientId = String(params.patientId || "").replace(/[^a-zA-Z0-9_\-\/]/g, "").trim();
 
   const [patient, setPatient] = useState<any | null>(null);
   const [exam, setExam] = useState<any | null>(null);
@@ -16958,7 +16958,7 @@ export const Route = createFileRoute("/view-passbook/$patientId")({
 
 export function PublicViewPassbookPage() {
   const params = Route.useParams() as { patientId: string };
-  const patientId = params.patientId;
+  const patientId = String(params.patientId || "").replace(/[^a-zA-Z0-9_\-\/]/g, "").trim();
 
   const [patient, setPatient] = useState<any | null>(null);
   const [activeRx, setActiveRx] = useState<any | null>(null);
@@ -17439,7 +17439,7 @@ export const Route = createFileRoute("/view-rx/$rxId")({
 
 export function PublicViewRxPage() {
   const params = Route.useParams() as { rxId: string };
-  const rxId = params.rxId;
+  const rxId = String(params.rxId || "").replace(/[^a-zA-Z0-9_\-\/]/g, "").trim();
   const [rx, setRx] = useState<any | null>(null);
   const [patient, setPatient] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
@@ -27070,7 +27070,34 @@ function ClinicalRecordsClientOnly() {
         });
       }
       setPrognosisData(loadedProg);
-      setImplantChecklist((prev) => prev.map((item) => ({ ...item, checked: false, value: "" })));
+      const implantMatch = (rec.clinicalNotes || "").match(/\[Implant Pre-requisites:\s*([^\]]+)\]/i);
+      if (implantMatch && implantMatch[1]) {
+        const savedPairs = implantMatch[1].split(";").map((s) => s.trim()).filter(Boolean);
+        const parsedMap = new Map<string, string>();
+        savedPairs.forEach((pair) => {
+          const idx = pair.indexOf(":");
+          if (idx !== -1) {
+            const lbl = pair.slice(0, idx).trim().toLowerCase();
+            const val = pair.slice(idx + 1).trim();
+            parsedMap.set(lbl, val);
+          }
+        });
+        setImplantChecklist((prev) =>
+          prev.map((item) => {
+            const matchedVal = parsedMap.get(item.label.trim().toLowerCase());
+            if (matchedVal !== undefined) {
+              return {
+                ...item,
+                checked: true,
+                value: matchedVal === "Checked (OK)" || matchedVal === "N/A" ? "" : matchedVal,
+              };
+            }
+            return { ...item, checked: false, value: "" };
+          })
+        );
+      } else {
+        setImplantChecklist((prev) => prev.map((item) => ({ ...item, checked: false, value: "" })));
+      }
       setVitals({
         heartRate: rec.vitals?.heartRate || "",
         pulse: rec.vitals?.pulse || "",
@@ -35552,9 +35579,19 @@ export function ExpensesView() {
             if (p.consultantFee > 0) {
               const payoutId = `payout-${p.id}`;
               const existingIdx = combinedExpenses.findIndex((e) => e.id === payoutId);
+              const rawSettleDate = p.settledDate || p.createdAt || "";
+              let isoSettleDate = getLocalTodayIso();
+              if (/^\d{4}-\d{2}-\d{2}/.test(rawSettleDate)) {
+                isoSettleDate = rawSettleDate.slice(0, 10);
+              } else if (rawSettleDate) {
+                const parsedD = new Date(rawSettleDate);
+                if (!isNaN(parsedD.getTime())) {
+                  isoSettleDate = `${parsedD.getFullYear()}-${String(parsedD.getMonth() + 1).padStart(2, "0")}-${String(parsedD.getDate()).padStart(2, "0")}`;
+                }
+              }
               const payoutEntry: ExpenseEntry = {
                 id: payoutId,
-                date: p.settledDate || (p.createdAt ? new Date(p.createdAt).toLocaleDateString("en-GB") : new Date().toLocaleDateString("en-GB")),
+                date: isoSettleDate,
                 description: `Consultant Share (${p.consultantName}) - ${p.patientName || "Patient Case"}`,
                 category: "Consultant doctor fees",
                 recipient: p.consultantName,
@@ -41857,7 +41894,10 @@ export default function PatientDossierPage() {
                                 </span>
                                 <div className="text-slate-800">
                                   {(() => {
-                                    let formattedProc = mainProcedure;
+                                    let formattedProc = String(mainProcedure || "")
+                                      .replace(/&/g, "&amp;")
+                                      .replace(/</g, "&lt;")
+                                      .replace(/>/g, "&gt;");
                                     formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong> ");
                                     formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong>\n");
                                     formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong>\n");
