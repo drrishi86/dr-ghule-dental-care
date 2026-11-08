@@ -70,7 +70,7 @@ export function SelfRegistrationPage() {
 
     // Jar DOB nsel tar age varun estimated DOB tayar karne
     let finalDob = dob;
-    if (!finalDob && age !== "") {
+    if (!finalDob && String(age) !== "") {
       const birthYear = new Date().getFullYear() - Number(age);
       finalDob = `${birthYear}-01-01`;
     }

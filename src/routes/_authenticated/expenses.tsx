@@ -202,9 +202,19 @@ export function ExpensesView() {
             if (p.consultantFee > 0) {
               const payoutId = `payout-${p.id}`;
               const existingIdx = combinedExpenses.findIndex((e) => e.id === payoutId);
+              const rawSettleDate = p.settledDate || p.createdAt || "";
+              let isoSettleDate = getLocalTodayIso();
+              if (/^\d{4}-\d{2}-\d{2}/.test(rawSettleDate)) {
+                isoSettleDate = rawSettleDate.slice(0, 10);
+              } else if (rawSettleDate) {
+                const parsedD = new Date(rawSettleDate);
+                if (!isNaN(parsedD.getTime())) {
+                  isoSettleDate = `${parsedD.getFullYear()}-${String(parsedD.getMonth() + 1).padStart(2, "0")}-${String(parsedD.getDate()).padStart(2, "0")}`;
+                }
+              }
               const payoutEntry: ExpenseEntry = {
                 id: payoutId,
-                date: p.settledDate || (p.createdAt ? new Date(p.createdAt).toLocaleDateString("en-GB") : new Date().toLocaleDateString("en-GB")),
+                date: isoSettleDate,
                 description: `Consultant Share (${p.consultantName}) - ${p.patientName || "Patient Case"}`,
                 category: "Consultant doctor fees",
                 recipient: p.consultantName,
@@ -364,13 +374,21 @@ export function ExpensesView() {
 
   const netCashInHandToday = Math.max(0, todayCashCollected - todayCashSpent);
 
-  const getStaffAdvanceForMonth = (staffName: string, monthName: string) => {
+  const matchesExpenseYear = (expDate?: string, targetYear?: string) => {
+    if (!targetYear || !expDate) return true;
+    return String(expDate).includes(targetYear);
+  };
+
+  const getStaffAdvanceForMonth = (staffName: string, monthName: string, targetYear: string = payrollYear) => {
+    const cleanStaff = staffName.trim().toLowerCase();
     return expenses
       .filter(
         (e) =>
           e.category === "Salary Advance" &&
-          (e.recipient === staffName || e.description?.includes(staffName)) &&
-          (e.month === monthName || e.description?.toLowerCase().includes(monthName.toLowerCase()))
+          e.status !== "Due" &&
+          matchesExpenseYear(e.date, targetYear) &&
+          String(e.recipient || "").trim().toLowerCase() === cleanStaff &&
+          String(e.month || "").trim().toLowerCase() === monthName.toLowerCase()
       )
       .reduce((sum, e) => sum + Number(e.amount || 0), 0);
   };
@@ -1093,12 +1111,14 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                         </div>
                       </td>
                       {MONTHS.map((m) => {
-                        const paidEntry = expenses.find(
-                          (exp) =>
-                            exp.category === "Salary of staff" &&
-                            (exp.recipient === staff.name || exp.description?.includes(staff.name)) &&
-                            (exp.month === m || exp.description?.toLowerCase().includes(m.toLowerCase()))
-                        );
+                        const cleanStaffName = staff.name.trim().toLowerCase();
+                          const paidEntry = expenses.find(
+                            (exp) =>
+                              exp.category === "Salary of staff" &&
+                              matchesExpenseYear(exp.date, payrollYear) &&
+                              String(exp.recipient || "").trim().toLowerCase() === cleanStaffName &&
+                              String(exp.month || "").trim().toLowerCase() === m.toLowerCase()
+                          );
                         const advanceTaken = getStaffAdvanceForMonth(staff.name, m);
                         return (
                           <td key={m} className="py-2.5 px-2 text-center border-r border-slate-100 last:border-r-0 align-top">

@@ -11,7 +11,7 @@ export const Route = createFileRoute("/view-rx/$rxId")({
 
 export function PublicViewRxPage() {
   const params = Route.useParams() as { rxId: string };
-  const rxId = params.rxId;
+  const rxId = String(params.rxId || "").replace(/[^a-zA-Z0-9_\-\/]/g, "").trim();
   const [rx, setRx] = useState<any | null>(null);
   const [patient, setPatient] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);

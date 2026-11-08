@@ -20,7 +20,7 @@ const CLINIC_NAME_UPI = "Dr Ghule Dental Care";
 
 function PublicViewBillPage() {
   const params = Route.useParams() as { billId: string };
-  const billId = params.billId;
+  const billId = String(params.billId || "").replace(/[^a-zA-Z0-9_\-\/]/g, "").trim();
   const [bill, setBill] = useState<any | null>(null);
   const [receiptsList, setReceiptsList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);

@@ -996,13 +996,16 @@ function TreatmentPlanClientOnly() {
     );
   };
 
-  const estimatedTotalCost = procedureRows.reduce((sum, item) => sum + (Number(item.cost) || 0), 0);
-  const finalTreatmentCost = Math.max(0, estimatedTotalCost - (Number(discountAmount) || 0));
-  const preferredEstimatedTotal = patientPreferredRows.reduce((sum, item) => sum + (Number(item.cost) || 0), 0);
-  
-  // 🌟 BUG FIX: Use patientPreferredDiscount if explicitly set in historical data, else fallback to standard discount
-  const effectivePrefDiscount = patientPreferredDiscount > 0 ? patientPreferredDiscount : discountAmount;
-  const preferredFinalCost = Math.max(0, preferredEstimatedTotal - (Number(effectivePrefDiscount) || 0));
+  const estimatedTotalCost = procedureRows.reduce((sum, item) => sum + Math.max(0, Number(item.cost) || 0), 0);
+  const safeDiscount = Math.min(estimatedTotalCost, Math.max(0, Number(discountAmount) || 0));
+  const finalTreatmentCost = Math.max(0, estimatedTotalCost - safeDiscount);
+
+  const preferredEstimatedTotal = patientPreferredRows.reduce((sum, item) => sum + Math.max(0, Number(item.cost) || 0), 0);
+  const effectivePrefDiscount = Math.min(
+    preferredEstimatedTotal,
+    Math.max(0, Number(discountAmount) || 0)
+  );
+  const preferredFinalCost = Math.max(0, preferredEstimatedTotal - effectivePrefDiscount);
 
   const handleSaveTreatmentPlan = async (proceedToConsent: boolean = false) => {
     const patId = selectedPatientId || (typeof getActivePatientId === "function" ? getActivePatientId() : "") || (patients.length > 0 ? patients[0].id : "");
@@ -1054,7 +1057,7 @@ function TreatmentPlanClientOnly() {
         finalTreatmentCost,
         patientPreferredProcedures: prefRowsToSave,
         patientPreferredEstimatedTotal: preferredEstimatedTotal,
-        patientPreferredDiscount: patientPreferredDiscount,
+        patientPreferredDiscount: effectivePrefDiscount,
         patientPreferredFinalCost: preferredFinalCost,
       };
 
@@ -1137,7 +1140,7 @@ function TreatmentPlanClientOnly() {
           const iopa = (p as any).waiveIopa ? 0 : (Number((p as any).iopaCharges) || 0);
           // 🛡️ SQA FINANCIAL LEDGER SYNC FIX: Sum other episodes' treatment plans so multi-episode historical charges are never wiped out
           const otherPlansCost = treatmentPlans
-            .filter((tp) => String(tp.patientId) === String(patId) && tp.id !== planId && (currentEpisodeId ? tp.episodeId !== currentEpisodeId : false))
+            .filter((tp) => String(tp.patientId) === String(patId) && tp.id !== planId && (currentEpisodeId ? tp.episodeId !== currentEpisodeId : true))
             .reduce((sum, tp) => sum + (Number(tp.patientPreferredFinalCost ?? tp.finalTreatmentCost ?? 0)), 0);
           const totalCharges = Number(consult) + Number(iopa) + Number(otherPlansCost) + Number(effectiveTreatmentCharge);
           const totalPaid = Number((p as any).totalPaid) || 0;

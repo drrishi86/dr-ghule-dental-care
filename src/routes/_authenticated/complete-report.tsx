@@ -1160,11 +1160,12 @@ ${liveDossierUrl}`;
                     </h3>
                     <div className="space-y-2.5 pt-1">
                       {targetWorkdone.map((w, i) => {
-                        const rawProc = (w.procedureDone || (w as any).procedures || (w as any).procedureName || "Dental Procedure");
-                        
-                        // 🌟 SQA FIX: Extract headings dynamically to make them bold and break lines
-                        let formattedProc = rawProc;
-                        formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10.5px]'>$1</strong> ");
+                        const rawProc = w.procedureDone || w.procedure_done || w.procedure || "Clinical Procedure";
+                          let formattedProc = String(rawProc || "")
+                            .replace(/&/g, "&amp;")
+                            .replace(/</g, "&lt;")
+                            .replace(/>/g, "&gt;");
+                          formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong> ");
                         formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10.5px]'>$1</strong>\n");
                         formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10.5px]'>$1</strong>\n");
                         

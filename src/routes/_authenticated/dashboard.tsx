@@ -207,7 +207,6 @@ export function DashboardView() {
   };
 
   useEffect(() => {
-    // जुन्या राहिलेल्या पावत्या बिलाशी ऑटो-रिकन्सिल करणे
     try {
       const rRaw = localStorage.getItem("clinic_receipts_data");
       const bRaw = localStorage.getItem("clinic_bills_data");
@@ -215,15 +214,41 @@ export function DashboardView() {
         const allR: any[] = JSON.parse(rRaw);
         let allB: any[] = JSON.parse(bRaw);
         let changed = false;
+
+        const billCountByPat: Record<string, number> = {};
+        allB.forEach((b) => {
+          const pid = String(b.patientId || b.patient_id || "").trim();
+          if (pid) billCountByPat[pid] = (billCountByPat[pid] || 0) + 1;
+        });
+
         allB = allB.map((bill) => {
-          const matched = allR.filter((r) => String(r.patientId || r.patient_id) === String(bill.patientId || bill.patient_id));
+          const billNoStr = String(bill.billNo || bill.bill_no || "").trim();
+          const patIdStr = String(bill.patientId || bill.patient_id || "").trim();
+
+          const matched = allR.filter((r) => {
+            const rBillNo = String(r.billNo || r.bill_no || "").trim();
+            const rPatId = String(r.patientId || r.patient_id || "").trim();
+            if (rBillNo && billNoStr) {
+              return rBillNo === billNoStr;
+            }
+            return !rBillNo && rPatId === patIdStr && billCountByPat[patIdStr] === 1;
+          });
+
           if (matched.length > 0) {
             const sumPaid = matched.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
-            const totalCost = Number(bill.totalAmount || bill.total_amount || 0);
+            const totalCost = Number(bill.totalAmount ?? bill.total_amount ?? 0);
             const newDue = Math.max(0, totalCost - sumPaid);
-            if (Number(bill.paidAmount || 0) !== sumPaid) {
+            if (Number(bill.paidAmount ?? bill.paid_amount ?? 0) !== sumPaid || Number(bill.balanceDue ?? bill.balance_due ?? 0) !== newDue) {
               changed = true;
-              return { ...bill, paidAmount: sumPaid, paid_amount: sumPaid, balanceDue: newDue, balance_due: newDue, receipts: matched, status: newDue === 0 ? "Paid" : "Partial" };
+              return {
+                ...bill,
+                paidAmount: sumPaid,
+                paid_amount: sumPaid,
+                balanceDue: newDue,
+                balance_due: newDue,
+                receipts: matched,
+                status: newDue === 0 ? "Paid" : "Partial",
+              };
             }
           }
           return bill;
@@ -575,9 +600,8 @@ export function DashboardView() {
 
   const calculateDelay = (scheduledTimeStr: string, checkInTimeStr: string) => {
     try {
-      const today = new Date().toISOString().split("T")[0];
-      const scheduledDate = new Date(`${today} ${scheduledTimeStr}`);
-      const checkInDate = new Date(`${today} ${checkInTimeStr}`);
+      const scheduledDate = new Date(`${todayStr} ${scheduledTimeStr}`);
+      const checkInDate = new Date(`${todayStr} ${checkInTimeStr}`);
       
       const diffMs = checkInDate.getTime() - scheduledDate.getTime();
       const diffMins = Math.round(diffMs / 60000);
@@ -906,15 +930,13 @@ export function DashboardView() {
         const totalTreatmentsCount = workdoneList.length;
         const revenuePerPatient = totalPatients > 0 ? Math.round(totalAllTimeCollections / totalPatients) : 0;
         const procStats: Record<string, { count: number; totalRev: number }> = {};
-        workdoneList.forEach((w: any) => {
-          const name = w.procedureDone || w.procedureName || "Procedure";
-          const teethCount = Array.isArray(w.teeth) ? w.teeth.length : (w.toothNo ? 1 : 1);
-          const rawCost = Number(w.cost || w.charges || w.amount || 0);
-          const cost = rawCost > 0 ? (rawCost * (teethCount || 1)) : 1000;
-          if (!procStats[name]) procStats[name] = { count: 0, totalRev: 0 };
-          procStats[name].count += 1;
-          procStats[name].totalRev += cost;
-        });
+    workdoneList.forEach((w: any) => {
+      const name = (w.procedureDone || w.procedureName || "Procedure").split("\n")[0].trim();
+      const cost = Math.max(0, Number(w.cost ?? w.charges ?? w.amount ?? 0));
+      if (!procStats[name]) procStats[name] = { count: 0, totalRev: 0 };
+      procStats[name].count += 1;
+      procStats[name].totalRev += cost;
+    });
         let mostFrequentTreatment = "Root Canal Treatment";
         let maxFreqCount = 0;
         let highestGrossingTreatment = "Dental Implants";

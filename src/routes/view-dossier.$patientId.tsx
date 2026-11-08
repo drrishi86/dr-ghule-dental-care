@@ -18,7 +18,7 @@ export const Route = createFileRoute("/view-dossier/$patientId")({
 
 function PublicViewDossierPage() {
   const params = Route.useParams() as { patientId: string };
-  const patientId = params.patientId;
+  const patientId = String(params.patientId || "").replace(/[^a-zA-Z0-9_\-\/]/g, "").trim();
 
   const [patient, setPatient] = useState<any | null>(null);
   const [exam, setExam] = useState<any | null>(null);

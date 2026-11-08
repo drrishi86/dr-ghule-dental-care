@@ -1113,7 +1113,34 @@ function ClinicalRecordsClientOnly() {
         });
       }
       setPrognosisData(loadedProg);
-      setImplantChecklist((prev) => prev.map((item) => ({ ...item, checked: false, value: "" })));
+      const implantMatch = (rec.clinicalNotes || "").match(/\[Implant Pre-requisites:\s*([^\]]+)\]/i);
+      if (implantMatch && implantMatch[1]) {
+        const savedPairs = implantMatch[1].split(";").map((s) => s.trim()).filter(Boolean);
+        const parsedMap = new Map<string, string>();
+        savedPairs.forEach((pair) => {
+          const idx = pair.indexOf(":");
+          if (idx !== -1) {
+            const lbl = pair.slice(0, idx).trim().toLowerCase();
+            const val = pair.slice(idx + 1).trim();
+            parsedMap.set(lbl, val);
+          }
+        });
+        setImplantChecklist((prev) =>
+          prev.map((item) => {
+            const matchedVal = parsedMap.get(item.label.trim().toLowerCase());
+            if (matchedVal !== undefined) {
+              return {
+                ...item,
+                checked: true,
+                value: matchedVal === "Checked (OK)" || matchedVal === "N/A" ? "" : matchedVal,
+              };
+            }
+            return { ...item, checked: false, value: "" };
+          })
+        );
+      } else {
+        setImplantChecklist((prev) => prev.map((item) => ({ ...item, checked: false, value: "" })));
+      }
       setVitals({
         heartRate: rec.vitals?.heartRate || "",
         pulse: rec.vitals?.pulse || "",

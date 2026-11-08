@@ -134,14 +134,15 @@ export function ReportsPage() {
     if (rep.notes) {
       const cleanedRaw = rep.notes.replace(/\[?IOPA_Draft\]?:?\s*/gi, "").trim();
       const parts = cleanedRaw.split(/\n(?=\[(?:IOPA|OPG|CBCT|Blood Report|Other)\]:)/);
-      if (parts.length > 1) {
-        parts.forEach((p) => {
-          const match = p.match(/^\[(.*?)\]:\s*([\s\S]*)$/);
-          if (match && initialNotes[match[1]] !== undefined) {
-            initialNotes[match[1]] = match[2].replace(/\[?IOPA_Draft\]?:?\s*/gi, "").trim();
-          }
-        });
-      } else {
+      let matchedAnyTag = false;
+      parts.forEach((p) => {
+        const match = p.match(/^\[(IOPA|OPG|CBCT|Blood Report|Other)\]:\s*([\s\S]*)$/);
+        if (match && initialNotes[match[1]] !== undefined) {
+          matchedAnyTag = true;
+          initialNotes[match[1]] = match[2].replace(/\[?IOPA_Draft\]?:?\s*/gi, "").trim();
+        }
+      });
+      if (!matchedAnyTag) {
         initialNotes[currentType] = cleanedRaw.replace(/^\[.*?\]:\s*/, "").trim();
       }
     }
@@ -398,67 +399,68 @@ export function ReportsPage() {
     }
 
     setLoading(true);
-
-    const finalFileUrls: string[] = [];
-    for (const file of uploadedFiles) {
-      if (file.url.startsWith("data:image") || file.url.startsWith("data:application/pdf")) {
-        try {
-          const res = await fetch(file.url);
-          const blob = await res.blob();
-          const publicUrl = await uploadClinicAssetToStorage(blob, "iopa");
-          if (publicUrl) {
-            finalFileUrls.push(publicUrl);
-          } else {
-            // नेटवर्क ऑफलाइन असल्यास किंवा स्टोरेज अपलोड न झाल्यास डेटा यूआरएल सुरक्षित ठेवणे
+    try {
+      const finalFileUrls: string[] = [];
+      for (const file of uploadedFiles) {
+        if (file.url.startsWith("data:image") || file.url.startsWith("data:application/pdf")) {
+          try {
+            const res = await fetch(file.url);
+            const blob = await res.blob();
+            const publicUrl = await uploadClinicAssetToStorage(blob, "iopa");
+            finalFileUrls.push(publicUrl || file.url);
+          } catch {
             finalFileUrls.push(file.url);
           }
-        } catch (err) {
-          console.error("File upload failed, using fallback:", err);
+        } else {
           finalFileUrls.push(file.url);
         }
-      } else {
-        finalFileUrls.push(file.url);
       }
-    }
 
-    const reportId = editingReportId || `rep_${Date.now()}`;
-    const dNow = new Date();
-    const localTodayIso = `${dNow.getFullYear()}-${String(dNow.getMonth() + 1).padStart(2, "0")}-${String(dNow.getDate()).padStart(2, "0")}`;
-    const existingRepObj = reports.find((r) => r.id === reportId);
-    const safeDate = existingRepObj?.date || localTodayIso;
-    const newReport: PatientReport = {
-      id: reportId,
-      episodeId: currentEpisodeId || undefined,
-      patientId: patId,
-      patientName: pat?.name || "Patient",
-      registrationId: pat?.registrationId || "—",
-      date: safeDate,
-      reportType,
-      notes: activeNotesCompiled.trim(),
-      fileUrls: finalFileUrls,
-    };
+      const reportId = editingReportId || `rep_${Date.now()}`;
+      const dNow = new Date();
+      const localTodayIso = `${dNow.getFullYear()}-${String(dNow.getMonth() + 1).padStart(2, "0")}-${String(dNow.getDate()).padStart(2, "0")}`;
+      const existingRepObj = reports.find((r) => r.id === reportId);
+      const safeDate = existingRepObj?.date || localTodayIso;
 
-    await upsertReportToCloud(newReport);
-    const updatedList = await syncReportsFromCloud();
-    setReports(updatedList);
+      const newReport: PatientReport = {
+        id: reportId,
+        episodeId: currentEpisodeId || undefined,
+        patientId: patId,
+        patientName: pat?.name || "Patient",
+        registrationId: pat?.registrationId || "—",
+        date: safeDate,
+        reportType,
+        notes: activeNotesCompiled.trim(),
+        fileUrls: finalFileUrls,
+      };
 
-    setActivePatientId(patId);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("clinic_active_patient_id", patId);
-    }
+      await upsertReportToCloud(newReport);
+      const updatedList = await syncReportsFromCloud();
+      setReports(updatedList);
 
-    setIsUploadModalOpen(false);
-    if (proceedToPrescription) {
+      setActivePatientId(patId);
       if (typeof window !== "undefined") {
         localStorage.setItem("clinic_active_patient_id", patId);
-        if (currentEpisodeId) localStorage.setItem("clinic_active_episode_id", currentEpisodeId);
-        localStorage.setItem("clinic_auto_open_prescription", "true");
       }
-      navigate({ to: "/prescriptions" });
-      setTimeout(() => {
-        window.dispatchEvent(new Event("clinic_active_patient_changed"));
-        window.dispatchEvent(new Event("clinic_trigger_prescription_modal"));
-      }, 60);
+
+      setIsUploadModalOpen(false);
+      if (proceedToPrescription) {
+        if (typeof window !== "undefined") {
+          localStorage.setItem("clinic_active_patient_id", patId);
+          if (currentEpisodeId) localStorage.setItem("clinic_active_episode_id", currentEpisodeId);
+          localStorage.setItem("clinic_auto_open_prescription", "true");
+        }
+        navigate({ to: "/prescriptions" });
+        setTimeout(() => {
+          window.dispatchEvent(new Event("clinic_active_patient_changed"));
+          window.dispatchEvent(new Event("clinic_trigger_prescription_modal"));
+        }, 60);
+      }
+    } catch (err) {
+      console.error("Save report error:", err);
+      alert("रिपोर्ट सेव्ह करताना अडचण आली. कृपया पुन्हा प्रयत्न करा.");
+    } finally {
+      setLoading(false);
     }
   };
 

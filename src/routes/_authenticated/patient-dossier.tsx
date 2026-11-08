@@ -892,7 +892,10 @@ export default function PatientDossierPage() {
                                 </span>
                                 <div className="text-slate-800">
                                   {(() => {
-                                    let formattedProc = mainProcedure;
+                                    let formattedProc = String(mainProcedure || "")
+                                      .replace(/&/g, "&amp;")
+                                      .replace(/</g, "&lt;")
+                                      .replace(/>/g, "&gt;");
                                     formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong> ");
                                     formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong>\n");
                                     formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong>\n");
@@ -1186,10 +1189,12 @@ export default function PatientDossierPage() {
                             <span className="font-extrabold text-[11px] text-slate-900 uppercase block">{printCounter++}. Completed Treatments &amp; Procedure Log:</span>
                             <div className="space-y-2.5">
                               {workdone.map((w, i) => {
-                                const rawProc = w.procedureDone || w.procedure_done || "";
-                                
-                                let formattedProc = rawProc;
-                                formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong> ");
+                               const rawProc = w.procedureDone || w.procedure_done || w.procedure || "Clinical Procedure";
+                          let formattedProc = String(rawProc || "")
+                            .replace(/&/g, "&amp;")
+                            .replace(/</g, "&lt;")
+                            .replace(/>/g, "&gt;");
+                          formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong> ");
                                 formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong>\n");
                                 formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10px] tracking-wider'>$1</strong>\n");
                                 formattedProc = formattedProc.replace(/ • /g, "\n• ");

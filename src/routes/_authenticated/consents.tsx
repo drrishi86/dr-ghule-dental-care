@@ -535,15 +535,18 @@ export function ConsentsPage() {
   };
 
   const handleRoleChange = (role: "doctor" | "patient" | "guardian") => {
-    if (canvasRef.current && !isCanvasBlank(canvasRef.current)) {
-      const currentCanvasData = canvasRef.current.toDataURL("image/png");
-      setSignatures((prev) => ({ ...prev, [activeSignRole]: currentCanvasData }));
-    }
-    setActiveSignRole(role);
-    setTimeout(() => {
-      loadSignatureOnCanvas(signatures[role] || "");
-    }, 50);
-  };
+  let updatedSigns = { ...signatures };
+  if (canvasRef.current && !isCanvasBlank(canvasRef.current)) {
+    const currentCanvasData = canvasRef.current.toDataURL("image/png");
+    updatedSigns[activeSignRole] = currentCanvasData;
+    setSignatures(updatedSigns);
+  }
+  setActiveSignRole(role);
+  const targetSignData = updatedSigns[role] || "";
+  setTimeout(() => {
+    loadSignatureOnCanvas(targetSignData);
+  }, 50);
+};
 
   const handleOpenNewConsent = () => {
     setEditingConsentId(null);

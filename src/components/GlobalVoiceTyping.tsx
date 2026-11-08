@@ -136,9 +136,14 @@ export function GlobalVoiceTyping() {
     };
   }, []);
 
+  const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const showStatus = (msg: string, duration = 3000) => {
+    if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
     setStatusMessage(msg);
-    setTimeout(() => setStatusMessage(null), duration);
+    statusTimerRef.current = setTimeout(() => {
+      if (isComponentMounted.current) setStatusMessage(null);
+    }, duration);
   };
 
   // मोबाईलसाठी समर्थ Google Speech Engine
