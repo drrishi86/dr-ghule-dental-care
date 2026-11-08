@@ -932,13 +932,27 @@ export function DashboardView() {
         const totalTreatmentsCount = workdoneList.length;
         const revenuePerPatient = totalPatients > 0 ? Math.round(totalAllTimeCollections / totalPatients) : 0;
         const procStats: Record<string, { count: number; totalRev: number }> = {};
-    workdoneList.forEach((w: any) => {
-      const name = (w.procedureDone || w.procedureName || "Procedure").split("\n")[0].trim();
-      const cost = Math.max(0, Number(w.cost ?? w.charges ?? w.amount ?? 0));
-      if (!procStats[name]) procStats[name] = { count: 0, totalRev: 0 };
-      procStats[name].count += 1;
-      procStats[name].totalRev += cost;
-    });
+        workdoneList.forEach((w: any) => {
+          let raw = String(w.procedureDone || w.procedureName || "Procedure").trim();
+          // Remove bracketed clinical annotations like [Endo: ...] or [Implant: ...]
+          raw = raw.replace(/\s*\[(?:Endo|Implant|File Retrieval|Composite\/DME|[^\]]+):.*?\]/gi, "").trim();
+          const lines = raw.split("\n").map((l) => l.trim()).filter(Boolean);
+          let name = lines[0] || "Procedure";
+          // If the first line is just a generic header like "Procedural Steps -" or "Steps:"
+          if (/^(?:procedural\s+steps?|steps?|protocol|procedure)\s*[-:]?\s*$/i.test(name) && lines.length > 1) {
+            name = lines[1];
+          }
+          // If name starts with "Procedural Steps - Actual Procedure", strip the prefix
+          name = name.replace(/^(?:procedural\s+steps?|steps?|protocol|procedure)\s*[-:]\s*/i, "").trim();
+          // Remove leading numbering or bullets e.g. "1. ", "• "
+          name = name.replace(/^(?:\d+[\.\)]\s*|•\s*|-\s*)/, "").trim();
+          if (!name) name = "Routine Procedure";
+
+          const cost = Math.max(0, Number(w.cost ?? w.charges ?? w.amount ?? 0));
+          if (!procStats[name]) procStats[name] = { count: 0, totalRev: 0 };
+          procStats[name].count += 1;
+          procStats[name].totalRev += cost;
+        });
         let mostFrequentTreatment = "Root Canal Treatment";
         let maxFreqCount = 0;
         let highestGrossingTreatment = "Dental Implants";
@@ -1101,7 +1115,10 @@ export function DashboardView() {
               >
                 <div>
                   <span className="text-[12px] font-bold text-white/95 block">Most Frequent</span>
-                  <span className="text-base sm:text-lg font-black tracking-tight mt-2 block truncate text-white">
+                  <span
+                    title={mostFrequentTreatment}
+                    className="text-sm sm:text-base font-black tracking-tight mt-1.5 block line-clamp-2 leading-snug break-words text-white"
+                  >
                     {mostFrequentTreatment}
                   </span>
                 </div>
@@ -1116,7 +1133,10 @@ export function DashboardView() {
               >
                 <div>
                   <span className="text-[12px] font-bold text-white/95 block">Highest Grossing</span>
-                  <span className="text-base sm:text-lg font-black tracking-tight mt-2 block truncate text-white">
+                  <span
+                    title={highestGrossingTreatment}
+                    className="text-sm sm:text-base font-black tracking-tight mt-1.5 block line-clamp-2 leading-snug break-words text-white"
+                  >
                     {highestGrossingTreatment}
                   </span>
                 </div>
