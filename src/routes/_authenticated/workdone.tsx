@@ -81,12 +81,36 @@ const DEFAULT_INSTRUCTIONS = ["Lingual metal collar", "Palatal metal collar", "C
 const WORKDONE_PROTOCOLS_STORAGE_KEY = "clinic_workdone_custom_protocols";
 
 const DEFAULT_WORKDONE_PROTOCOLS = [
-  { id: "p1", name: "Molar RCT", desc: "Single-Sitting RCT completed under rubber dam isolation. BMP, 5% NaOCl + 17% EDTA sonic activation, warm vertical obturation." },
-  { id: "p2", name: "Routine Extraction", desc: "Atraumatic extraction under 2% Lignocaine 1:80,000 adrenaline. Hemostasis achieved. Post-op care advised." },
-  { id: "p3", name: "Composite Restoration", desc: "Caries excavated, 2% CHX disinfection, sectional matrix, etched, bonded, microhybrid composite restored & polished." },
-  { id: "p4", name: "Ultrasonic Scaling", desc: "Full mouth supra & subgingival ultrasonic scaling with betadine irrigation & polish." },
-  { id: "p5", name: "Crown Cementation", desc: "Try-in checked for marginal fit, contacts & occlusion. Cemented with Type I resin-modified GIC." },
-  { id: "p6", name: "Flap Surgery", desc: "Full thickness flap reflected, debridement done, irrigated with betadine/saline, sutured with 3-0 silk." }
+  { 
+    id: "p1", 
+    name: "Molar RCT", 
+    desc: "Procedure Steps:\n• Local anesthesia - Infiltration / Nerve Block IANB / Mental / Infra-Orbital Nerve Block with 2% Lignocaine with 1:80,000 Adrenaline or 4% Articaine with 1:1,00,000 Adrenaline.\n• Isolation - Rubber dam isolation achieved.\n• Access opening & all canal orifices located under Dental Operating Microscope / Loupes (3x Magnification).\n• Pre-Endo - Build up done with Liquid-dam.\n• Working length established using #8/#10K-Files & J Morita Electronic Apex Locator (EAL) and verified with RVG.\n• BMP - completed up to 4% / 6% Taper Rotary files with copious irrigation of 5% NaOCl with Intra-Canal Heating and 17% EDTA with sonic activation - 1min/Canal. Canals dried with sterile paper points.\n• Obturation - done using Resin Based / Bioceramic Root Canal Sealer and single-cone / warm vertical technique with Downpack and Backfill method.\n• Chamber cleaned with 99% Iso-Propyl Alcohol.\n• Deep Margin Acquisition - Cervical tooth margins acquired with Gingivectomy with RF Cautery.\n• Haemostasis - AlCl3 Hemostatic liquid.\n• Matricing - Sectional Matrix / Saddle Matrix / Tofflemire with adapted Straight metal Band Adapted with Wedge & Teflon and Palodent V3 Ring.\n• Post-Obturative Composite restoration – 1. Purple Flow on Floor & Orifices + 2. 3M Filtek Supreme Flow 3. Shofu Bulkfill / 3M Filtek Z350 XT for core build up.\n\nPost-Op Advise:\n• Avoid hard/sticky food for 24 hours.\n• Prescribed Analgesics SOS.\n• Explained need for full coverage crown." 
+  },
+  { 
+    id: "p2", 
+    name: "Routine Extraction", 
+    desc: "Procedure Done:\n• Local anesthesia (Lignocaine 2% with Adrenaline) given.\n• Atraumatic extraction completed under aseptic conditions without fracture of cortical plates.\n• Socket debridement done, irrigated with sterile saline.\n• Firm pressure pack placed with sterile gauze.\n\nPost-Op Instructions:\n• Keep gauze pack pressed for 45 minutes.\n• Do not spit, rinse, or drink hot fluids for 24 hours.\n• Soft and cold diet advised.\n• Cold compress externally.\n• Prescribed antibiotics and analgesics." 
+  },
+  { 
+    id: "p3", 
+    name: "Composite Restoration", 
+    desc: "Procedure Steps:\n• Caries Excavation under Dental operating Microscope / Magnification Loupes (3X).\n• Deep Caries close to pulp is excavated with sharp Spoon Excavator until all soft dentin could be removed and hard Dentin is exposed.\n• No Direct pulp Exposure / Pulpal Exposure noted - Informed to patient.\n• Cavity disinfected with 2% CHX pellet for 1min.\n• Pulp capping completed with Theracal LC and light cured for 40sec.\n• DME - Gingivectomy with RF Cautery to expose cervical subgingival tooth margin.\n• Hemostasis - AlCl3 liquid.\n• Matricing - Sectional / Saddle / Mylar Matrix / Tofflemire band with modified Straight metal band adapted with wedge and Teflon.\n• Etching - Selective Enamel Etching - 20sec.\n• Bonding - 3M Universal Bond applied with microbrush, scrubbed for 10sec, air dried, cured for 20sec.\n• Composite - 3M Filtek Supreme Flow + 3M Z350XT A2B - Incremental build up - cured for 20sec.\n• High points removed.\n• Finishing & Polishing - Shofu Composite Polishing Kit + 3M Soflex Yellow (Fine) discs in slow speed Handpiece." 
+  },
+  { 
+    id: "p4", 
+    name: "Ultrasonic Scaling", 
+    desc: "Procedure Done:\n• Full mouth ultrasonic supra and subgingival scaling done to remove calculus and extrinsic stains.\n• Polishing completed with fine prophylaxis paste.\n• Advised chlorhexidine mouthwash 0.2% twice daily for 7 days.\n• Instructed proper modified Bass brushing technique." 
+  },
+  { 
+    id: "p5", 
+    name: "Crown Cementation", 
+    desc: "Procedure Steps:\n• Try-in checked for marginal fit, contacts & occlusion.\n• Cemented with Type I resin-modified GIC." 
+  },
+  { 
+    id: "p6", 
+    name: "Flap Surgery", 
+    desc: "Procedure Steps:\n• Full thickness flap reflected.\n• Debridement done.\n• Irrigated with betadine/saline.\n• Sutured with 3-0 silk." 
+  }
 ];
 
 const DEFAULT_DENTAL_LABS = ["Sai Dental Lab Latur", "Creative Dental Lab Ambajogai", "Pearl Dental Lab Mumbai", "DentCare Dental Lab"];
