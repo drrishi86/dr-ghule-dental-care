@@ -472,7 +472,16 @@ function WorkdoneClientOnly() {
   const [prosthListMaster, setProsthListMaster] = useState<string[]>(getStoredProsthesis);
   const [shadeListMaster, setShadeListMaster] = useState<string[]>([]);
   const [initialStagesList, setInitialStagesList] = useState<string[]>(DEFAULT_INITIAL_STAGES);
-  const [labInstructionsList, setLabInstructionsList] = useState<string[]>(DEFAULT_INSTRUCTIONS);
+  const [labInstructionsList, setLabInstructionsList] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem("clinic_lab_instructions");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return DEFAULT_INSTRUCTIONS;
+  });
   const [implantProsthesisList, setImplantProsthesisList] = useState<string[]>(DEFAULT_IMPLANT_PROSTHESIS);
 
   // Canvas Shade Mapper State with Undo & 9-Part Grid
@@ -611,6 +620,13 @@ function WorkdoneClientOnly() {
         if (cloudProts?.value && Array.isArray(cloudProts.value)) {
           setProtocolsList(cloudProts.value);
           localStorage.setItem(WORKDONE_PROTOCOLS_STORAGE_KEY, JSON.stringify(cloudProts.value));
+        }
+        
+        // 🌟 SQA FIX: Fetch Custom Lab Instructions from Cloud
+        const { data: cloudInst } = await supabase.from("clinic_settings").select("value").eq("key", "lab_instructions").maybeSingle();
+        if (cloudInst?.value && Array.isArray(cloudInst.value)) {
+          setLabInstructionsList(cloudInst.value);
+          localStorage.setItem("clinic_lab_instructions", JSON.stringify(cloudInst.value));
         }
 
         // सुप्राबेस क्लाऊडवरून फेच करणे
@@ -1139,10 +1155,23 @@ function WorkdoneClientOnly() {
 
   const handleAddCustomInstruction = async (newInst: string) => {
     const trimmed = newInst.trim(); if (!trimmed || labInstructionsList.includes(trimmed)) return;
-    const updated = [...labInstructionsList, trimmed]; setLabInstructionsList(updated); await supabase.from("clinic_settings").upsert({ key: "lab_instructions", value: updated });
+    const updated = [...labInstructionsList, trimmed]; 
+    setLabInstructionsList(updated); 
+    localStorage.setItem("clinic_lab_instructions", JSON.stringify(updated));
+    await supabase.from("clinic_settings").upsert({ key: "lab_instructions", value: updated });
   };
   const handleRemoveCustomInstruction = async (instToRemove: string) => {
-    const updated = labInstructionsList.filter((i) => i !== instToRemove); setLabInstructionsList(updated); await supabase.from("clinic_settings").upsert({ key: "lab_instructions", value: updated });
+    const updated = labInstructionsList.filter((i) => i !== instToRemove); 
+    setLabInstructionsList(updated); 
+    localStorage.setItem("clinic_lab_instructions", JSON.stringify(updated));
+    await supabase.from("clinic_settings").upsert({ key: "lab_instructions", value: updated });
+  };
+  const handleEditCustomInstruction = async (oldInst: string, newInst: string) => {
+    const trimmed = newInst.trim(); if (!trimmed || oldInst === trimmed) return;
+    const updated = labInstructionsList.map(i => i === oldInst ? trimmed : i);
+    setLabInstructionsList(updated);
+    localStorage.setItem("clinic_lab_instructions", JSON.stringify(updated));
+    await supabase.from("clinic_settings").upsert({ key: "lab_instructions", value: updated });
   };
 
   const handleAddCustomImplantField = async (category: string, newValue: string, context?: any) => {
@@ -2766,7 +2795,7 @@ function WorkdoneClientOnly() {
                         {/* System & 3-Zone Shades */}
                         <div className="sm:col-span-5 space-y-1 mt-1">
                           <div className="flex items-center justify-between mb-0.5">
-                            <label className="text-[10.5px] font-bold uppercase text-amber-950">VITA Shade (Cervical / Middle / Incisal)</label>
+                            <label className="text-[10.5px] font-bold uppercase text-amber-950">VITA Shade Matching</label>
                             <button
                               type="button"
                               onClick={() => {
@@ -2775,51 +2804,57 @@ function WorkdoneClientOnly() {
                               }}
                               className="text-[10px] text-amber-600 font-bold hover:underline cursor-pointer"
                             >
-                              + Custom
+                              + Custom Shade
                             </button>
                           </div>
 
                           <div className="grid grid-cols-4 gap-1.5">
-                            <select
-                              value={row.shadeSystem || (/^[0-5][LMR]/i.test(row.shadeMiddle) ? "3dmaster" : ["BL1","BL2","BL3","BL4"].includes(row.shadeMiddle) ? "bleach" : "classical")}
-                              onChange={(e) => {
-                                const sys = e.target.value as "classical" | "3dmaster" | "bleach" | "custom";
-                                handleUpdateLabRow(row._tempId, "shadeSystem", sys);
-                                const defaultVal = sys === "3dmaster" ? "2M2" : sys === "bleach" ? "BL1" : sys === "custom" ? "Custom1" : "A2";
-                                handleUpdateLabRow(row._tempId, "shadeCervical", defaultVal);
-                                handleUpdateLabRow(row._tempId, "shadeMiddle", defaultVal);
-                                handleUpdateLabRow(row._tempId, "shadeIncisal", defaultVal);
-                              }}
-                              className="col-span-1 rounded-xl border border-amber-300 bg-amber-100/70 px-1 py-2 text-[10px] font-bold text-amber-950 outline-none cursor-pointer"
-                            >
-                              <option value="classical">Classical</option>
-                              <option value="3dmaster">3D-Master</option>
-                              <option value="bleach">Bleach</option>
-                              <option value="custom">Custom</option>
-                            </select>
-
-                            {/* 3 Dropdowns for Cervical, Middle, Incisal */}
-                            {["shadeCervical", "shadeMiddle", "shadeIncisal"].map((shadeField, i) => (
+                            <div>
+                              <span className="block text-[9px] font-bold text-amber-700 uppercase mb-0.5">System</span>
                               <select
-                                key={shadeField}
-                                title={i === 0 ? "Cervical" : i === 1 ? "Middle" : "Incisal/Occlusal"}
-                                value={(row as any)[shadeField] || "A2"}
-                                onChange={(e) => handleUpdateLabRow(row._tempId, shadeField as any, e.target.value)}
-                                className="col-span-1 rounded-xl border border-amber-300 bg-white px-2 py-2 text-xs font-mono font-black text-amber-900 outline-none shadow-inner cursor-pointer"
+                                value={row.shadeSystem || (/^[0-5][LMR]/i.test(row.shadeMiddle) ? "3dmaster" : ["BL1","BL2","BL3","BL4"].includes(row.shadeMiddle) ? "bleach" : "classical")}
+                                onChange={(e) => {
+                                  const sys = e.target.value as "classical" | "3dmaster" | "bleach" | "custom";
+                                  handleUpdateLabRow(row._tempId, "shadeSystem", sys);
+                                  const defaultVal = sys === "3dmaster" ? "2M2" : sys === "bleach" ? "BL1" : sys === "custom" ? "Custom1" : "A2";
+                                  handleUpdateLabRow(row._tempId, "shadeCervical", defaultVal);
+                                  handleUpdateLabRow(row._tempId, "shadeMiddle", defaultVal);
+                                  handleUpdateLabRow(row._tempId, "shadeIncisal", defaultVal);
+                                }}
+                                className="w-full rounded-xl border border-amber-300 bg-amber-100/70 px-1 py-2 text-[10px] font-bold text-amber-950 outline-none cursor-pointer"
                               >
-                                {(() => {
-                                  const currentSys = row.shadeSystem || (/^[0-5][LMR]/i.test(row.shadeMiddle) ? "3dmaster" : ["BL1","BL2","BL3","BL4"].includes(row.shadeMiddle) ? "bleach" : "classical");
-                                  if (currentSys === "3dmaster") {
-                                    return VITA_3D_MASTER.map((sh) => <option key={sh} value={sh}>{sh}</option>);
-                                  } else if (currentSys === "bleach") {
-                                    return ["BL1", "BL2", "BL3", "BL4"].map((sh) => <option key={sh} value={sh}>{sh}</option>);
-                                  } else if (currentSys === "custom") {
-                                    return customShades.map((sh) => <option key={sh} value={sh}>{sh}</option>);
-                                  } else {
-                                    return VITA_CLASSIC.map((sh) => <option key={sh} value={sh}>{sh}</option>);
-                                  }
-                                })()}
+                                <option value="classical">Classical</option>
+                                <option value="3dmaster">3D-Master</option>
+                                <option value="bleach">Bleach</option>
+                                <option value="custom">Custom</option>
                               </select>
+                            </div>
+                            
+                            {["shadeCervical", "shadeMiddle", "shadeIncisal"].map((shadeField, i) => (
+                              <div key={shadeField}>
+                                <span className="block text-[9px] font-bold text-amber-700 uppercase mb-0.5">
+                                  {i === 0 ? "Cervical" : i === 1 ? "Middle" : "Incisal/Occ."}
+                                </span>
+                                <select
+                                  title={i === 0 ? "Cervical" : i === 1 ? "Middle" : "Incisal/Occlusal"}
+                                  value={(row as any)[shadeField] || "A2"}
+                                  onChange={(e) => handleUpdateLabRow(row._tempId, shadeField as any, e.target.value)}
+                                  className="w-full rounded-xl border border-amber-300 bg-white px-1.5 py-2 text-xs font-mono font-black text-amber-900 outline-none shadow-inner cursor-pointer"
+                                >
+                                  {(() => {
+                                    const currentSys = row.shadeSystem || (/^[0-5][LMR]/i.test(row.shadeMiddle) ? "3dmaster" : ["BL1","BL2","BL3","BL4"].includes(row.shadeMiddle) ? "bleach" : "classical");
+                                    if (currentSys === "3dmaster") {
+                                      return VITA_3D_MASTER.map((sh) => <option key={sh} value={sh}>{sh}</option>);
+                                    } else if (currentSys === "bleach") {
+                                      return ["BL1", "BL2", "BL3", "BL4"].map((sh) => <option key={sh} value={sh}>{sh}</option>);
+                                    } else if (currentSys === "custom") {
+                                      return customShades.map((sh) => <option key={sh} value={sh}>{sh}</option>);
+                                    } else {
+                                      return VITA_CLASSIC.map((sh) => <option key={sh} value={sh}>{sh}</option>);
+                                    }
+                                  })()}
+                                </select>
+                              </div>
                             ))}
                           </div>
                         </div>
@@ -2950,9 +2985,8 @@ function WorkdoneClientOnly() {
                                     e.stopPropagation();
                                     const newVal = prompt("Edit this preset:", inst);
                                     if (newVal && newVal.trim() !== "" && newVal.trim() !== inst) {
-                                      // Remove old, add new to list
-                                      handleRemoveCustomInstruction(inst);
-                                      handleAddCustomInstruction(newVal);
+                                      // Properly edit in place (No duplicates, no jumping)
+                                      handleEditCustomInstruction(inst, newVal);
                                       // If it was selected, update the text area too
                                       if (isSelected) {
                                         const currentNotes = (row.labNotes || "").split(", ").map(s => s.trim()).filter(Boolean);

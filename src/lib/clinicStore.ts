@@ -2957,6 +2957,9 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
     
     // ⚡ क्लिनिकल वर्कडन प्रोटोकॉल्स सुरक्षित ठेवणे
     const preservedProtocols = localStorage.getItem("clinic_workdone_custom_protocols");
+    
+    // ⚡ डेंटल लॅब इंस्ट्रक्शन्स (Presets) सुरक्षित ठेवणे
+    const preservedLabInstructions = localStorage.getItem("clinic_lab_instructions");
 
     // १. स्थानिक ब्राऊझरमधील (LocalStorage) सर्व मॉड्यूल्स, ड्राफ्ट्स, ट्रान्सफर बफर आणि कॅश पूर्णपणे नष्ट करणे
     const keysToWipe = [
@@ -3097,6 +3100,9 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
     localStorage.setItem("clinic_staff_pin", preservedStaffPin);
     if (preservedProtocols) {
       localStorage.setItem("clinic_workdone_custom_protocols", preservedProtocols);
+    }
+    if (preservedLabInstructions) {
+      localStorage.setItem("clinic_lab_instructions", preservedLabInstructions);
     }
 
     if (supabase) {
