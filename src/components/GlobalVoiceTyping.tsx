@@ -235,12 +235,9 @@ export function GlobalVoiceTyping() {
       lastFocusedInputRef.current = active as HTMLInputElement | HTMLTextAreaElement;
     }
 
-    if (isMobileDevice) {
-      const started = startMobileSpeechEngine();
-      if (!started) await startLaptopWhisperEngine();
-    } else {
-      await startLaptopWhisperEngine();
-    }
+    // 🌟 SQA FIX: Force High-Performance Groq Whisper API for ALL devices (Mobile + Laptop).
+    // Web Speech API is highly inaccurate for Marathi + English medical terms.
+    await startLaptopWhisperEngine();
   };
 
   const stopRecording = () => {
@@ -455,8 +452,8 @@ export function GlobalVoiceTyping() {
     <div className="fixed bottom-5 right-5 z-[9999] flex items-center gap-2 font-sans select-none touch-none">
       {/* डिव्हाइस इंडिकेटर */}
       <div className="hidden sm:flex items-center gap-1 bg-slate-900/85 px-2.5 py-1 rounded-full border border-slate-700 text-[10px] text-slate-300 shadow-md">
-        {isMobileDevice ? <Smartphone className="size-3 text-emerald-400" /> : <Laptop className="size-3 text-blue-400" />}
-        <span>{isMobileDevice ? "Mobile Pharma Mode" : "Laptop Whisper"}</span>
+        <Sparkles className="size-3 text-amber-400" />
+        <span>Whisper AI Active</span>
       </div>
 
       {/* क्लिनिकल टेम्पलेट्स */}

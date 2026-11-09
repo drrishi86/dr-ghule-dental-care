@@ -37,10 +37,10 @@ export const Route = createFileRoute("/api/transcribe")({
 
           if (lang === "mr") {
             groqFormData.append("language", "mr");
-            // मराठी व्याकरण आणि अस्सल बोलचाल Lock करणारा प्रॉम्प्ट
+            // 🌟 SQA FIX: Professional Clinical Prompt for Marathi-English Code-Switching
             groqFormData.append(
               "prompt",
-              "अरे दादा, आता तुझं काय करू? तुला नाही का टाईप करता येत? रुग्णाचे नाव, वय, गाव, तक्रार, बाळासाहेब, शंकर, शिव, रुक्मिणी, पार्वती, रामकिशन, दात दुखणे, कीड लागली, तपासणी."
+              "डॉ. घुले डेंटल केअर. रुग्णाचे नाव, वय, दात दुखणे, कीड लागली, तपासणी, दात काढणे, सिमेंट भरणे, रूट कॅनाल, Root Canal, RCT, Extraction, IOPA, X-Ray, Composite, Pain, Swelling, Checkup, Medicine."
             );
           } else {
             groqFormData.append("language", "en");
