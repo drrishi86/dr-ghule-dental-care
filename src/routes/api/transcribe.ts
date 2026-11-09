@@ -32,13 +32,11 @@ export const Route = createFileRoute("/api/transcribe")({
           const groqFormData = new FormData();
           groqFormData.append("file", audioFile, `recording.${ext}`);
           
-          // 🌟 SQA FIX 1: Upgraded to Turbo model to strictly prevent "New York / Los Angeles" hallucinations on silence
-          groqFormData.append("model", "whisper-large-v3-turbo");
+          // 🌟 SQA FIX: Reverted to stable Groq model. Frontend filter will handle the hallucinations.
+          groqFormData.append("model", "whisper-large-v3");
           groqFormData.append("response_format", "verbose_json");
           groqFormData.append("temperature", "0");
-          
-          // 🌟 SQA FIX 2: Prevent AI from guessing context from background static noise
-          groqFormData.append("condition_on_previous_text", "false");
+          // NOTE: condition_on_previous_text is deliberately removed as Groq API strictly rejects it.
 
           if (lang === "mr") {
             groqFormData.append("language", "mr");
