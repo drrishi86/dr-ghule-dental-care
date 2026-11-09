@@ -31,22 +31,26 @@ export const Route = createFileRoute("/api/transcribe")({
 
           const groqFormData = new FormData();
           groqFormData.append("file", audioFile, `recording.${ext}`);
-          groqFormData.append("model", "whisper-large-v3");
+          
+          // 🌟 SQA FIX 1: Upgraded to Turbo model to strictly prevent "New York / Los Angeles" hallucinations on silence
+          groqFormData.append("model", "whisper-large-v3-turbo");
           groqFormData.append("response_format", "verbose_json");
           groqFormData.append("temperature", "0");
+          
+          // 🌟 SQA FIX 2: Prevent AI from guessing context from background static noise
+          groqFormData.append("condition_on_previous_text", "false");
 
           if (lang === "mr") {
             groqFormData.append("language", "mr");
-            // 🌟 SQA FIX: Conversational Code-Switched Prompt. Whisper fails on word lists. It needs a natural sentence to stabilize its language model context.
             groqFormData.append(
               "prompt",
-              "नमस्कार, डॉ. घुले डेंटल केअरमध्ये आपले स्वागत आहे. पेशंटला Grossly Decayed Root Piece आणि Dilaceration चा त्रास आहे, त्यामुळे Root Canal Treatment (RCT) किंवा Extraction करावे लागेल. IOPA X-Ray काढून Composite Restoration करूया."
+              "Dental Clinic. Patient, Tooth, Extraction, RCT, Pain, Root Canal, Composite."
             );
           } else {
             groqFormData.append("language", "en");
             groqFormData.append(
               "prompt",
-              "Hello, welcome to Dr. Ghule Dental Care. The patient has a grossly decayed root piece and dilaceration, requiring Root Canal Treatment (RCT) or extraction. Let's take an IOPA X-Ray and do a composite restoration."
+              "Patient name, age, Root Canal Treatment, RCT, Tooth number, Extraction, Composite, Scaling, Medicine, Diagnosis."
             );
           }
 
@@ -71,7 +75,24 @@ export const Route = createFileRoute("/api/transcribe")({
           }
 
           const data = await response.json();
-          return new Response(JSON.stringify({ text: data.text || "" }), {
+          let rawText = data.text || "";
+
+          // 🌟 SQA FIX 3: Hard-Filter to instantly destroy known Whisper V3 AI Hallucinations
+          const lowerCheck = rawText.toLowerCase();
+          if (
+            lowerCheck.includes("new york") ||
+            lowerCheck.includes("los angeles") ||
+            lowerCheck.includes("subscribe") ||
+            lowerCheck.includes("thank you") ||
+            lowerCheck.includes("thanks for") ||
+            lowerCheck.includes("amara.org") ||
+            lowerCheck.includes("subtitles") ||
+            rawText.trim().length < 2
+          ) {
+            rawText = ""; // 🚫 Erase hallucinated garbage silently
+          }
+
+          return new Response(JSON.stringify({ text: rawText.trim() }), {
             status: 200,
             headers: { "Content-Type": "application/json" },
           });

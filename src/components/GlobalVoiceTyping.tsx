@@ -293,7 +293,7 @@ export function GlobalVoiceTyping() {
       if (rawText) {
         insertTextIntoTarget(rawText);
       } else {
-        showStatus("काही ऐकू आले नाही.");
+        showStatus("आवाज आला नाही किंवा नॉईस फिल्टर झाला.");
       }
     } catch (error) {
       console.error("Whisper processing error:", error);
