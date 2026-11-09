@@ -289,8 +289,13 @@ interface DraftLabOrder {
   selectedLabName: string;
   selectedCategory: string;
   selectedProsthesis: string;
+  teethType: string;
   shadeSystem?: "classical" | "3dmaster" | "custom";
   selectedShade: string;
+  shadeCervical: string;
+  shadeMiddle: string;
+  shadeIncisal: string;
+  characterization: string;
   labDispatchDate: string;
   labExpectedDate: string;
   labStatus: string;
@@ -404,6 +409,7 @@ function WorkdoneClientOnly() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
   const [viewingRecord, setViewingRecord] = useState<WorkdoneItem | null>(null);
+  const [viewingLabOrder, setViewingLabOrder] = useState<LabOrderRecord | null>(null);
   const [viewingLabOrder, setViewingLabOrder] = useState<LabOrderRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -1057,7 +1063,12 @@ function WorkdoneClientOnly() {
       selectedLabName: freshLabs[0] || "Sai Dental Lab Latur",
       selectedCategory: "Zirconia Prosthesis",
       selectedProsthesis: freshProsth[0] || "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
+      teethType: "N/A",
       selectedShade: "A2", 
+      shadeCervical: "A2",
+      shadeMiddle: "A2",
+      shadeIncisal: "A2",
+      characterization: "",
       labStatus: "Impression Sent", 
       labDispatchDate: todayIso, 
       labExpectedDate: expDate, 
@@ -1070,7 +1081,7 @@ function WorkdoneClientOnly() {
   const handleAddLabRow = () => {
     setLabOrderRows(prev => {
       const last = prev[prev.length - 1];
-      return [...prev, { _tempId: Date.now().toString() + Math.random().toString(36).substring(2, 6), toothNo: "", isBridge: false, selectedCategory: last?.selectedCategory || "Zirconia Prosthesis", selectedLabName: last?.selectedLabName || labListMaster[0], selectedProsthesis: last?.selectedProsthesis || prosthListMaster[0], selectedShade: last?.selectedShade || "A2", labDispatchDate: last?.labDispatchDate || todayIso, labExpectedDate: last?.labExpectedDate || "", labStatus: "Impression Sent", labNotes: "" }];
+      return [...prev, { _tempId: Date.now().toString() + Math.random().toString(36).substring(2, 6), toothNo: "", isBridge: false, selectedCategory: last?.selectedCategory || "Zirconia Prosthesis", selectedLabName: last?.selectedLabName || labListMaster[0], selectedProsthesis: last?.selectedProsthesis || prosthListMaster[0], teethType: last?.teethType || "N/A", selectedShade: last?.selectedShade || "A2", shadeCervical: last?.shadeCervical || "A2", shadeMiddle: last?.shadeMiddle || "A2", shadeIncisal: last?.shadeIncisal || "A2", characterization: last?.characterization || "", labDispatchDate: last?.labDispatchDate || todayIso, labExpectedDate: last?.labExpectedDate || "", labStatus: "Impression Sent", labNotes: "" }];
     });
   };
 
@@ -1288,7 +1299,12 @@ function WorkdoneClientOnly() {
         toothNo: row.toothNo || "General",
         labName: row.selectedLabName || labListMaster[0] || "Commercial Lab",
         prosthesisType: row.selectedProsthesis || (row as any).prosthesisType || (row as any).prosthesis || prosthListMaster[0] || "Dental Prosthesis",
-        shade: row.selectedShade || "A2",
+        shade: `Cervical: ${row.shadeCervical} | Middle: ${row.shadeMiddle} | Incisal: ${row.shadeIncisal}`,
+        shadeCervical: row.shadeCervical,
+        shadeMiddle: row.shadeMiddle,
+        shadeIncisal: row.shadeIncisal,
+        teethType: row.teethType,
+        characterization: row.characterization,
         dispatchDate: row.labDispatchDate,
         expectedDate: row.labExpectedDate,
         status: (row.labStatus as any) || "Impression Sent",
@@ -1313,7 +1329,7 @@ function WorkdoneClientOnly() {
   };
 
   const handleShareLabOrderWhatsApp = (order: LabOrderRecord) => {
-    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*DENTAL LAB WORK ORDER & DOCKET SLIP*\n\n📋 *Slip No:* ${order.slipNo || "—"}\n📅 *Date of Issue:* ${order.dispatchDate || todayIso}\n👤 *Patient:* ${order.patientName || "—"} (${order.registrationId || "—"})\n🦷 *Tooth/Site:* #${order.toothNo || "—"}\n🏭 *Laboratory:* ${order.labName || "—"}\n👑 *Prosthesis:* ${order.prosthesisType || "—"}\n🎨 *VITA Shade:* ${order.shade || "—"}\n📅 *Dispatch Date:* ${order.dispatchDate || "—"}\n⏳ *Expected Delivery:* ${order.expectedDate || "—"}\n📌 *Current Stage:* ${order.status || "—"}\n${order.notes ? `📝 *Lab Instructions / Shade Mapping:* ${order.notes}\n` : ""}\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*DENTAL LAB WORK ORDER & DOCKET SLIP*\n\n📋 *Slip No:* ${order.slipNo || "—"}\n📅 *Date of Issue:* ${order.dispatchDate || todayIso}\n👤 *Patient:* ${order.patientName || "—"} (${order.registrationId || "—"})\n🦷 *Tooth/Site:* #${order.toothNo || "—"}\n🏭 *Laboratory:* ${order.labName || "—"}\n👑 *Prosthesis:* ${order.prosthesisType || "—"}\n🦷 *Teeth Type:* ${order.teethType || "N/A"}\n🎨 *Shade (Cerv/Mid/Inc):* ${order.shadeCervical || order.shade} / ${order.shadeMiddle || order.shade} / ${order.shadeIncisal || order.shade}\n✨ *Characterization:* ${order.characterization || "N/A"}\n📅 *Dispatch Date:* ${order.dispatchDate || "—"}\n⏳ *Expected Delivery:* ${order.expectedDate || "—"}\n📌 *Current Stage:* ${order.status || "—"}\n${order.notes ? `📝 *Lab Instructions / Shade Mapping:* ${order.notes}\n` : ""}\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`; window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
@@ -2373,9 +2389,14 @@ function WorkdoneClientOnly() {
                                   isBridge: (order.notes || "").includes("MULTI-UNIT BRIDGE"),
                                   splintChoice: (order.notes || "").includes("SEPARATE") ? "Separate" : "Splinted",
                                   selectedLabName: order.labName || labListMaster[0],
-                                  selectedCategory: "Zirconia Prosthesis", // 🌟 SQA FIX: Added missing property
+                                  selectedCategory: "Zirconia Prosthesis",
                                   selectedProsthesis: order.prosthesisType || prosthListMaster[0],
+                                  teethType: order.teethType || "N/A",
                                   selectedShade: order.shade || "A2",
+                                  shadeCervical: order.shadeCervical || order.shade || "A2",
+                                  shadeMiddle: order.shadeMiddle || order.shade || "A2",
+                                  shadeIncisal: order.shadeIncisal || order.shade || "A2",
+                                  characterization: order.characterization || "",
                                   labDispatchDate: order.dispatchDate || todayIso,
                                   labExpectedDate: order.expectedDate || "",
                                   labStatus: order.status || "Impression Sent",
@@ -2554,14 +2575,14 @@ function WorkdoneClientOnly() {
                           </div>
                         </div>
 
-                        <div className="sm:col-span-3">
+                        <div className="sm:col-span-2">
                           <label className="block text-[10.5px] font-bold uppercase text-slate-700 mb-1">
                             Dental Laboratory *
                           </label>
                           <select
                             value={row.selectedLabName}
                             onChange={(e) => handleUpdateLabRow(row._tempId, "selectedLabName", e.target.value)}
-                            className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold outline-none focus:border-indigo-600 shadow-2xs cursor-pointer"
+                            className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold outline-none focus:border-indigo-600 shadow-2xs cursor-pointer truncate"
                           >
                             {labListMaster.map((lab) => (
                               <option key={lab} value={lab}>{lab}</option>
@@ -2569,7 +2590,7 @@ function WorkdoneClientOnly() {
                           </select>
                         </div>
 
-                        <div className="sm:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div className="sm:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                           <div>
                             <label className="text-[10.5px] font-bold uppercase text-slate-500 block mb-1">
                               1. Main Category *
@@ -2580,11 +2601,21 @@ function WorkdoneClientOnly() {
                                 const newCat = e.target.value;
                                 handleUpdateLabRow(row._tempId, "selectedCategory", newCat);
                                 import('@/lib/clinicStore').then(m => {
-                                  if ((m as any).DEFAULT_PROSTHESIS_CATEGORIES) {
-                                    const firstOpt = (m as any).DEFAULT_PROSTHESIS_CATEGORIES[newCat][0];
-                                    handleUpdateLabRow(row._tempId, "selectedProsthesis", firstOpt);
-                                    handleUpdateLabRow(row._tempId, "prosthesisType" as any, firstOpt);
-                                  }
+                                  const tempFallbackMap: any = {
+                                      "Zirconia Prosthesis": "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
+                                      "E-Max (Lithium Disilicate)": "IPS E-max CAD / Pressable Ceramic Crown",
+                                      "PFM & Metal Prosthesis": "DMLS PFM Crown (Laser Sintered Cobalt-Chrome)",
+                                      "Implant Prosthesis": "Implant Screw-Retained Zirconia Crown (with Ti-Base)",
+                                      "Removable Dentures & Acrylics": "Complete Denture - BPS High-Impact Injection Milled",
+                                      "Removable Partial Denture": "Regular with Metal Clasp",
+                                      "Composite & Temporaries": "Composite Crown / Onlay (Lab Milled)",
+                                      "Orthodontic Appliances": "Clear Aligners Setup / Retainer Splint",
+                                      "Aesthetic Trial": "Digital Mock-Up",
+                                      "Repair": "Complete Denture"
+                                  };
+                                  const firstOpt = tempFallbackMap[newCat] || "Zirconia Prosthesis";
+                                  handleUpdateLabRow(row._tempId, "selectedProsthesis", firstOpt);
+                                  handleUpdateLabRow(row._tempId, "prosthesisType" as any, firstOpt);
                                 });
                               }}
                               className="w-full rounded-xl border border-slate-300 bg-indigo-50/50 px-3.5 py-2.5 text-xs font-extrabold text-indigo-950 outline-none focus:border-blue-500 shadow-2xs cursor-pointer truncate"
@@ -2594,8 +2625,11 @@ function WorkdoneClientOnly() {
                               <option value="PFM & Metal Prosthesis">PFM & Metal Prosthesis</option>
                               <option value="Implant Prosthesis">Implant Prosthesis</option>
                               <option value="Removable Dentures & Acrylics">Removable Dentures & Acrylics</option>
+                              <option value="Removable Partial Denture">Removable Partial Denture</option>
                               <option value="Composite & Temporaries">Composite & Temporaries</option>
                               <option value="Orthodontic Appliances">Orthodontic Appliances</option>
+                              <option value="Aesthetic Trial">Aesthetic Trial</option>
+                              <option value="Repair">Repair</option>
                             </select>
                           </div>
 
@@ -2668,6 +2702,11 @@ function WorkdoneClientOnly() {
                                     "Cast Partial Denture (Only Framework)",
                                     "Cast Partial Denture with Precision Attachments"
                                   ],
+                                  "Removable Partial Denture": [
+                                    "Regular with Metal Clasp",
+                                    "Flexible with Metal Clasp",
+                                    "Flexible with Flexible Clasp"
+                                  ],
                                   "Composite & Temporaries": [
                                     "Composite Crown / Onlay (Lab Milled)",
                                     "Composite Inlay",
@@ -2687,6 +2726,13 @@ function WorkdoneClientOnly() {
                                     "Hyrax Screw (RME)",
                                     "Expansion Plate with Screws",
                                     "Band & Loop Space Maintainer"
+                                  ],
+                                  "Aesthetic Trial": [
+                                    "Digital Mock-Up"
+                                  ],
+                                  "Repair": [
+                                    "Complete Denture",
+                                    "Removable Partial Denture"
                                   ]
                                 };
                                 options = fallbackMap[currentCat] || fallbackMap["Zirconia Prosthesis"];
@@ -2694,14 +2740,34 @@ function WorkdoneClientOnly() {
                               })()}
                             </select>
                           </div>
+                          
+                          <div>
+                            <label className="text-[10.5px] font-bold uppercase text-slate-500 block mb-1">
+                              3. Teeth Type *
+                            </label>
+                            <select
+                              value={row.teethType || "N/A"}
+                              onChange={(e) => {
+                                handleUpdateLabRow(row._tempId, "teethType", e.target.value);
+                              }}
+                              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 shadow-2xs cursor-pointer truncate"
+                            >
+                              <option value="N/A">Not Applicable</option>
+                              <option value="Basic teeth set">Basic teeth set</option>
+                              <option value="Acryroc teeth set">Acryroc teeth set</option>
+                              <option value="Ivoclar teeth set">Ivoclar teeth set</option>
+                            </select>
+                          </div>
                         </div>
                       </div>
 
-                      {/* 🌟 Updated VITA Shade System (Classical, 3D-Master & Bleach) */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 pt-1">
-                        <div className="space-y-1">
+                      {/* 🌟 Elaborate VITA Shade System with 3-Zone Shade & Characterization */}
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5 pt-1 border-t border-slate-100 mt-2">
+                        
+                        {/* System & 3-Zone Shades */}
+                        <div className="sm:col-span-5 space-y-1 mt-1">
                           <div className="flex items-center justify-between mb-0.5">
-                            <label className="text-[10.5px] font-bold uppercase text-amber-950">VITA Shade System *</label>
+                            <label className="text-[10.5px] font-bold uppercase text-amber-950">VITA Shade (Cervical / Middle / Incisal)</label>
                             <button
                               type="button"
                               onClick={() => {
@@ -2714,53 +2780,65 @@ function WorkdoneClientOnly() {
                             </button>
                           </div>
 
-                          <div className="grid grid-cols-2 gap-1.5">
+                          <div className="grid grid-cols-4 gap-1.5">
                             <select
-                              value={row.shadeSystem || (/^[0-5][LMR]/i.test(row.selectedShade) ? "3dmaster" : ["BL1","BL2","BL3","BL4"].includes(row.selectedShade) ? "bleach" : "classical")}
+                              value={row.shadeSystem || (/^[0-5][LMR]/i.test(row.shadeMiddle) ? "3dmaster" : ["BL1","BL2","BL3","BL4"].includes(row.shadeMiddle) ? "bleach" : "classical")}
                               onChange={(e) => {
                                 const sys = e.target.value as "classical" | "3dmaster" | "bleach" | "custom";
                                 handleUpdateLabRow(row._tempId, "shadeSystem", sys);
                                 const defaultVal = sys === "3dmaster" ? "2M2" : sys === "bleach" ? "BL1" : sys === "custom" ? "Custom1" : "A2";
-                                handleUpdateLabRow(row._tempId, "selectedShade", defaultVal);
+                                handleUpdateLabRow(row._tempId, "shadeCervical", defaultVal);
+                                handleUpdateLabRow(row._tempId, "shadeMiddle", defaultVal);
+                                handleUpdateLabRow(row._tempId, "shadeIncisal", defaultVal);
                               }}
-                              className="w-full rounded-xl border border-amber-300 bg-amber-100/70 px-2 py-2 text-[11px] font-bold text-amber-950 outline-none cursor-pointer"
+                              className="col-span-1 rounded-xl border border-amber-300 bg-amber-100/70 px-1 py-2 text-[10px] font-bold text-amber-950 outline-none cursor-pointer"
                             >
-                              <option value="classical">VITA Classical</option>
-                              <option value="3dmaster">VITA 3D-Master</option>
-                              <option value="bleach">Bleach Shades</option>
+                              <option value="classical">Classical</option>
+                              <option value="3dmaster">3D-Master</option>
+                              <option value="bleach">Bleach</option>
                               <option value="custom">Custom</option>
                             </select>
 
-                            <select
-                              value={row.selectedShade}
-                              onChange={(e) => handleUpdateLabRow(row._tempId, "selectedShade", e.target.value)}
-                              className="w-full rounded-xl border border-amber-300 bg-white px-2.5 py-2 text-xs font-mono font-black text-amber-900 outline-none shadow-inner cursor-pointer"
-                            >
-                              {(() => {
-                                const currentSys = row.shadeSystem || (/^[0-5][LMR]/i.test(row.selectedShade) ? "3dmaster" : ["BL1","BL2","BL3","BL4"].includes(row.selectedShade) ? "bleach" : "classical");
-                                if (currentSys === "3dmaster") {
-                                  return VITA_3D_MASTER.map((sh) => (
-                                    <option key={sh} value={sh}>{sh}</option>
-                                  ));
-                                } else if (currentSys === "bleach") {
-                                  return ["BL1", "BL2", "BL3", "BL4"].map((sh) => (
-                                    <option key={sh} value={sh}>{sh}</option>
-                                  ));
-                                } else if (currentSys === "custom") {
-                                  return customShades.map((sh) => (
-                                    <option key={sh} value={sh}>{sh}</option>
-                                  ));
-                                } else {
-                                  return VITA_CLASSIC.map((sh) => (
-                                    <option key={sh} value={sh}>{sh}</option>
-                                  ));
-                                }
-                              })()}
-                            </select>
+                            {/* 3 Dropdowns for Cervical, Middle, Incisal */}
+                            {["shadeCervical", "shadeMiddle", "shadeIncisal"].map((shadeField, i) => (
+                              <select
+                                key={shadeField}
+                                title={i === 0 ? "Cervical" : i === 1 ? "Middle" : "Incisal/Occlusal"}
+                                value={(row as any)[shadeField] || "A2"}
+                                onChange={(e) => handleUpdateLabRow(row._tempId, shadeField as any, e.target.value)}
+                                className="col-span-1 rounded-xl border border-amber-300 bg-white px-2 py-2 text-xs font-mono font-black text-amber-900 outline-none shadow-inner cursor-pointer"
+                              >
+                                {(() => {
+                                  const currentSys = row.shadeSystem || (/^[0-5][LMR]/i.test(row.shadeMiddle) ? "3dmaster" : ["BL1","BL2","BL3","BL4"].includes(row.shadeMiddle) ? "bleach" : "classical");
+                                  if (currentSys === "3dmaster") {
+                                    return VITA_3D_MASTER.map((sh) => <option key={sh} value={sh}>{sh}</option>);
+                                  } else if (currentSys === "bleach") {
+                                    return ["BL1", "BL2", "BL3", "BL4"].map((sh) => <option key={sh} value={sh}>{sh}</option>);
+                                  } else if (currentSys === "custom") {
+                                    return customShades.map((sh) => <option key={sh} value={sh}>{sh}</option>);
+                                  } else {
+                                    return VITA_CLASSIC.map((sh) => <option key={sh} value={sh}>{sh}</option>);
+                                  }
+                                })()}
+                              </select>
+                            ))}
                           </div>
                         </div>
 
-                        <div>
+                        {/* Characterization */}
+                        <div className="sm:col-span-3 space-y-1 mt-1">
+                          <label className="text-[10.5px] font-bold uppercase text-amber-950 block mb-1">Characterization</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. Translucent incisal edge, halo effect..."
+                            value={row.characterization}
+                            onChange={(e) => handleUpdateLabRow(row._tempId, "characterization", e.target.value)}
+                            className="w-full rounded-xl border border-amber-300 bg-white px-2.5 py-2 text-[11px] font-semibold outline-none focus:border-amber-600 shadow-inner"
+                          />
+                        </div>
+
+                        {/* Stage */}
+                        <div className="sm:col-span-2 mt-1">
                           <div className="flex items-center justify-between mb-1">
                             <label className="text-[10.5px] font-bold uppercase text-indigo-900">Stage *</label>
                             <button
@@ -2778,7 +2856,7 @@ function WorkdoneClientOnly() {
                             <select
                               value={row.labStatus}
                               onChange={(e) => handleUpdateLabRow(row._tempId, "labStatus", e.target.value)}
-                              className="w-full rounded-xl border border-indigo-200 bg-indigo-50/50 px-3 py-2 text-xs font-bold outline-none focus:border-indigo-600 shadow-2xs text-indigo-950 cursor-pointer"
+                              className="w-full rounded-xl border border-indigo-200 bg-indigo-50/50 px-2 py-2 text-[11px] font-bold outline-none focus:border-indigo-600 shadow-2xs text-indigo-950 cursor-pointer"
                             >
                               {initialStagesList.map((st) => (
                                 <option key={st} value={st}>{st}</option>
@@ -2791,32 +2869,32 @@ function WorkdoneClientOnly() {
                               type="button"
                               onClick={() => handleRemoveCustomStage(row.labStatus)}
                               title="Remove stage option"
-                              className="p-2 text-rose-500 hover:bg-rose-50 rounded-xl border border-slate-200 cursor-pointer bg-white"
+                              className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg border border-slate-200 cursor-pointer bg-white"
                             >
                               <X className="size-3.5" />
                             </button>
                           </div>
                         </div>
 
-                        <div>
-                          <label className="block text-[10.5px] font-bold uppercase text-slate-500 mb-1">Dispatch Date</label>
+                        {/* Dates */}
+                        <div className="sm:col-span-1 mt-1">
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Sent</label>
                           <input
                             type="date"
                             min={todayIso}
                             value={row.labDispatchDate}
                             onChange={(e) => handleUpdateLabRow(row._tempId, "labDispatchDate", e.target.value)}
-                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-indigo-600 shadow-2xs"
+                            className="w-full rounded-xl border border-slate-300 bg-white px-1.5 py-2 text-[10px] font-mono outline-none focus:border-indigo-600 shadow-2xs"
                           />
                         </div>
-
-                        <div>
-                          <label className="block text-[10.5px] font-bold uppercase text-slate-500 mb-1">Due Date</label>
+                        <div className="sm:col-span-1 mt-1">
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Due</label>
                           <input
                             type="date"
                             min={row.labDispatchDate || todayIso}
                             value={row.labExpectedDate}
                             onChange={(e) => handleUpdateLabRow(row._tempId, "labExpectedDate", e.target.value)}
-                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold text-indigo-700 outline-none focus:border-indigo-600 shadow-2xs"
+                            className="w-full rounded-xl border border-slate-300 bg-white px-1.5 py-2 text-[10px] font-mono font-bold text-indigo-700 outline-none focus:border-indigo-600 shadow-2xs"
                           />
                         </div>
                       </div>
@@ -3496,13 +3574,18 @@ function WorkdoneClientOnly() {
                             isBridge,
                             splintChoice: isBridge ? "Splinted" : "",
                             selectedLabName: labListMaster[0] || "DentCare Dental Lab",
-                            selectedCategory: "Zirconia Prosthesis", // 🌟 SQA FIX: Added missing property
+                            selectedCategory: "Zirconia Prosthesis",
                             selectedProsthesis: defaultProsth,
+                            teethType: "N/A",
                             selectedShade: "A2",
+                            shadeCervical: "A2",
+                            shadeMiddle: "A2",
+                            shadeIncisal: "A2",
+                            characterization: "",
                             labDispatchDate: todayIso,
                             labExpectedDate: expDate,
                             labStatus: "Impression Sent",
-                            labNotes: "", // 🌟 SQA FIX: Removed default text. Now it stays perfectly blank until you click the instruction pills.
+                            labNotes: "",
                           };
                         });
 
@@ -3513,9 +3596,14 @@ function WorkdoneClientOnly() {
                             isBridge: false,
                             splintChoice: "",
                             selectedLabName: labListMaster[0] || "DentCare Dental Lab",
-                            selectedCategory: "Zirconia Prosthesis", // 🌟 SQA FIX: Added missing property
+                            selectedCategory: "Zirconia Prosthesis",
                             selectedProsthesis: prosthListMaster[0] || "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
+                            teethType: "N/A",
                             selectedShade: "A2",
+                            shadeCervical: "A2",
+                            shadeMiddle: "A2",
+                            shadeIncisal: "A2",
+                            characterization: "",
                             labDispatchDate: todayIso,
                             labExpectedDate: expDate,
                             labStatus: "Impression Sent",
@@ -4966,6 +5054,82 @@ function WorkdoneClientOnly() {
               >
                 <Printer className="size-3.5" />
                 Print Record
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 🌟 VIEWING LAB ORDER / PRINT MODAL */}
+      {viewingLabOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 print:relative print:inset-auto print:bg-transparent print:p-0 print:block">
+          <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto text-xs font-sans print:border-none print:shadow-none print:p-0 print:max-h-none print:overflow-visible print:w-full">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3 no-print">
+              <div className="flex items-center gap-2">
+                <Truck className="size-4 text-indigo-600" />
+                <h3 className="text-sm font-bold text-slate-900">Dental Lab Docket & Work Order</h3>
+              </div>
+              <button type="button" onClick={() => setViewingLabOrder(null)} className="text-slate-400 hover:text-slate-700 cursor-pointer p-1">
+                <X className="size-4" />
+              </button>
+            </div>
+            
+            <div id="printable-labdocket" className="p-4 bg-white space-y-4 print:p-0">
+              <ClinicLetterhead 
+                patient={{
+                  name: viewingLabOrder.patientName,
+                  registrationId: viewingLabOrder.registrationId,
+                }}
+                issueDate={viewingLabOrder.dispatchDate}
+                episodeId={undefined}
+              />
+              <div className="-mt-3 mb-2 py-0.5 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent flex justify-between px-2">
+                <span>OFFICIAL DENTAL LAB WORK ORDER</span>
+                <span className="font-mono font-bold">SLIP NO: {viewingLabOrder.slipNo}</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 border border-slate-200 p-3 rounded-xl bg-slate-50/50">
+                <div><span className="text-slate-500 font-semibold block text-[10px]">Dental Laboratory:</span><strong className="text-sm text-slate-900">{viewingLabOrder.labName}</strong></div>
+                <div><span className="text-slate-500 font-semibold block text-[10px]">Tooth / Site #:</span><strong className="text-sm text-indigo-700 font-mono">#{viewingLabOrder.toothNo}</strong></div>
+                <div className="col-span-2"><span className="text-slate-500 font-semibold block text-[10px]">Prosthesis Type:</span><strong className="text-slate-900 text-sm">{viewingLabOrder.prosthesisType}</strong></div>
+                <div><span className="text-slate-500 font-semibold block text-[10px]">Teeth Type:</span><strong className="text-slate-900">{viewingLabOrder.teethType || "N/A"}</strong></div>
+                <div><span className="text-slate-500 font-semibold block text-[10px]">Dispatch Date:</span><strong>{viewingLabOrder.dispatchDate}</strong></div>
+                <div><span className="text-slate-500 font-semibold block text-[10px]">Expected Delivery:</span><strong>{viewingLabOrder.expectedDate}</strong></div>
+              </div>
+
+              <div className="border border-slate-200 p-3 rounded-xl bg-white space-y-2">
+                <span className="text-slate-500 font-semibold block text-[10.5px]">Shade Details & Characterization:</span>
+                <div className="grid grid-cols-3 gap-2 bg-amber-50 p-2 rounded-lg border border-amber-200 font-mono text-[11px]">
+                  <div><span className="block text-[9px] text-amber-700">Cervical Shade:</span><strong>{viewingLabOrder.shadeCervical || viewingLabOrder.shade || "A2"}</strong></div>
+                  <div><span className="block text-[9px] text-amber-700">Middle Shade:</span><strong>{viewingLabOrder.shadeMiddle || viewingLabOrder.shade || "A2"}</strong></div>
+                  <div><span className="block text-[9px] text-amber-700">Incisal Shade:</span><strong>{viewingLabOrder.shadeIncisal || viewingLabOrder.shade || "A2"}</strong></div>
+                  <div className="col-span-3 pt-1 border-t border-amber-200 mt-1">
+                    <span className="block text-[9px] text-amber-700">Characterization:</span>
+                    <strong className="font-sans">{viewingLabOrder.characterization || "None"}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border border-slate-200 p-3 rounded-xl bg-white space-y-1 min-h-[80px]">
+                <span className="text-slate-500 font-semibold block text-[10.5px]">Lab Instructions & Notes:</span>
+                <p className="font-medium text-slate-800 text-[11px] whitespace-pre-wrap">{viewingLabOrder.notes}</p>
+              </div>
+
+              <div className="pt-8 flex justify-end items-end border-t border-slate-300 mt-6 text-[10px]">
+                <div className="text-right">
+                  <p className="font-extrabold text-slate-900 text-xs">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
+                  <p className="text-slate-600 font-medium">Authorized Clinic Signature & Stamp</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 no-print mt-4">
+              <button type="button" onClick={() => setViewingLabOrder(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">
+                Close
+              </button>
+              <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 cursor-pointer">
+                <Printer className="size-3.5" />
+                Print Lab Docket
               </button>
             </div>
           </div>

@@ -282,6 +282,11 @@ export interface LabOrderRecord {
   labName: string;
   prosthesisType: string;
   shade: string;
+  shadeCervical?: string;
+  shadeMiddle?: string;
+  shadeIncisal?: string;
+  teethType?: string;
+  characterization?: string;
   dispatchDate: string;
   expectedDate: string;
   receivedDate?: string;
