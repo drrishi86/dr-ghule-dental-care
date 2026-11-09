@@ -641,9 +641,13 @@ function WorkdoneClientOnly() {
 
         // 🌟 SQA FIX: Fetch Custom Protocols from Cloud
         const { data: cloudProts } = await supabase.from("clinic_settings").select("value").eq("key", "workdone_custom_protocols").maybeSingle();
-        if (cloudProts?.value && Array.isArray(cloudProts.value)) {
+        if (cloudProts?.value && Array.isArray(cloudProts.value) && cloudProts.value.length > 0) {
           setProtocolsList(cloudProts.value);
           localStorage.setItem(WORKDONE_PROTOCOLS_STORAGE_KEY, JSON.stringify(cloudProts.value));
+        } else {
+          // Fallback to defaults if list is completely empty or deleted
+          setProtocolsList(DEFAULT_WORKDONE_PROTOCOLS);
+          localStorage.setItem(WORKDONE_PROTOCOLS_STORAGE_KEY, JSON.stringify(DEFAULT_WORKDONE_PROTOCOLS));
         }
         
         // 🌟 SQA FIX: Fetch Custom Lab Instructions from Cloud
@@ -5377,10 +5381,26 @@ function WorkdoneClientOnly() {
 
               {/* Protocol List with Reorder Buttons */}
               <div className="space-y-2">
-                <span className="font-extrabold text-slate-700 text-[11px] block">
-                  चालू प्रोटोकॉल्स यादी (क्रम बदलण्यासाठी बाण वापरा):
-                </span>
+                <div className="flex items-center justify-between">
+                  <span className="font-extrabold text-slate-700 text-[11px] block">
+                    चालू प्रोटोकॉल्स यादी (क्रम बदलण्यासाठी बाण वापरा):
+                  </span>
+                  {protocolsList.length === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => saveProtocolsToDisk(DEFAULT_WORKDONE_PROTOCOLS)}
+                      className="px-3 py-1 bg-amber-100 text-amber-800 hover:bg-amber-200 border border-amber-300 rounded-lg text-[10px] font-bold cursor-pointer transition"
+                    >
+                      ↺ Restore Defaults
+                    </button>
+                  )}
+                </div>
                 <div className="space-y-1.5">
+                  {protocolsList.length === 0 && (
+                    <div className="p-4 text-center text-slate-400 text-xs italic bg-slate-50 border border-dashed border-slate-200 rounded-xl">
+                      सध्या कोणताही प्रोटोकॉल उपलब्ध नाही. कृपया नवीन जोडा किंवा वरील 'Restore Defaults' वर क्लिक करा.
+                    </div>
+                  )}
                   {protocolsList.map((prot, idx) => (
                     <div
                       key={prot.id || idx}
