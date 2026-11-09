@@ -37,16 +37,16 @@ export const Route = createFileRoute("/api/transcribe")({
 
           if (lang === "mr") {
             groqFormData.append("language", "mr");
-            // 🌟 SQA FIX: Professional Clinical Prompt for Marathi-English Code-Switching
+            // 🌟 SQA FIX: Conversational Code-Switched Prompt. Whisper fails on word lists. It needs a natural sentence to stabilize its language model context.
             groqFormData.append(
               "prompt",
-              "डॉ. घुले डेंटल केअर. रुग्णाचे नाव, वय, दात दुखणे, कीड लागली, तपासणी, दात काढणे, सिमेंट भरणे, रूट कॅनाल, Root Canal, RCT, Extraction, IOPA, X-Ray, Composite, Pain, Swelling, Checkup, Medicine."
+              "नमस्कार, डॉ. घुले डेंटल केअरमध्ये आपले स्वागत आहे. पेशंटला Grossly Decayed Root Piece आणि Dilaceration चा त्रास आहे, त्यामुळे Root Canal Treatment (RCT) किंवा Extraction करावे लागेल. IOPA X-Ray काढून Composite Restoration करूया."
             );
           } else {
             groqFormData.append("language", "en");
             groqFormData.append(
               "prompt",
-              "Patient name, age, Root Canal Treatment, RCT, Tooth number, Extraction, Composite, Scaling, Medicine, Diagnosis."
+              "Hello, welcome to Dr. Ghule Dental Care. The patient has a grossly decayed root piece and dilaceration, requiring Root Canal Treatment (RCT) or extraction. Let's take an IOPA X-Ray and do a composite restoration."
             );
           }
 

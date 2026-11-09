@@ -43,6 +43,13 @@ export const PHARMA_MEDICINE_MAP: [RegExp, string][] = [
 
 // ================= २. दंतवैद्यकीय निदान व क्लिनिकल संज्ञा (Dental Terminology) =================
 export const DENTAL_CLINICAL_MAP: [RegExp, string][] = [
+  // 🌟 SQA FIX: Specific Whisper mis-transcriptions and complex clinical terms
+  [/\b(dye laser essence|die laser essence|dilaceration|डायलॅसरेशन)\b/gi, "Dilaceration"],
+  [/\b(grossly decayed|crossly decayed|गॉसली डिकेड)\b/gi, "Grossly Decayed"],
+  [/\b(root piece|route piece|रूट पीस)\b/gi, "Root Piece"],
+  [/\b(b m p|bmp|biomechanical preparation)\b/gi, "Biomechanical Preparation (BMP)"],
+  [/\b(r v g|rvg|आर व्ही जी)\b/gi, "RVG Radiograph"],
+  
   [/\b(route can all|route canal|root can all|rct|आरसीटी|रूट कॅनॉल)\b/gi, "Root Canal Treatment (RCT)"],
   [/\b(pulp it is|pulpitis|पलपायटिस)\b/gi, "Irreversible Pulpitis"],
   [/\b(abscess|periapical abscess|pus ahe|पू भरला|सूज आणि पू)\b/gi, "Periapical Abscess with Draining Sinus"],

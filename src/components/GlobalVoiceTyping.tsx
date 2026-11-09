@@ -198,9 +198,20 @@ export function GlobalVoiceTyping() {
   // लॅपटॉपसाठी Whisper Engine
   const startLaptopWhisperEngine = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // 🌟 SQA FIX: Enhanced audio constraints for high-fidelity recording to prevent Whisper hallucinations
+      const stream = await navigator.mediaDevices.getUserMedia({ 
+        audio: {
+          noiseSuppression: true,
+          echoCancellation: true,
+          autoGainControl: true,
+        } 
+      });
       audioChunksRef.current = [];
-      const mediaRecorder = new MediaRecorder(stream);
+      
+      // 🌟 SQA FIX: Explicit high bitrate to prevent compression artifacts that confuse Whisper
+      const mediaRecorder = new MediaRecorder(stream, {
+        audioBitsPerSecond: 128000
+      });
 
       mediaRecorder.ondataavailable = (event) => {
         if (event.data && event.data.size > 0) {
