@@ -1365,8 +1365,28 @@ function WorkdoneClientOnly() {
       }
       return d;
     };
-    const cleanNotes = order.notes ? order.notes.replace(/✨ |🌉 |\[|\]/g, "").split("|").map(n => n.trim()).filter(Boolean).map(n => `• ${n}`).join("\n") : "";
-    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*DENTAL LAB WORK ORDER & DOCKET SLIP*\n\n📋 *Slip No:* ${order.slipNo || "—"}\n📅 *Date of Issue:* ${formatDate(order.dispatchDate || todayIso)}\n👤 *Patient:* ${order.patientName || "—"} (${order.registrationId || "—"})\n🦷 *Tooth/Site:* #${order.toothNo || "—"}\n🏭 *Laboratory:* ${order.labName || "—"}\n👑 *Prosthesis:* ${order.prosthesisType || "—"}\n🦷 *Teeth Type:* ${order.teethType || "N/A"}\n🎨 *Shade (Cerv/Mid/Inc):* ${order.shadeCervical || order.shade} / ${order.shadeMiddle || order.shade} / ${order.shadeIncisal || order.shade}\n✨ *Characterization:* ${order.characterization || "N/A"}\n📅 *Dispatch Date:* ${formatDate(order.dispatchDate || "")}\n⏳ *Expected Delivery:* ${formatDate(order.expectedDate || "")}\n📌 *Current Stage:* ${order.status || "—"}\n${cleanNotes ? `📝 *Lab Instructions / Notes:*\n${cleanNotes}\n` : ""}\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+    const cleanNotes = (() => {
+      let rawNotes = order.notes || "";
+      const bullets: string[] = [];
+      if (rawNotes.includes("MULTI-UNIT BRIDGE DOCKET")) {
+         const match = rawNotes.match(/\[MULTI-UNIT BRIDGE DOCKET: #[^\]]+\]/);
+         if (match) { bullets.push(match[0].replace(/[\[\]]/g, "")); rawNotes = rawNotes.replace(match[0], ""); }
+      }
+      if (rawNotes.includes("TISSUE SURFACE: HIGHLY GLAZED & POLISHED (MANDATORY)")) {
+         bullets.push("TISSUE SURFACE: HIGHLY GLAZED & POLISHED (MANDATORY)"); rawNotes = rawNotes.replace(/\[TISSUE SURFACE:[^\]]+\]/, "");
+      }
+      const splintMatch = rawNotes.match(/\[Units:\s*(SPLINTED|SEPARATE)\]/i);
+      if (splintMatch) {
+         bullets.push(`Units: ${splintMatch[1].toUpperCase()}`); rawNotes = rawNotes.replace(splintMatch[0], "");
+      }
+      rawNotes = rawNotes.replace(/✨|🌉|\|/g, "").trim();
+      if (rawNotes) {
+         const customParts = rawNotes.split(",").map(s => s.trim()).filter(Boolean);
+         bullets.push(...customParts);
+      }
+      return bullets.map(n => `• ${n}`).join("\n");
+    })();
+    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*DENTAL LAB WORK ORDER & DOCKET SLIP*\n\n📋 *Slip No:* ${order.slipNo || "—"}\n📅 *Date of Issue:* ${formatDate(order.dispatchDate || todayIso)}\n👤 *Patient:* ${order.patientName || "—"} (${order.registrationId || "—"})\n🦷 *Tooth/Site:* #${order.toothNo || "—"}\n🏭 *Laboratory:* ${order.labName || "—"}\n👑 *Prosthesis:* ${order.prosthesisType || "—"}\n${order.teethType && order.teethType !== "N/A" ? `🦷 *Teeth Type:* ${order.teethType}\n` : ""}🎨 *Shade (Cerv/Mid/Inc):* ${order.shadeCervical || order.shade} / ${order.shadeMiddle || order.shade} / ${order.shadeIncisal || order.shade}\n✨ *Characterization:* ${order.characterization || "N/A"}\n📅 *Dispatch Date:* ${formatDate(order.dispatchDate || "")}\n⏳ *Expected Delivery:* ${formatDate(order.expectedDate || "")}\n📌 *Current Stage:* ${order.status || "—"}\n${cleanNotes ? `📝 *Lab Instructions / Notes:*\n${cleanNotes}\n` : ""}\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`; window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
@@ -5145,23 +5165,30 @@ function WorkdoneClientOnly() {
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 border border-slate-200 p-3 rounded-xl bg-slate-50/50">
-                      <div><span className="text-slate-500 font-semibold block text-[10px]">Dental Laboratory:</span><strong className="text-sm text-slate-900">{viewingLabOrder.labName}</strong></div>
-                      <div><span className="text-slate-500 font-semibold block text-[10px]">Tooth / Site #:</span><strong className="text-sm text-indigo-700 font-mono">#{viewingLabOrder.toothNo}</strong></div>
-                      <div className="col-span-2"><span className="text-slate-500 font-semibold block text-[10px]">Prosthesis Type:</span><strong className="text-slate-900 text-sm">{viewingLabOrder.prosthesisType}</strong></div>
-                      <div><span className="text-slate-500 font-semibold block text-[10px]">Teeth Type:</span><strong className="text-slate-900">{viewingLabOrder.teethType || "N/A"}</strong></div>
-                      <div><span className="text-slate-500 font-semibold block text-[10px]">Dispatch Date:</span><strong className="font-mono">{formatDate(viewingLabOrder.dispatchDate)}</strong></div>
-                      <div><span className="text-slate-500 font-semibold block text-[10px]">Expected Delivery:</span><strong className="font-mono">{formatDate(viewingLabOrder.expectedDate)}</strong></div>
+                      <div className="col-span-2"><span className="text-slate-500 font-semibold block text-[10px]">Dental Laboratory:</span><strong className="text-sm text-slate-900">{viewingLabOrder.labName}</strong></div>
+                      <div><span className="text-slate-500 font-semibold block text-[10px]">Dispatch Date:</span><strong className="font-mono text-sm">{formatDate(viewingLabOrder.dispatchDate)}</strong></div>
+                      <div><span className="text-slate-500 font-semibold block text-[10px]">Expected Delivery:</span><strong className="font-mono text-sm">{formatDate(viewingLabOrder.expectedDate)}</strong></div>
                     </div>
 
-                    <div className="border border-slate-200 p-3 rounded-xl bg-white space-y-2">
-                      <span className="text-slate-500 font-semibold block text-[10.5px]">Shade Details & Characterization:</span>
-                      <div className="grid grid-cols-3 gap-2 bg-amber-50 p-2 rounded-lg border border-amber-200 font-mono text-[11px]">
-                        <div><span className="block text-[9px] text-amber-700">Cervical Shade:</span><strong className="text-slate-900">{viewingLabOrder.shadeCervical || viewingLabOrder.shade || "A2"}</strong></div>
-                        <div><span className="block text-[9px] text-amber-700">Middle Shade:</span><strong className="text-slate-900">{viewingLabOrder.shadeMiddle || viewingLabOrder.shade || "A2"}</strong></div>
-                        <div><span className="block text-[9px] text-amber-700">Incisal Shade:</span><strong className="text-slate-900">{viewingLabOrder.shadeIncisal || viewingLabOrder.shade || "A2"}</strong></div>
-                        <div className="col-span-3 pt-1 border-t border-amber-200 mt-1">
-                          <span className="block text-[9px] text-amber-700">Characterization:</span>
-                          <strong className="font-sans text-slate-900">{viewingLabOrder.characterization || "None"}</strong>
+                    <div className="border border-slate-200 p-3 rounded-xl bg-white space-y-3">
+                      <div className="grid grid-cols-2 gap-2 pb-3 border-b border-slate-100">
+                        <div><span className="text-slate-500 font-semibold block text-[10px]">Tooth / Site #:</span><strong className="text-sm text-indigo-700 font-mono">#{viewingLabOrder.toothNo}</strong></div>
+                        <div className="col-span-2"><span className="text-slate-500 font-semibold block text-[10px]">Prosthesis Type:</span><strong className="text-slate-900 text-sm">{viewingLabOrder.prosthesisType}</strong></div>
+                        {viewingLabOrder.teethType && viewingLabOrder.teethType !== "N/A" && (
+                          <div className="col-span-2"><span className="text-slate-500 font-semibold block text-[10px]">Teeth Type:</span><strong className="text-slate-900">{viewingLabOrder.teethType}</strong></div>
+                        )}
+                      </div>
+
+                      <div className="space-y-2">
+                        <span className="text-slate-500 font-semibold block text-[10.5px]">Shade Details & Characterization:</span>
+                        <div className="grid grid-cols-3 gap-2 bg-amber-50 p-2 rounded-lg border border-amber-200 font-mono text-[11px]">
+                          <div><span className="block text-[9px] text-amber-700">Cervical Shade:</span><strong className="text-slate-900">{viewingLabOrder.shadeCervical || viewingLabOrder.shade || "A2"}</strong></div>
+                          <div><span className="block text-[9px] text-amber-700">Middle Shade:</span><strong className="text-slate-900">{viewingLabOrder.shadeMiddle || viewingLabOrder.shade || "A2"}</strong></div>
+                          <div><span className="block text-[9px] text-amber-700">Incisal Shade:</span><strong className="text-slate-900">{viewingLabOrder.shadeIncisal || viewingLabOrder.shade || "A2"}</strong></div>
+                          <div className="col-span-3 pt-1 border-t border-amber-200 mt-1">
+                            <span className="block text-[9px] text-amber-700">Characterization:</span>
+                            <strong className="font-sans text-slate-900">{viewingLabOrder.characterization || "None"}</strong>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -5169,16 +5196,43 @@ function WorkdoneClientOnly() {
                     <div className="border border-slate-200 p-3 rounded-xl bg-white space-y-1.5 min-h-[80px]">
                       <span className="text-slate-500 font-semibold block text-[10.5px]">Lab Instructions & Notes:</span>
                       <div className="font-medium text-slate-800 text-[11px] space-y-1">
-                        {viewingLabOrder.notes ? viewingLabOrder.notes.split("|").map(n => n.trim()).filter(Boolean).map((note, idx) => {
-                          const cleanNote = note.replace(/✨ |🌉 |\[|\]/g, "");
-                          const subNotes = cleanNote.split(",").map(sn => sn.trim()).filter(Boolean);
-                          return subNotes.map((subNote, sIdx) => (
-                            <div key={`${idx}-${sIdx}`} className="flex items-start gap-1.5">
+                        {(() => {
+                          let rawNotes = viewingLabOrder.notes || "";
+                          const bullets: string[] = [];
+                          
+                          if (rawNotes.includes("MULTI-UNIT BRIDGE DOCKET")) {
+                             const match = rawNotes.match(/\[MULTI-UNIT BRIDGE DOCKET: #[^\]]+\]/);
+                             if (match) {
+                                 bullets.push(match[0].replace(/[\[\]]/g, ""));
+                                 rawNotes = rawNotes.replace(match[0], "");
+                             }
+                          }
+                          if (rawNotes.includes("TISSUE SURFACE: HIGHLY GLAZED & POLISHED (MANDATORY)")) {
+                             bullets.push("TISSUE SURFACE: HIGHLY GLAZED & POLISHED (MANDATORY)");
+                             rawNotes = rawNotes.replace(/\[TISSUE SURFACE:[^\]]+\]/, "");
+                          }
+                          const splintMatch = rawNotes.match(/\[Units:\s*(SPLINTED|SEPARATE)\]/i);
+                          if (splintMatch) {
+                             bullets.push(`Units: ${splintMatch[1].toUpperCase()}`);
+                             rawNotes = rawNotes.replace(splintMatch[0], "");
+                          }
+                          
+                          rawNotes = rawNotes.replace(/✨|🌉|\|/g, "").trim();
+                          
+                          if (rawNotes) {
+                             const customParts = rawNotes.split(",").map(s => s.trim()).filter(Boolean);
+                             bullets.push(...customParts);
+                          }
+
+                          if (bullets.length === 0) return "None";
+
+                          return bullets.map((b, idx) => (
+                            <div key={idx} className="flex items-start gap-1.5">
                               <span className="text-slate-400 mt-0.5">•</span>
-                              <span className="leading-relaxed">{subNote}</span>
+                              <span className="leading-relaxed">{b}</span>
                             </div>
                           ));
-                        }) : "None"}
+                        })()}
                       </div>
                     </div>
                   </>
