@@ -2842,35 +2842,75 @@ function WorkdoneClientOnly() {
                           {labInstructionsList.map((inst) => {
                             const isSelected = (row.labNotes || "").includes(inst);
                             return (
-                              <button
-                                key={inst}
-                                type="button"
-                                onClick={() => {
-                                  const currentNotes = (row.labNotes || "").split(", ").map(s => s.trim()).filter(Boolean);
-                                  let updated: string[];
-                                  if (currentNotes.includes(inst)) {
-                                    updated = currentNotes.filter(s => s !== inst);
-                                  } else {
-                                    updated = [...currentNotes, inst];
-                                  }
-                                  handleUpdateLabRow(row._tempId, "labNotes", updated.join(", "));
-                                }}
-                                onContextMenu={(e) => {
-                                  e.preventDefault();
-                                  if (confirm(`Do you want to permanently delete preset "${inst}" from list?`)) {
-                                    handleRemoveCustomInstruction(inst);
-                                  }
-                                }}
-                                title="Click to toggle note in box | Right-click to delete preset"
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition shadow-2xs flex items-center gap-1 cursor-pointer ${
+                              <div key={inst} className={`flex items-stretch rounded-xl transition shadow-2xs border ${
                                   isSelected
-                                    ? "bg-indigo-600 text-white border border-indigo-700 ring-2 ring-indigo-300"
-                                    : "bg-white text-slate-700 border border-slate-200 hover:bg-indigo-50 hover:text-indigo-900"
-                                }`}
-                              >
-                                <span>{isSelected ? "✓" : "+"}</span>
-                                <span>{inst}</span>
-                              </button>
+                                    ? "bg-indigo-600 text-white border-indigo-700 ring-2 ring-indigo-300"
+                                    : "bg-white text-slate-700 border-slate-200 hover:bg-indigo-50"
+                                }`}>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const currentNotes = (row.labNotes || "").split(", ").map(s => s.trim()).filter(Boolean);
+                                    let updated: string[];
+                                    if (currentNotes.includes(inst)) {
+                                      updated = currentNotes.filter(s => s !== inst);
+                                    } else {
+                                      updated = [...currentNotes, inst];
+                                    }
+                                    handleUpdateLabRow(row._tempId, "labNotes", updated.join(", "));
+                                  }}
+                                  title="Click to toggle note in box"
+                                  className="px-3 py-1.5 text-xs font-bold flex items-center gap-1 cursor-pointer rounded-l-xl"
+                                >
+                                  <span>{isSelected ? "✓" : "+"}</span>
+                                  <span>{inst}</span>
+                                </button>
+                                
+                                {/* Edit Preset Button */}
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    const newVal = prompt("Edit this preset:", inst);
+                                    if (newVal && newVal.trim() !== "" && newVal.trim() !== inst) {
+                                      // Remove old, add new to list
+                                      handleRemoveCustomInstruction(inst);
+                                      handleAddCustomInstruction(newVal);
+                                      // If it was selected, update the text area too
+                                      if (isSelected) {
+                                        const currentNotes = (row.labNotes || "").split(", ").map(s => s.trim()).filter(Boolean);
+                                        const updated = currentNotes.map(s => s === inst ? newVal.trim() : s);
+                                        handleUpdateLabRow(row._tempId, "labNotes", updated.join(", "));
+                                      }
+                                    }
+                                  }}
+                                  title="Edit preset text"
+                                  className="px-1.5 flex items-center justify-center border-l border-white/20 hover:bg-black/10 cursor-pointer"
+                                >
+                                  <Edit2 className="size-3 opacity-70" />
+                                </button>
+
+                                {/* Delete Preset Button */}
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (confirm(`Do you want to permanently delete preset "${inst}" from list?`)) {
+                                      handleRemoveCustomInstruction(inst);
+                                      // Also remove from current text area if present
+                                      if (isSelected) {
+                                        const currentNotes = (row.labNotes || "").split(", ").map(s => s.trim()).filter(Boolean);
+                                        const updated = currentNotes.filter(s => s !== inst);
+                                        handleUpdateLabRow(row._tempId, "labNotes", updated.join(", "));
+                                      }
+                                    }
+                                  }}
+                                  title="Delete preset"
+                                  className="px-1.5 flex items-center justify-center border-l border-white/20 rounded-r-xl hover:bg-rose-500 hover:text-white cursor-pointer"
+                                >
+                                  <Trash2 className="size-3 opacity-70" />
+                                </button>
+                              </div>
                             );
                           })}
                         </div>
