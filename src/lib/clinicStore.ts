@@ -1190,8 +1190,27 @@ return `${prefix}${String(max + 1).padStart(4, "0")}`;
 export function generateLabSlipNo(): string {
   const d = new Date();
   const year = d.getFullYear();
-  const random = Math.floor(1000 + Math.random() * 9000);
-  return `LAB-${year}-${random}`;
+  const prefix = `LAB-${year}-`;
+  let max = 0;
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem("clinic_lab_orders_data");
+      const list = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(list)) {
+        list.forEach((o: any) => {
+          const slip = String(o?.slipNo || "");
+          if (slip.startsWith(prefix)) {
+            const numStr = slip.replace(prefix, "");
+            const num = parseInt(numStr, 10);
+            if (!isNaN(num) && num > max) max = num;
+          }
+        });
+      }
+    } catch (e) {
+      console.error("Lab slip number generator error:", e);
+    }
+  }
+  return `${prefix}${String(max + 1).padStart(4, "0")}`;
 }
 
 export function getLocalPatients(): Patient[] {
