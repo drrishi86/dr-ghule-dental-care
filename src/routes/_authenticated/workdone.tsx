@@ -601,6 +601,13 @@ function WorkdoneClientOnly() {
           } catch {}
         }
 
+        // 🌟 SQA FIX: Fetch Custom Protocols from Cloud
+        const { data: cloudProts } = await supabase.from("clinic_settings").select("value").eq("key", "workdone_custom_protocols").maybeSingle();
+        if (cloudProts?.value && Array.isArray(cloudProts.value)) {
+          setProtocolsList(cloudProts.value);
+          localStorage.setItem(WORKDONE_PROTOCOLS_STORAGE_KEY, JSON.stringify(cloudProts.value));
+        }
+
         // सुप्राबेस क्लाऊडवरून फेच करणे
         const { data: workData, error } = await supabase
           .from("workdone")

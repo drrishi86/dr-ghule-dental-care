@@ -1774,6 +1774,7 @@ export async function upsertReportToCloud(report: ReportRecord): Promise<void> {
     report_type: report.reportType,
     files: report.fileUrls || [],
     notes: report.notes || "",
+    episode_id: report.episodeId || null,
   });
   if (error) {
     console.error("Supabase report upsert error:", error);

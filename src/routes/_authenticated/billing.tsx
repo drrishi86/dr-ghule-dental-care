@@ -370,16 +370,8 @@ function BillingClientOnly() {
     const priorBPaid = Number(targetBill?.paidAmount || (targetBill as any)?.paid_amount || 0);
     const sumOfReceipts = relevantReceipts.reduce((s, r) => s + (Number(r.amount) || 0), 0);
     
-    if (sumOfReceipts < priorBPaid) {
-      relevantReceipts.push({
-        id: `rec_init_${patId}_${Date.now()}`,
-        receiptNo: `REC-INITIAL-${patId.slice(-4)}`,
-        date: targetBill?.date || getClinicLocalDate(),
-        amount: priorBPaid - sumOfReceipts,
-        modeOfPayment: "Cash",
-      });
-    }
-
+    // 🚫 Ghost Receipt Auto-Gen Removed for SQA Strict Ledger Sync
+    
     relevantReceipts.sort((a, b) => (a.receiptNo || "").localeCompare(b.receiptNo || ""));
     setHistoricalReceipts(relevantReceipts);
 
@@ -2754,19 +2746,12 @@ function BillingClientOnly() {
                   })
                 : [];
               const calculatedFromReceipts = billReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0);
-              const totalPaid = Math.max(calculatedFromReceipts, Number(historyModalBill.paidAmount || (historyModalBill as any).paid_amount || 0));
+              const totalPaid = calculatedFromReceipts; // 🛡️ SQA FIX: Trust ONLY actual receipts
               const billTotal = Number(historyModalBill.totalAmount || (historyModalBill as any).total_amount || 0);
               const balDue = Math.max(0, billTotal - totalPaid);
 
-              if (calculatedFromReceipts < totalPaid) {
-                billReceipts.push({
-                  id: `rec_init_${historyModalBill.patientId}`,
-                  receiptNo: `REC-INITIAL-${historyModalBill.patientId.slice(-4)}`,
-                  date: historyModalBill.date,
-                  amount: totalPaid - calculatedFromReceipts,
-                  modeOfPayment: "Cash",
-                });
-              }
+              // 🚫 Ghost Receipt Auto-Gen Removed
+
               billReceipts.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
               return (
