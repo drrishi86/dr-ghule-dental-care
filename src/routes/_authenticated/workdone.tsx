@@ -410,7 +410,6 @@ function WorkdoneClientOnly() {
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
   const [viewingRecord, setViewingRecord] = useState<WorkdoneItem | null>(null);
   const [viewingLabOrder, setViewingLabOrder] = useState<LabOrderRecord | null>(null);
-  const [viewingLabOrder, setViewingLabOrder] = useState<LabOrderRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
   const [openImplantRowId, setOpenImplantRowId] = useState<string | null>(null);
