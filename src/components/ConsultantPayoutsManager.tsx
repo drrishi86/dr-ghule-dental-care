@@ -32,7 +32,7 @@ export function ConsultantPayoutsManager() {
     sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
     
     const [workdoneRes, plansRes] = await Promise.all([
-      supabase.from("workdone").select("*").gte("date", sixMonthsAgo.toISOString().split("T")[0]),
+      supabase.from("workdone").select("*").gte("date", getClinicLocalDate(sixMonthsAgo)),
       supabase.from("treatment_plans").select("*")
     ]);
 

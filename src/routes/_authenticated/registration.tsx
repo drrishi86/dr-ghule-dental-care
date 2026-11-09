@@ -63,6 +63,7 @@ import { FollowUpModal } from "@/components/FollowUpModal";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { UniversalWhatsAppHub, directLaunchClinicWhatsApp } from "@/components/UniversalWhatsAppHub";
 import { usePatients, useInvalidatePatients } from "@/hooks/useClinicData";
+import { getClinicLocalDate } from "@/lib/clinicalDecisionRules";
 
 export const Route = createFileRoute("/_authenticated/registration")({
   component: RegistrationPage,
@@ -482,7 +483,7 @@ export function RegistrationPage() {
         patientId: newEpisodePatient.id,
         patientName: newEpisodePatient.name,
         registrationId: (newEpisodePatient as any).reg_number || newEpisodePatient.registrationId,
-        date: new Date().toISOString().split("T")[0],
+        date: getClinicLocalDate(),
         isoDate: new Date().toISOString(),
         amount: initialEpisodePaid,
         modeOfPayment: "Cash" as const,
@@ -504,7 +505,7 @@ export function RegistrationPage() {
         patientId: newEpisodePatient.id,
         patientName: newEpisodePatient.name,
         registrationId: (newEpisodePatient as any).reg_number || newEpisodePatient.registrationId,
-        date: new Date().toISOString().split("T")[0],
+        date: getClinicLocalDate(),
         consultationFee: consultCharge,
         iopaFee: iopaCharge,
         treatmentsTotal: treatCharge,
@@ -640,7 +641,7 @@ export function RegistrationPage() {
       patientId: patient.id,
       patientName: patient.name,
       registrationId: (patient as any).reg_number || patient.registrationId,
-      date: new Date().toISOString().split("T")[0],
+      date: getClinicLocalDate(),
       isoDate: new Date().toISOString(),
       amount,
       modeOfPayment: mode,
@@ -662,7 +663,7 @@ export function RegistrationPage() {
         patientId: patient.id,
         patientName: patient.name,
         registrationId: (patient as any).reg_number || patient.registrationId,
-        date: new Date().toISOString().split("T")[0],
+        date: getClinicLocalDate(),
         consultationFee: (patient as any).consultationFee || 200,
         iopaFee: (patient as any).iopaCharges || 0,
         treatmentsTotal: (patient as any).treatmentCharges || 0,
@@ -842,7 +843,7 @@ export function RegistrationPage() {
         patientId: patId,
         patientName: patientRecord.name,
         registrationId: nextRegId,
-        date: new Date().toISOString().split("T")[0],
+        date: getClinicLocalDate(),
         isoDate: new Date().toISOString(),
         amount: consultFee,
         modeOfPayment: "Cash",
@@ -879,7 +880,7 @@ export function RegistrationPage() {
           patientId: patId,
           patientName: patientRecord.name,
           registrationId: nextRegId,
-          date: new Date().toISOString().split("T")[0],
+          date: getClinicLocalDate(),
           consultationFee: consultFee,
           iopaFee: iopaTotal,
           treatmentsTotal: treatCharges,
@@ -2464,7 +2465,7 @@ export function RegistrationPage() {
                   age: activePatientForRegSlip.age,
                   gender: activePatientForRegSlip.gender,
                 }}
-                issueDate={activePatientForRegSlip.createdAt ? activePatientForRegSlip.createdAt.split("T")[0] : new Date().toISOString().split("T")[0]}
+                issueDate={activePatientForRegSlip.createdAt ? activePatientForRegSlip.createdAt.split("T")[0] : getClinicLocalDate()}
               >
                 <div className="space-y-4 pt-2 text-xs text-slate-900">
                   <div className="py-1 border-y border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px]">

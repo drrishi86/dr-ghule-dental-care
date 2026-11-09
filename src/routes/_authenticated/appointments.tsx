@@ -53,6 +53,7 @@ import { supabase } from "@/lib/supabase";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { FollowUpModal } from "@/components/FollowUpModal";
 import { UniversalWhatsAppHub, directLaunchClinicWhatsApp } from "@/components/UniversalWhatsAppHub";
+import { getClinicLocalDate } from "@/lib/clinicalDecisionRules";
 
 export const Route = createFileRoute("/_authenticated/appointments")({
   component: AppointmentsPage,
@@ -139,7 +140,7 @@ export function AppointmentsPage() {
   const [activeTab, setActiveTab] = useState<"calendar" | "recallHub">("calendar");
   const [calendarView, setCalendarView] = useState<"daily" | "weekly" | "monthly">("weekly");
   const [selectedDate, setSelectedDate] = useState<string>(
-    new Date().toISOString().split("T")[0]
+    getClinicLocalDate()
   );
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
@@ -215,7 +216,7 @@ export function AppointmentsPage() {
 
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
   const [patientSearchTerm, setPatientSearchTerm] = useState("");
-  const [bookDate, setBookDate] = useState(new Date().toISOString().split("T")[0]);
+  const [bookDate, setBookDate] = useState(getClinicLocalDate());
   const [bookTimeSlots, setBookTimeSlots] = useState<string[]>([]);
   const [bookVisitType, setBookVisitType] = useState("Consultation / Check-up");
   const [bookDoctor, setBookDoctor] = useState(DOCTOR_OPTIONS[0]);
@@ -224,8 +225,8 @@ export function AppointmentsPage() {
   const [targetRescheduleApp, setTargetRescheduleApp] = useState<AppointmentItem | null>(null);
   const [rescheduleSearchTerm, setRescheduleSearchTerm] = useState("");
 
-  const [blockFromDate, setBlockFromDate] = useState(new Date().toISOString().split("T")[0]);
-  const [blockToDate, setBlockToDate] = useState(new Date().toISOString().split("T")[0]);
+  const [blockFromDate, setBlockFromDate] = useState(getClinicLocalDate());
+  const [blockToDate, setBlockToDate] = useState(getClinicLocalDate());
   const [blockReason, setBlockReason] = useState("");
 
   const [searchFilter, setSearchFilter] = useState("");
@@ -340,7 +341,7 @@ export function AppointmentsPage() {
     } else {
       cur.setDate(cur.getDate() + (direction === "next" ? 1 : -1));
     }
-    setSelectedDate(cur.toISOString().split("T")[0]);
+    setSelectedDate(getClinicLocalDate(cur));
   };
 
   useEffect(() => {
@@ -672,7 +673,7 @@ export function AppointmentsPage() {
     for (let i = 0; i < 7; i++) {
       const d = new Date(monday);
       d.setDate(monday.getDate() + i);
-      week.push(d.toISOString().split("T")[0]);
+      week.push(getClinicLocalDate(d));
     }
     return week;
   };
@@ -736,7 +737,7 @@ export function AppointmentsPage() {
   const afternoonSlots = TIME_SLOTS_30MIN.filter((s) => s.includes("PM") && (s.startsWith("12:") || parseInt(s) <= 3));
   const eveningSlots = TIME_SLOTS_30MIN.filter((s) => s.includes("PM") && parseInt(s) >= 4 && parseInt(s) <= 8);
 
-  const todayStrIso = new Date().toISOString().split("T")[0];
+  const todayStrIso = getClinicLocalDate();
 
   const harvestedRecalls: AutomatedRecallRecord[] = useMemo(() => {
     const list: AutomatedRecallRecord[] = [];
@@ -842,7 +843,7 @@ export function AppointmentsPage() {
   const upcomingWeekRecalls = useMemo(() => {
     const next7Days = new Date();
     next7Days.setDate(next7Days.getDate() + 7);
-    const next7DaysIso = next7Days.toISOString().split("T")[0];
+    const next7DaysIso = getClinicLocalDate(next7Days);
     return harvestedRecalls.filter(
       (r) => r.dueDate > todayStrIso && r.dueDate <= next7DaysIso && r.status === "Pending"
     );
@@ -1025,7 +1026,7 @@ export function AppointmentsPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setSelectedDate(new Date().toISOString().split("T")[0])}
+                onClick={() => setSelectedDate(getClinicLocalDate())}
                 className="rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs cursor-pointer"
               >
                 Today
@@ -1240,7 +1241,7 @@ export function AppointmentsPage() {
                   const d = new Date(dateStr);
                   const dayName = d.toLocaleDateString("en-US", { weekday: "short" });
                   const dayNum = d.getDate();
-                  const isToday = dateStr === new Date().toISOString().split("T")[0];
+                  const isToday = dateStr === getClinicLocalDate();
                   const blocked = isDateBlocked(dateStr);
                   const dayApps = filteredAppointments.filter(
                     (a) => a.date === dateStr && a.status !== "Cancelled"
@@ -1413,7 +1414,7 @@ export function AppointmentsPage() {
                   const dayApps = filteredAppointments.filter(
                     (a) => a.date === cell.dateStr && a.status !== "Cancelled"
                   );
-                  const isToday = cell.dateStr === new Date().toISOString().split("T")[0];
+                  const isToday = cell.dateStr === getClinicLocalDate();
                   return (
                     <div
                       key={cell.dateStr}
@@ -1708,7 +1709,7 @@ export function AppointmentsPage() {
                 <label className="block font-bold mb-1">Appointment Date *</label>
                 <input
                   type="date"
-                  min={new Date().toISOString().split("T")[0]}
+                  min={getClinicLocalDate()}
                   value={bookDate}
                   onChange={(e) => setBookDate(e.target.value)}
                   className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-mono font-bold text-primary"
@@ -1964,7 +1965,7 @@ export function AppointmentsPage() {
                     <label className="block font-bold mb-1">New Appointment Date *</label>
                     <input
                       type="date"
-                      min={new Date().toISOString().split("T")[0]}
+                      min={getClinicLocalDate()}
                       value={bookDate}
                       onChange={(e) => setBookDate(e.target.value)}
                       className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-amber-500 font-mono font-bold text-slate-900"

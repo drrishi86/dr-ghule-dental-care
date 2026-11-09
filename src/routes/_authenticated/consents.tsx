@@ -33,6 +33,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { UniversalWhatsAppHub, directLaunchClinicWhatsApp } from "@/components/UniversalWhatsAppHub";
+import { getClinicLocalDate } from "@/lib/clinicalDecisionRules";
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import { detectRequiredConsentForms, CONSENT_TEMPLATES, ConsentTemplateItem } from "@/lib/consentTemplates";
 
@@ -346,7 +347,7 @@ export function ConsentsPage() {
             patientId: c.patient_id || c.patientId || "",
             patientName: c.patient_name || c.patientName || "",
             registrationId: c.registration_id || c.registrationId || "—",
-            date: c.date || (c.created_at ? c.created_at.split("T")[0] : new Date().toISOString().split("T")[0]),
+            date: c.date || (c.created_at ? c.created_at.split("T")[0] : getClinicLocalDate()),
             procedureName: c.procedure_name || c.procedureName || "",
             pdfFileName: c.pdf_file_name || c.pdfFileName || "",
             signatureData: c.signature_data || c.signatureData || "",

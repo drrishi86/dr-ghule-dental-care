@@ -23,6 +23,7 @@ import {
   syncLabOrdersFromCloud,
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { getClinicLocalDate } from "@/lib/clinicalDecisionRules";
 
 export const Route = createFileRoute("/_authenticated/patient-dossier")({
   component: PatientDossierPage,
@@ -1119,7 +1120,7 @@ export default function PatientDossierPage() {
                   age: selectedPatient.age,
                   gender: selectedPatient.gender,
                 }}
-                issueDate={new Date().toISOString().split("T")[0]}
+                issueDate={getClinicLocalDate()}
                 episodeId={undefined}
               >
                 <div className="space-y-4 pt-2">

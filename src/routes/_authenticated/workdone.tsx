@@ -29,6 +29,7 @@ import { ToothSelectorModal } from "@/components/ToothSelectorModal";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { UniversalWhatsAppHub, directLaunchClinicWhatsApp } from "@/components/UniversalWhatsAppHub";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { getClinicLocalDate } from "@/lib/clinicalDecisionRules";
 
 // ------------------------------------------------------------------
 // 1. SSR BYPASS WRAPPER
@@ -1039,7 +1040,7 @@ function WorkdoneClientOnly() {
     
     const d = new Date(); 
     d.setDate(d.getDate() + 4); 
-    const expDate = d.toISOString().split("T")[0];
+    const expDate = getClinicLocalDate(d);
 
     setLabOrderRows([{ 
       _tempId: Date.now().toString(), 
@@ -1569,7 +1570,7 @@ function WorkdoneClientOnly() {
           const validDate = isNaN(extDate.getTime()) ? new Date() : extDate;
           const recallDateObj = new Date(validDate);
           recallDateObj.setDate(recallDateObj.getDate() + 75);
-          const autoRecallDate = recallDateObj.toISOString().split("T")[0];
+          const autoRecallDate = getClinicLocalDate(recallDateObj);
           const autoApptId = `appt_rehab_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
           const prostheticAppt: AppointmentRecord = {
             id: autoApptId, patientId: pat.id, patientName: pat.name, registrationId: pat.registrationId, date: autoRecallDate, timeSlot: "10:30 AM", visitType: "Prosthetic Recall (60-90D)", status: "Scheduled", notes: `Auto-scheduled post-extraction review for tooth #${newRecord.toothNo || "site"}. Bone remodeling check for Dental Implant / Fixed Bridge / Denture.`,
@@ -3430,7 +3431,7 @@ function WorkdoneClientOnly() {
 
                         const d = new Date();
                         d.setDate(d.getDate() + 4);
-                        const expDate = d.toISOString().split("T")[0];
+                        const expDate = getClinicLocalDate(d);
 
                         // ३. डिटेक्ट झालेल्या दातांचे रो तयार करणे
                         const generatedLabRows: DraftLabOrder[] = detectedLabRows.map((r, idx) => {

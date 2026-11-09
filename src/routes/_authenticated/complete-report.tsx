@@ -53,6 +53,7 @@ import {
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { UniversalWhatsAppHub, directLaunchClinicWhatsApp } from "@/components/UniversalWhatsAppHub";
+import { getClinicLocalDate } from "@/lib/clinicalDecisionRules";
 
 export const Route = createFileRoute("/_authenticated/complete-report")({
   component: CompleteReportPage,
@@ -780,7 +781,7 @@ ${liveDossierUrl}`;
                     age: viewingPatient.age,
                     gender: viewingPatient.gender,
                   }}
-                  issueDate={new Date().toISOString().split("T")[0]}
+                  issueDate={getClinicLocalDate()}
                   episodeId={undefined} // 🌟 SQA FIX: Removed UUID Case ID from Complete Report print header
                 />
                 {/* Standardized 2-Line Header Matching All Modules */}

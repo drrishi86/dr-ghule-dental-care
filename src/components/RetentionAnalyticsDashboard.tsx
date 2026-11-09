@@ -10,6 +10,7 @@ import {
   Loader2
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { getClinicLocalDate } from "@/lib/clinicalDecisionRules";
 
 interface DropoutPatient {
   id: string;
@@ -42,7 +43,7 @@ export function RetentionAnalyticsDashboard() {
       const { data: appts, error: apptError } = await supabase
         .from("appointments")
         .select("patient_id, visit_type, date, status")
-        .gte("date", fortyFiveDaysAgo.toISOString().split("T")[0])
+        .gte("date", getClinicLocalDate(fortyFiveDaysAgo))
         .neq("status", "Cancelled");
 
       const { data: patients, error: patError } = await supabase

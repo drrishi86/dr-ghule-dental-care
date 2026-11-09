@@ -39,10 +39,10 @@ function PublicViewDossierPage() {
           return;
         }
 
-        // १. पेशंट प्रोफाईल सुप्राबेसवरून मिळवणे
+        // १. पेशंट प्रोफाईल सुप्राबेसवरून मिळवणे (PHI Data Minimization)
         const { data: patData, error: patErr } = await supabase
           .from("patients")
-          .select("*")
+          .select("id, name, registration_id, age, gender, mobile, created_at")
           .or(`id.eq.${patientId},registration_id.eq.${patientId}`)
           .maybeSingle();
 

@@ -57,10 +57,10 @@ function PublicViewPassbookPage() {
           return;
         }
 
-        // १. रुग्ण तपशील मिळवणे
+        // १. रुग्ण तपशील मिळवणे (PHI Data Minimization)
         const { data: patData } = await supabase
           .from("patients")
-          .select("*")
+          .select("id, name, registration_id, age, gender, mobile, created_at")
           .or(`id.eq.${patientId},registration_id.eq.${patientId}`)
           .maybeSingle();
 
@@ -83,7 +83,7 @@ function PublicViewPassbookPage() {
 
         setPatient(currentPt);
         const resolvedId = currentPt.id;
-        const regId = currentPt.registration_id || currentPt.registrationId;
+        const regId = currentPt.registration_id || (currentPt as any).registrationId;
 
         // २. सर्वात अलीकडील प्रिस्क्रिप्शन (Latest Prescription)
         try {
