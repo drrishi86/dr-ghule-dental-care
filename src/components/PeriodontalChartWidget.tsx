@@ -109,7 +109,7 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
           const isSevere = depth >= 6;
           const isModerate = depth >= 4 && depth < 6;
           return (
-            <td key={idx} className="p-1 border-r border-slate-200">
+            <td key={idx} className="p-1 border-r border-slate-200 text-center align-middle">
               <input
                 type="text"
                 inputMode="numeric"
@@ -117,7 +117,7 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
                 placeholder="—"
                 value={val}
                 onChange={(e) => handlePdUpdate(tooth, idx, e.target.value.replace(/\D/g, ""))}
-                className={`w-10 text-center text-xs font-mono font-bold py-1 rounded-md border outline-none transition-all ${
+                className={`w-8 mx-auto block text-center text-xs font-mono font-bold py-1 rounded-md border outline-none transition-all ${
                   isSevere
                     ? "bg-rose-600 text-white border-rose-700 shadow-2xs"
                     : isModerate
@@ -131,7 +131,7 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
           );
         })}
         {/* Gingival Recession (GM) & Auto CAL */}
-        <td className="p-1 text-center border-r border-slate-200 bg-slate-50/40">
+        <td className="p-1 text-center border-r border-slate-200 bg-slate-50/40 align-middle">
           <div className="flex items-center justify-center gap-1">
             <input
               type="text"
@@ -140,7 +140,7 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
               placeholder="0"
               value={tData.recession || ""}
               onChange={(e) => handleUpdate(tooth, "recession", e.target.value.replace(/\D/g, ""))}
-              className="w-9 text-center text-xs font-mono font-bold py-1 rounded-md border border-slate-200 bg-white outline-none focus:border-indigo-500"
+              className="w-8 mx-auto block text-center text-xs font-mono font-bold py-1 rounded-md border border-slate-200 bg-white outline-none focus:border-indigo-500"
               title="Gingival Recession (mm)"
             />
             {calVal > 0 && (
@@ -151,11 +151,11 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
           </div>
         </td>
         {/* Bleeding on Probing (BOP) */}
-        <td className="p-1 text-center border-r border-slate-200">
+        <td className="p-1 text-center border-r border-slate-200 align-middle">
           <button
             type="button"
             onClick={() => handleUpdate(tooth, "bop", !tData.bop)}
-            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+            className={`p-1.5 mx-auto block rounded-lg transition-colors cursor-pointer ${
               tData.bop
                 ? "bg-rose-600 text-white shadow-xs"
                 : "bg-slate-100 text-slate-400 hover:bg-rose-50 hover:text-rose-500 border border-slate-200"
@@ -166,12 +166,12 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
           </button>
         </td>
         {/* Glickman Furcation Involvement (Molars Only) */}
-        <td className="p-1 text-center border-r border-slate-200">
+        <td className="p-1 text-center border-r border-slate-200 align-middle">
           {isMolar ? (
             <select
               value={tData.furcation || ""}
               onChange={(e) => handleUpdate(tooth, "furcation", e.target.value)}
-              className={`w-14 text-[11px] font-bold border rounded-md py-1 px-1 outline-none cursor-pointer ${
+              className={`w-12 mx-auto block text-center text-[10px] font-bold border rounded-md py-1 px-0.5 outline-none cursor-pointer ${
                 tData.furcation ? "bg-purple-50 text-purple-900 border-purple-300" : "bg-white border-slate-200 text-slate-600"
               }`}
               title="Glickman Furcation Index (Molars)"
@@ -182,15 +182,15 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
               <option value="III">Gr III</option>
             </select>
           ) : (
-            <span className="text-slate-300 text-[10px]">—</span>
+            <span className="text-slate-300 text-[10px] block text-center">—</span>
           )}
         </td>
         {/* Miller's Tooth Mobility Index */}
-        <td className="p-1 text-center border-r border-slate-200">
+        <td className="p-1 text-center border-r border-slate-200 align-middle">
           <select
             value={tData.mobility || ""}
             onChange={(e) => handleUpdate(tooth, "mobility", e.target.value)}
-            className={`w-14 text-[11px] font-bold border rounded-md py-1 px-1 outline-none cursor-pointer ${
+            className={`w-12 mx-auto block text-center text-[10px] font-bold border rounded-md py-1 px-0.5 outline-none cursor-pointer ${
               tData.mobility ? "bg-amber-50 text-amber-900 border-amber-300" : "bg-white border-slate-200 text-slate-600"
             }`}
             title="Miller's Mobility Index"
@@ -331,22 +331,22 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
             </div>
           </div>
 
-          <div className="overflow-x-auto max-h-[380px] overflow-y-auto">
-            <table className="w-full text-left text-xs border-collapse">
+          <div className="overflow-x-auto max-h-[380px] overflow-y-auto flex justify-center bg-slate-50/20">
+            <table className="w-max text-left text-xs border-collapse">
               <thead className="bg-slate-100 text-[9.5px] uppercase font-extrabold text-slate-600 sticky top-0 z-10 shadow-2xs">
                 <tr>
                   <th className="p-2 w-12 text-center border-r border-slate-300">Tooth</th>
-                  <th className="p-2 text-center border-r border-slate-200" title="Mesio-Buccal Pocket Depth (mm)">MB</th>
-                  <th className="p-2 text-center border-r border-slate-200" title="Mid-Buccal Pocket Depth (mm)">B</th>
-                  <th className="p-2 text-center border-r border-slate-200" title="Disto-Buccal Pocket Depth (mm)">DB</th>
-                  <th className="p-2 text-center border-r border-slate-200" title="Mesio-Lingual/Palatal Pocket Depth (mm)">ML</th>
-                  <th className="p-2 text-center border-r border-slate-200" title="Mid-Lingual/Palatal Pocket Depth (mm)">L</th>
-                  <th className="p-2 text-center border-r border-slate-200" title="Disto-Lingual/Palatal Pocket Depth (mm)">DL</th>
-                  <th className="p-2 text-center border-r border-slate-200 w-24" title="Gingival Recession (mm) & Clinical Attachment Loss">Rec (CAL)</th>
-                  <th className="p-2 text-center border-r border-slate-200 w-12" title="Bleeding on Probing">BOP</th>
-                  <th className="p-2 text-center border-r border-slate-200 w-16" title="Glickman Furcation Involvement">Furc.</th>
-                  <th className="p-2 text-center border-r border-slate-200 w-16" title="Miller's Tooth Mobility">Mobil.</th>
-                  <th className="p-2 text-center w-24" title="AAP / EFP Classification Stage">AAP Stage</th>
+                  <th className="p-2 w-10 text-center border-r border-slate-200" title="Mesio-Buccal Pocket Depth (mm)">MB</th>
+                  <th className="p-2 w-10 text-center border-r border-slate-200" title="Mid-Buccal Pocket Depth (mm)">B</th>
+                  <th className="p-2 w-10 text-center border-r border-slate-200" title="Disto-Buccal Pocket Depth (mm)">DB</th>
+                  <th className="p-2 w-10 text-center border-r border-slate-200" title="Mesio-Lingual/Palatal Pocket Depth (mm)">ML</th>
+                  <th className="p-2 w-10 text-center border-r border-slate-200" title="Mid-Lingual/Palatal Pocket Depth (mm)">L</th>
+                  <th className="p-2 w-10 text-center border-r border-slate-200" title="Disto-Lingual/Palatal Pocket Depth (mm)">DL</th>
+                  <th className="p-2 w-20 text-center border-r border-slate-200" title="Gingival Recession (mm) & Clinical Attachment Loss">Rec (CAL)</th>
+                  <th className="p-2 w-10 text-center border-r border-slate-200" title="Bleeding on Probing">BOP</th>
+                  <th className="p-2 w-12 text-center border-r border-slate-200" title="Glickman Furcation Involvement">Furc.</th>
+                  <th className="p-2 w-12 text-center border-r border-slate-200" title="Miller's Tooth Mobility">Mobil.</th>
+                  <th className="p-2 w-20 text-center" title="AAP / EFP Classification Stage">Stage</th>
                 </tr>
               </thead>
               <tbody>{activeTeethList.map(renderToothRow)}</tbody>
