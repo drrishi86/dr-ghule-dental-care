@@ -312,7 +312,7 @@ function BillingClientOnly() {
   }[]>([]);
   const [showInstallmentPlanner, setShowInstallmentPlanner] = useState(false);
   const [installmentMode, setInstallmentMode] = useState<"stage_flexible" | "ortho_3rd_thu" | "ortho_3rd_sat" | "ortho_1st_thu" | "monthly_fixed">("stage_flexible");
-  const [installmentCountInput, setInstallmentCountInput] = useState<number>(3);
+  const [installmentCountInput, setInstallmentCountInput] = useState<number | "">(3);
   const [installmentAdvanceInput, setInstallmentAdvanceInput] = useState<number | "">("");
   const [activeInstallmentIdBeingPaid, setActiveInstallmentIdBeingPaid] = useState<string | null>(null);
 
@@ -2517,9 +2517,9 @@ function BillingClientOnly() {
                             type="number"
                             min={1}
                             max={36}
-                            value={installmentCountInput}
-                            onChange={(e) => setInstallmentCountInput(Math.max(1, Math.min(36, Number(e.target.value) || 1)))}
-                            className="w-full rounded border border-slate-300 px-1.5 py-1 text-[10.5px] font-mono font-bold text-center outline-none"
+                            value={installmentCountInput === 0 ? "" : installmentCountInput}
+                            onChange={(e) => setInstallmentCountInput(e.target.value === "" ? "" : Number(e.target.value))}
+                            className="w-full rounded border border-slate-300 px-1.5 py-1 text-[10.5px] font-mono font-bold text-center outline-none focus:border-indigo-500"
                           />
                         </div>
                         <div className="sm:col-span-2">
@@ -2608,7 +2608,7 @@ function BillingClientOnly() {
                                 className="w-full font-bold text-slate-800 border-b border-transparent focus:border-indigo-400 outline-none bg-transparent"
                               />
                             </div>
-                            <div className="col-span-3 flex items-center gap-1">
+                            <div className="col-span-3 flex flex-col gap-0.5">
                               <input
                                 type="date"
                                 value={inst.dueDate || ""}
@@ -2617,8 +2617,18 @@ function BillingClientOnly() {
                                   copy[idx] = { ...copy[idx], dueDate: e.target.value };
                                   setBillInstallments(copy);
                                 }}
-                                className="w-full font-mono text-[9.5px] text-slate-600 border rounded px-1 py-0.5 outline-none"
+                                className="w-full font-mono text-[9.5px] text-slate-600 border rounded px-1 py-0.5 outline-none focus:border-indigo-400"
                               />
+                              {(() => {
+                                if (inst.status === "Pending" && inst.dueDate) {
+                                  const d = new Date();
+                                  const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+                                  if (inst.dueDate < todayStr) {
+                                    return <span className="px-1 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 text-[8px] font-black animate-pulse uppercase tracking-wider w-full text-center">Overdue</span>;
+                                  }
+                                }
+                                return null;
+                              })()}
                             </div>
                             <div className="col-span-2 text-right">
                               <input
