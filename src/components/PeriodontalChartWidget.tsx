@@ -74,13 +74,13 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
 
   const renderTransposedTable = (title: string, teeth: number[]) => {
     return (
-      <div className="rounded-xl border border-slate-200 overflow-hidden bg-white animate-in fade-in w-full mt-3">
-        <div className="bg-slate-50 border-b border-slate-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div className="rounded-xl border border-slate-200 overflow-hidden bg-white animate-in fade-in w-full mt-3 shadow-sm">
+        <div className="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="font-extrabold text-xs text-indigo-950 uppercase tracking-wider">
+            <span className="font-extrabold text-sm text-indigo-950 uppercase tracking-wider">
               {title}
             </span>
-            <span className="text-[10px] text-slate-500 font-semibold hidden sm:inline-block">
+            <span className="text-[10px] text-slate-500 font-semibold hidden sm:inline-block bg-white px-2 py-1 rounded-md border border-slate-200">
               (1-3mm: Normal | 4-5mm: Stage I/II | ≥6mm: Stage III/IV)
             </span>
           </div>
@@ -88,41 +88,53 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
             <button
               type="button"
               onClick={() => handleQuickFillNormal(teeth)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 text-[10px] font-extrabold cursor-pointer shadow-2xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 text-[11px] font-extrabold cursor-pointer shadow-2xs"
             >
-              <Sparkles className="size-3 text-emerald-600" />
+              <Sparkles className="size-3.5 text-emerald-600" />
               <span>⚡ Fill Normal (2mm)</span>
             </button>
             <button
               type="button"
               onClick={() => handleClearArch(teeth)}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white text-rose-600 border border-rose-200 hover:bg-rose-50 text-[10px] font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-rose-600 border border-rose-200 hover:bg-rose-50 text-[11px] font-bold cursor-pointer shadow-2xs"
             >
-              <RotateCcw className="size-3" />
+              <RotateCcw className="size-3.5" />
               <span>Clear Arch</span>
             </button>
           </div>
         </div>
 
-        {/* Transposed Grid (Teeth = Columns, Parameters = Rows) */}
-        <div className="overflow-x-auto flex justify-start sm:justify-center bg-slate-50/30 p-2">
-          <table className="w-max text-center text-xs border-collapse border border-slate-300">
-            <thead className="bg-slate-100 text-[11px] font-extrabold text-indigo-900 border-b-2 border-slate-300">
+        {/* Transposed Grid (Teeth = Columns, Parameters = Rows) - Expanded with full names */}
+        <div className="overflow-x-auto flex justify-start sm:justify-center bg-slate-50/50 p-3 sm:p-5">
+          <table className="w-max text-center text-xs border-collapse border border-slate-300 shadow-sm bg-white">
+            <thead className="bg-slate-100 text-[12px] font-extrabold text-indigo-950 border-b-2 border-slate-300">
               <tr>
-                <th className="p-2 w-20 border-r border-slate-300 text-left bg-slate-200/50 uppercase tracking-wider text-[9px]">Tooth →<br/>Parameter ↓</th>
+                <th className="p-2.5 min-w-[240px] border-r border-slate-300 text-left bg-slate-200/70 uppercase tracking-wider text-[10px] align-middle">
+                  <div className="flex flex-col">
+                    <span className="text-slate-500">Tooth Number →</span>
+                    <span className="text-indigo-800">Clinical Parameter ↓</span>
+                  </div>
+                </th>
                 {teeth.map(t => (
-                  <th key={t} className="p-1.5 w-10 text-center border-r border-slate-300 font-mono last:border-r-0">
+                  <th key={t} className="p-2.5 w-14 sm:w-16 text-center border-r border-slate-300 font-mono text-xs sm:text-sm font-black last:border-r-0 bg-indigo-50/40">
                     #{t}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody className="bg-white">
-              {/* Pocket Depths (MB, B, DB, ML, L, DL) */}
-              {["MB", "B", "DB", "ML", "L", "DL"].map((pdLabel, pdIdx) => (
-                <tr key={pdLabel} className="border-b border-slate-200 hover:bg-slate-50/50">
-                  <td className="p-1.5 border-r border-slate-300 font-extrabold text-[10px] text-slate-700 text-left bg-slate-50/50">
-                    {pdLabel} (mm)
+              {/* Pocket Depths */}
+              {[
+                { label: "Mesio-Buccal (MB) Pocket Depth", key: "MB" },
+                { label: "Mid-Buccal (B) Pocket Depth", key: "B" },
+                { label: "Disto-Buccal (DB) Pocket Depth", key: "DB" },
+                { label: "Mesio-Lingual (ML) Pocket Depth", key: "ML" },
+                { label: "Mid-Lingual (L) Pocket Depth", key: "L" },
+                { label: "Disto-Lingual (DL) Pocket Depth", key: "DL" },
+              ].map((pdItem, pdIdx) => (
+                <tr key={pdItem.key} className="border-b border-slate-200 hover:bg-slate-50/50 transition-colors">
+                  <td className="p-2.5 border-r border-slate-300 font-extrabold text-[11px] text-slate-700 text-left bg-slate-50/50">
+                    {pdItem.label} <span className="text-slate-400 font-mono font-medium ml-1">(mm)</span>
                   </td>
                   {teeth.map(t => {
                     const tData = getTData(t);
@@ -131,7 +143,7 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
                     const isSevere = depth >= 6;
                     const isModerate = depth >= 4 && depth < 6;
                     return (
-                      <td key={t} className="p-1 border-r border-slate-200 last:border-r-0 align-middle">
+                      <td key={t} className="p-1.5 border-r border-slate-200 last:border-r-0 align-middle">
                         <input
                           type="text"
                           inputMode="numeric"
@@ -139,14 +151,14 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
                           placeholder="—"
                           value={val}
                           onChange={(e) => handlePdUpdate(t, pdIdx, e.target.value.replace(/\D/g, ""))}
-                          className={`w-7 mx-auto block text-center text-[11px] font-mono font-bold py-1 rounded border outline-none transition-all ${
+                          className={`w-9 sm:w-11 mx-auto block text-center text-xs font-mono font-bold py-1.5 rounded-md border outline-none transition-all ${
                             isSevere
                               ? "bg-rose-600 text-white border-rose-700 shadow-2xs"
                               : isModerate
                               ? "bg-amber-100 text-amber-950 border-amber-400"
                               : val
                               ? "bg-emerald-50/70 text-emerald-950 border-emerald-300"
-                              : "bg-white border-transparent hover:border-slate-300 text-slate-800 focus:border-indigo-500"
+                              : "bg-white border-slate-200 hover:border-slate-300 text-slate-800 focus:border-indigo-500"
                           }`}
                         />
                       </td>
@@ -155,10 +167,11 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
                 </tr>
               ))}
 
-              {/* REC (CAL) Row */}
-              <tr className="border-b-2 border-slate-300 hover:bg-slate-50">
-                <td className="p-1.5 border-r border-slate-300 font-extrabold text-[10px] text-slate-700 text-left bg-slate-100/70">
-                  REC (CAL)
+              {/* REC & CAL Row */}
+              <tr className="border-b-2 border-slate-300 hover:bg-slate-50 transition-colors">
+                <td className="p-2.5 border-r border-slate-300 font-extrabold text-[11px] text-slate-700 text-left bg-slate-100/70">
+                  <span className="block text-slate-900">Gingival Recession (REC)</span>
+                  <span className="block text-[9.5px] text-slate-500 mt-0.5">&amp; Clinical Attachment Loss (CAL)</span>
                 </td>
                 {teeth.map(t => {
                   const tData = getTData(t);
@@ -167,8 +180,8 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
                   const recVal = Number(tData.recession) || 0;
                   const calVal = maxDepth > 0 ? maxDepth + recVal : 0;
                   return (
-                    <td key={t} className="p-1 border-r border-slate-200 last:border-r-0 align-middle bg-slate-50/40">
-                      <div className="flex flex-col items-center justify-center gap-0.5">
+                    <td key={t} className="p-1.5 border-r border-slate-200 last:border-r-0 align-middle bg-slate-50/40">
+                      <div className="flex flex-col items-center justify-center gap-1">
                         <input
                           type="text"
                           inputMode="numeric"
@@ -176,15 +189,15 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
                           placeholder="0"
                           value={tData.recession || ""}
                           onChange={(e) => handleUpdate(t, "recession", e.target.value.replace(/\D/g, ""))}
-                          className="w-7 text-center text-[10px] font-mono font-bold py-0.5 rounded border border-slate-200 bg-white outline-none focus:border-indigo-500"
-                          title="Gingival Recession (mm)"
+                          className="w-9 sm:w-11 text-center text-[11px] font-mono font-bold py-1 rounded border border-slate-300 bg-white outline-none focus:border-indigo-500 shadow-inner"
+                          title="Gingival Recession in mm"
                         />
                         {calVal > 0 ? (
-                          <span className="text-[8.5px] font-mono font-bold text-slate-500" title={`Clinical Attachment Loss: ${calVal}mm`}>
-                            C:{calVal}
+                          <span className="text-[9.5px] font-mono font-bold text-slate-600 bg-slate-200 px-1 rounded-sm" title={`Clinical Attachment Loss: ${calVal}mm`}>
+                            CAL: {calVal}
                           </span>
                         ) : (
-                          <span className="text-[8.5px] text-transparent select-none">C:0</span>
+                          <span className="text-[9.5px] text-transparent select-none">CAL: 0</span>
                         )}
                       </div>
                     </td>
@@ -193,25 +206,25 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
               </tr>
 
               {/* BOP Row */}
-              <tr className="border-b border-slate-200 hover:bg-slate-50">
-                <td className="p-1.5 border-r border-slate-300 font-extrabold text-[10px] text-slate-700 text-left bg-slate-50/50">
-                  BOP
+              <tr className="border-b border-slate-200 hover:bg-slate-50 transition-colors">
+                <td className="p-2.5 border-r border-slate-300 font-extrabold text-[11px] text-slate-700 text-left bg-slate-50/50">
+                  Bleeding on Probing (BOP)
                 </td>
                 {teeth.map(t => {
                   const tData = getTData(t);
                   return (
-                    <td key={t} className="p-1 border-r border-slate-200 last:border-r-0 align-middle">
+                    <td key={t} className="p-1.5 border-r border-slate-200 last:border-r-0 align-middle">
                       <button
                         type="button"
                         onClick={() => handleUpdate(t, "bop", !tData.bop)}
-                        className={`p-1 mx-auto block rounded transition-colors cursor-pointer ${
+                        className={`p-1.5 sm:p-2 mx-auto block rounded-lg transition-colors cursor-pointer border ${
                           tData.bop
-                            ? "bg-rose-600 text-white shadow-xs"
-                            : "bg-slate-100 text-slate-300 hover:bg-rose-50 hover:text-rose-500"
+                            ? "bg-rose-600 text-white border-rose-700 shadow-xs"
+                            : "bg-slate-100 text-slate-400 border-slate-200 hover:bg-rose-50 hover:text-rose-500 hover:border-rose-200"
                         }`}
                         title="Bleeding on Probing"
                       >
-                        <Droplet className="size-3" />
+                        <Droplet className="size-4" />
                       </button>
                     </td>
                   );
@@ -219,21 +232,21 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
               </tr>
 
               {/* Furcation Row */}
-              <tr className="border-b border-slate-200 hover:bg-slate-50">
-                <td className="p-1.5 border-r border-slate-300 font-extrabold text-[10px] text-slate-700 text-left bg-slate-50/50">
-                  Furc.
+              <tr className="border-b border-slate-200 hover:bg-slate-50 transition-colors">
+                <td className="p-2.5 border-r border-slate-300 font-extrabold text-[11px] text-slate-700 text-left bg-slate-50/50">
+                  Glickman Furcation (Molars)
                 </td>
                 {teeth.map(t => {
                   const tData = getTData(t);
                   const isMolar = MOLAR_TEETH.includes(t);
                   return (
-                    <td key={t} className="p-1 border-r border-slate-200 last:border-r-0 align-middle">
+                    <td key={t} className="p-1.5 border-r border-slate-200 last:border-r-0 align-middle">
                       {isMolar ? (
                         <select
                           value={tData.furcation || ""}
                           onChange={(e) => handleUpdate(t, "furcation", e.target.value)}
-                          className={`w-9 mx-auto block text-center text-[9px] font-bold border rounded py-0.5 px-0 outline-none cursor-pointer ${
-                            tData.furcation ? "bg-purple-50 text-purple-900 border-purple-300" : "bg-white border-slate-200 text-slate-400"
+                          className={`w-10 sm:w-12 mx-auto block text-center text-[10px] sm:text-[11px] font-bold border rounded py-1 px-0.5 outline-none cursor-pointer ${
+                            tData.furcation ? "bg-purple-50 text-purple-900 border-purple-300" : "bg-white border-slate-300 text-slate-500 focus:border-indigo-500"
                           }`}
                         >
                           <option value="">0</option>
@@ -242,7 +255,7 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
                           <option value="III">III</option>
                         </select>
                       ) : (
-                        <span className="text-slate-200 text-[10px] block text-center">—</span>
+                        <span className="text-slate-300 text-[11px] block text-center">—</span>
                       )}
                     </td>
                   );
@@ -250,19 +263,19 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
               </tr>
 
               {/* Mobility Row */}
-              <tr className="border-b border-slate-200 hover:bg-slate-50">
-                <td className="p-1.5 border-r border-slate-300 font-extrabold text-[10px] text-slate-700 text-left bg-slate-50/50">
-                  Mobil.
+              <tr className="border-b border-slate-200 hover:bg-slate-50 transition-colors">
+                <td className="p-2.5 border-r border-slate-300 font-extrabold text-[11px] text-slate-700 text-left bg-slate-50/50">
+                  Miller's Tooth Mobility
                 </td>
                 {teeth.map(t => {
                   const tData = getTData(t);
                   return (
-                    <td key={t} className="p-1 border-r border-slate-200 last:border-r-0 align-middle">
+                    <td key={t} className="p-1.5 border-r border-slate-200 last:border-r-0 align-middle">
                       <select
                         value={tData.mobility || ""}
                         onChange={(e) => handleUpdate(t, "mobility", e.target.value)}
-                        className={`w-9 mx-auto block text-center text-[9px] font-bold border rounded py-0.5 px-0 outline-none cursor-pointer ${
-                          tData.mobility ? "bg-amber-50 text-amber-900 border-amber-300" : "bg-white border-slate-200 text-slate-400"
+                        className={`w-10 sm:w-12 mx-auto block text-center text-[10px] sm:text-[11px] font-bold border rounded py-1 px-0.5 outline-none cursor-pointer ${
+                          tData.mobility ? "bg-amber-50 text-amber-900 border-amber-300" : "bg-white border-slate-300 text-slate-500 focus:border-indigo-500"
                         }`}
                       >
                         <option value="">0</option>
@@ -276,39 +289,39 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
               </tr>
 
               {/* AAP Stage Row */}
-              <tr className="hover:bg-slate-50">
-                <td className="p-1.5 border-r border-slate-300 font-extrabold text-[10px] text-slate-700 text-left bg-slate-100/70">
-                  Stage
+              <tr className="hover:bg-slate-50 transition-colors">
+                <td className="p-2.5 border-r border-slate-300 font-extrabold text-[11px] text-slate-700 text-left bg-slate-100/70">
+                  AAP / EFP Perio Stage
                 </td>
                 {teeth.map(t => {
                   const tData = getTData(t);
                   const pds = Array.isArray(tData.pd) ? tData.pd : ["", "", "", "", "", ""];
                   const maxDepth = Math.max(0, ...pds.map((v: string) => Number(v) || 0));
                   
-                  let stageBadge: React.ReactNode = <span className="text-slate-300 text-[9px] block text-center">—</span>;
+                  let stageBadge: React.ReactNode = <span className="text-slate-300 text-[11px] block text-center">—</span>;
                   
                   if (maxDepth >= 6 || tData.mobility === "II" || tData.mobility === "III" || tData.furcation === "II" || tData.furcation === "III") {
                     stageBadge = (
-                      <span className="px-1 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 font-extrabold text-[8px] block text-center mx-auto" title="AAP Stage III/IV Severe">
+                      <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 font-extrabold text-[9px] block text-center mx-auto shadow-2xs" title="AAP Stage III/IV Severe">
                         III/IV
                       </span>
                     );
                   } else if (maxDepth >= 4 || tData.mobility === "I" || tData.furcation === "I") {
                     stageBadge = (
-                      <span className="px-1 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-extrabold text-[8px] block text-center mx-auto" title="AAP Stage I/II Mild-Moderate">
+                      <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-extrabold text-[9px] block text-center mx-auto shadow-2xs" title="AAP Stage I/II Mild-Moderate">
                         I/II
                       </span>
                     );
                   } else if (maxDepth > 0) {
                     stageBadge = (
-                      <span className="px-1 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[8px] block text-center mx-auto">
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[9px] block text-center mx-auto shadow-2xs">
                         Norm
                       </span>
                     );
                   }
 
                   return (
-                    <td key={t} className="p-1 border-r border-slate-200 last:border-r-0 align-middle bg-slate-50/40">
+                    <td key={t} className="p-1.5 border-r border-slate-200 last:border-r-0 align-middle bg-slate-50/40">
                       {stageBadge}
                     </td>
                   );
