@@ -63,6 +63,7 @@ import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 import { ModblOdontogramView } from "@/components/ModblOdontogramView";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { PeriodontalChartWidget } from "@/components/PeriodontalChartWidget";
 
 export const Route = createFileRoute("/_authenticated/clinical-records")({
   component: ClinicalRecordsWrapper,
@@ -519,6 +520,7 @@ function ClinicalRecordsClientOnly() {
   const [diagnosisInput, setDiagnosisInput] = useState("");
   const [prognosisData, setPrognosisData] = useState<Record<string, any>>({});
   const [clinicalNotes, setClinicalNotes] = useState("");
+  const [periodontalChartData, setPeriodontalChartData] = useState<Record<string, any>>({});
 
   // लोकल स्टोरेज ऑटो-सिंक इफेक्ट्स
   useEffect(() => { localStorage.setItem(CC_PILLS_STORAGE_KEY, JSON.stringify(ccPills)); }, [ccPills]);
@@ -1103,6 +1105,7 @@ function ClinicalRecordsClientOnly() {
       }
       setPeriodontalNotes(rec.periodontalStatus || "");
       setOcclusionNotes(rec.occlusion || "");
+      setPeriodontalChartData(rec.periodontalChartData || {});
       setOrthodonticFindings(Array.isArray(rec.orthodonticFindings) ? rec.orthodonticFindings : []);
       setDiagnosisList(Array.isArray(rec.diagnosis) ? rec.diagnosis : []);
       const loadedProg: Record<string, any> = {};
@@ -1244,6 +1247,7 @@ function ClinicalRecordsClientOnly() {
       setVitals({ heartRate: "", pulse: "", bloodPressure: "", respiratoryRate: "" });
       setPeriodontalNotes("");
       setOcclusionNotes("");
+      setPeriodontalChartData({});
       setOrthodonticFindings([]);
       setOtherOrthoFinding("");
       setDiagnosisList([]);
@@ -1351,6 +1355,7 @@ function ClinicalRecordsClientOnly() {
       occlusion: occlusionNotes.trim(),
       orthodonticFindings: allOrthoFindings,
       diagnosis: Array.isArray(diagnosisList) ? diagnosisList : [],
+      periodontalChartData: periodontalChartData || {},
       prognosis: Object.entries(prognosisData || {}).map(([key, val]) => {
         let toothNo = "Full Mouth";
         let category = key;
@@ -3746,6 +3751,12 @@ function ClinicalRecordsClientOnly() {
               {/* TAB 4: PERIO & ORTHO (WITH 1-CLICK INTERACTIVE PILLS) */}
               {examActiveTab === "perio" && (
                 <div className="space-y-4 pt-1">
+                  
+                  {/* 🌟 NEW 6-POINT PERIODONTAL VISUAL CHARTING */}
+                  <PeriodontalChartWidget 
+                    chartData={periodontalChartData} 
+                    setChartData={setPeriodontalChartData} 
+                  />
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
                     <div className="space-y-4 flex flex-col justify-between">
                       {/* Periodontal Status with 1-Click Interactive Pills */}

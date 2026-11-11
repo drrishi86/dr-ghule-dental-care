@@ -166,6 +166,7 @@ export interface ClinicalRecord {
   }[];
   recallPeriod?: string;
   clinicalNotes?: string;
+  periodontalChartData?: Record<string, any>;
 }
 
 export interface ReportRecord {
@@ -241,6 +242,7 @@ export interface TreatmentPlanRecord {
   finalTreatmentCost?: number;
   netTotal?: number;
   notes?: string;
+  installments?: { id: string; amount: number; dueDate: string; status: "Pending" | "Paid" }[];
 }
 
 export interface WorkdoneItem {
@@ -1679,6 +1681,7 @@ export async function syncClinicalRecordsFromCloud(): Promise<ClinicalRecord[]> 
         prognosis: d.prognosis || [],
         recallPeriod: d.recall_period || "",
         clinicalNotes: d.notes || "",
+        periodontalChartData: d.periodontal_chart_data || {},
       }));
       const deduped = dedupeById(formatted);
       saveLocalClinicalRecords(deduped);
@@ -1722,6 +1725,7 @@ export async function upsertClinicalRecordToCloud(record: ClinicalRecord): Promi
     prognosis: Array.isArray(record.prognosis) ? record.prognosis : [],
     recall_period: record.recallPeriod || "",
     notes: record.clinicalNotes || "",
+    periodontal_chart_data: record.periodontalChartData || {},
   };
 
   try {
