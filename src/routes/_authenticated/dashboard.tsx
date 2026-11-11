@@ -26,6 +26,8 @@ import {
   Cake,
   Gift,
   Printer,
+  TrendingUp,
+  LineChart,
 } from "lucide-react";
 import {
   syncPatientsFromCloud,
@@ -35,6 +37,7 @@ import {
   syncLabOrdersFromCloud,
   syncTreatmentPlansFromCloud,
   syncWorkdoneFromCloud,
+  syncConsultantPayoutsFromCloud,
   upsertAppointmentToCloud,
   upsertPatientToCloud,
   setActivePatientId,
@@ -45,6 +48,7 @@ import {
   LabOrderRecord,
   TreatmentPlanRecord,
   WorkdoneItem,
+  ConsultantPayoutRecord,
   getCurrentUserSession,
   exportAllClinicData,
   getLocalExpenses,
@@ -173,6 +177,7 @@ export function DashboardView() {
       return saved ? JSON.parse(saved) : [];
     } catch { return []; }
   });
+  const [consultantPayouts, setConsultantPayouts] = useState<ConsultantPayoutRecord[]>([]);
   const [checkInMap, setCheckInMap] = useState<Record<string, string>>(() => {
     if (typeof window === "undefined") return {};
     try {
@@ -183,7 +188,7 @@ export function DashboardView() {
 
   const fetchDashboardData = async () => {
     try {
-      const [pts, appts, cloudBills, cloudReceipts, cloudLabs, cloudPlans, cloudWork] = await Promise.all([
+      const [pts, appts, cloudBills, cloudReceipts, cloudLabs, cloudPlans, cloudWork, cloudPayouts] = await Promise.all([
         syncPatientsFromCloud(),
         syncAppointmentsFromCloud(),
         syncBillsFromCloud(),
@@ -191,6 +196,7 @@ export function DashboardView() {
         syncLabOrdersFromCloud().catch(() => []),
         syncTreatmentPlansFromCloud(),
         syncWorkdoneFromCloud(),
+        syncConsultantPayoutsFromCloud().catch(() => []),
       ]);
       if (pts && pts.length > 0) setPatients(pts);
       setAppointments(appts || []);
@@ -199,6 +205,7 @@ export function DashboardView() {
       if (cloudLabs && cloudLabs.length > 0) setLabOrders(cloudLabs);
       if (cloudPlans) setTreatmentPlans(cloudPlans);
       if (cloudWork) setWorkdoneList(cloudWork);
+      if (cloudPayouts && cloudPayouts.length > 0) setConsultantPayouts(cloudPayouts);
     } catch (e) {
       console.error("Dashboard data load error:", e);
     } finally {
@@ -1031,14 +1038,78 @@ export function DashboardView() {
           if (data.totalRev > maxGrossRev) {
             maxGrossRev = data.totalRev;
             highestGrossingTreatment = name;
-          }
-        });
-        const repeatPatients = patients.filter((p: any) => Number(p.clinicalExamCount || 0) > 1 || Number(p.totalVisits || 0) > 1).length;
-        const retentionRate = totalPatients > 0 ? Math.round((repeatPatients / totalPatients) * 100) : 0;
+      }
+    });
+    const repeatPatients = patients.filter((p: any) => Number(p.clinicalExamCount || 0) > 1 || Number(p.totalVisits || 0) > 1).length;
+    const retentionRate = totalPatients > 0 ? Math.round((repeatPatients / totalPatients) * 100) : 0;
 
-        return (
-          <div className="space-y-3.5 font-sans antialiased">
-            {/* ROW 1: COMBINED PATIENTS & DEMOGRAPHICS & WORKLOAD */}
+    // 🌟 ADVANCED ROI & PROFITABILITY CALCULATION
+    const grossRevenue = totalAllTimeCollections;
+    const operatingExpenses = expenses.reduce((sum, e) => {
+      if (String(e.status).toLowerCase() === "paid") {
+        return sum + (Number(e.amount) || 0);
+      }
+      return sum;
+    }, 0);
+    const labCosts = labOrders.reduce((sum, l) => sum + (Number(l.cost) || 0), 0);
+    const consultantCosts = consultantPayouts.reduce((sum, p) => sum + (Number(p.consultantFee) || 0), 0);
+    
+    const totalDeductions = operatingExpenses + labCosts + consultantCosts;
+    const netProfit = grossRevenue - totalDeductions;
+    const profitMargin = grossRevenue > 0 ? Math.round((netProfit / grossRevenue) * 100) : 0;
+
+    return (
+      <div className="space-y-3.5 font-sans antialiased">
+        
+        {/* 🌟 ADVANCED ROI & PROFITABILITY ANALYTICS PANEL */}
+        {!isReceptionist && (
+          <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-5 shadow-2xl border border-indigo-900/50 relative overflow-hidden mb-4">
+            <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
+              <TrendingUp className="size-32 text-white" />
+            </div>
+            <div className="relative z-10">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 border-b border-white/10 pb-3 gap-3">
+                <div>
+                  <h2 className="text-base sm:text-lg font-black text-white flex items-center gap-2">
+                    <LineChart className="size-5 text-indigo-400" />
+                    Advanced ROI & Profitability Analytics
+                  </h2>
+                  <p className="text-[11px] text-indigo-200 mt-1">
+                    Real-time Net Profit tracking after deducting operating expenses, lab bills, and consultant payouts.
+                  </p>
+                </div>
+                <span className="px-3.5 py-1.5 bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-black rounded-full flex items-center gap-1.5 shadow-inner w-fit">
+                  <Sparkles className="size-3.5" /> Net Profit Margin: {profitMargin}%
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <div className="bg-white/5 border border-white/10 rounded-2xl p-3 flex flex-col justify-between">
+                  <span className="text-[10px] font-bold text-indigo-300 uppercase tracking-wider">Gross Revenue</span>
+                  <span className="text-xl font-black text-white font-mono mt-1">₹{loading ? "..." : grossRevenue.toLocaleString("en-IN")}</span>
+                </div>
+                <div className="bg-rose-500/10 border border-rose-500/20 rounded-2xl p-3 flex flex-col justify-between">
+                  <span className="text-[10px] font-bold text-rose-300 uppercase tracking-wider">- Clinic Expenses</span>
+                  <span className="text-lg font-bold text-rose-200 font-mono mt-1">₹{loading ? "..." : operatingExpenses.toLocaleString("en-IN")}</span>
+                </div>
+                <div className="bg-rose-500/10 border border-rose-500/20 rounded-2xl p-3 flex flex-col justify-between">
+                  <span className="text-[10px] font-bold text-rose-300 uppercase tracking-wider">- Dental Lab Costs</span>
+                  <span className="text-lg font-bold text-rose-200 font-mono mt-1">₹{loading ? "..." : labCosts.toLocaleString("en-IN")}</span>
+                </div>
+                <div className="bg-rose-500/10 border border-rose-500/20 rounded-2xl p-3 flex flex-col justify-between">
+                  <span className="text-[10px] font-bold text-rose-300 uppercase tracking-wider">- Consultant Payouts</span>
+                  <span className="text-lg font-bold text-rose-200 font-mono mt-1">₹{loading ? "..." : consultantCosts.toLocaleString("en-IN")}</span>
+                </div>
+                <div className="bg-gradient-to-b from-emerald-500/20 to-emerald-600/30 border border-emerald-500/40 rounded-2xl p-3 flex flex-col justify-between shadow-inner">
+                  <span className="text-[10px] font-black text-emerald-300 uppercase tracking-wider">Net Profit (ROI)</span>
+                  <span className="text-2xl font-black text-emerald-400 font-mono mt-1 drop-shadow-md">₹{loading ? "..." : netProfit.toLocaleString("en-IN")}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ROW 1: COMBINED PATIENTS & DEMOGRAPHICS & WORKLOAD */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {/* Card 1: Total Patients (Old + New combined) */}
               <div className="bg-white rounded-2xl p-4 border border-sky-200/90 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between">

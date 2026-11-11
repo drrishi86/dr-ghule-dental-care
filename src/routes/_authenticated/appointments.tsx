@@ -451,7 +451,16 @@ export function AppointmentsPage() {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
     await upsertAppointmentToCloud(updated as any);
-    // 🌟 SQA FIX: Removed automatic WhatsApp popup on status change. User will trigger it manually via the dedicated Hub button.
+    
+    // 🌟 SMART WAITLIST TRIGGER (INTUITIVE SCHEDULING)
+    if (newStatus === "Cancelled") {
+      setTimeout(() => {
+        if (confirm(`स्मार्ट वेटलिस्ट अलर्ट: ${app.date} रोजी ${app.timeSlot} ची वेळ आता रिकामी झाली आहे.\n\nवेटलिस्टमधील किंवा पुढील तारखेच्या (Recalls) रुग्णांना ही वेळ ऑफर करण्यासाठी 'Recall Hub' मध्ये जायचे का?`)) {
+          setActiveTab("recallHub");
+          setViewingAppointment(null);
+        }
+      }, 400);
+    }
   };
 
   const handleConfirmAppointment = async () => {
