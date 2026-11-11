@@ -107,6 +107,16 @@ export interface BillRecord {
   iopaFee?: number;
   treatmentsTotal?: number;
   receipts?: any[];
+  installments?: {
+    id: string;
+    label?: string;
+    amount: number;
+    dueDate: string;
+    status: "Pending" | "Paid";
+    receiptNo?: string;
+    paidDate?: string;
+    paymentMode?: string;
+  }[];
 }
 
 export interface ReceiptRecord {

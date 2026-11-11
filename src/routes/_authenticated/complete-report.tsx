@@ -1147,36 +1147,7 @@ ${liveDossierUrl}`;
                               ))}
                             </tbody>
                           </table>
-                          {Array.isArray((tp as any).installments) && (tp as any).installments.length > 0 && (
-                            <div className="pt-1.5">
-                              <span className="font-bold text-[10px] uppercase text-slate-700 block mb-1">
-                                Scheduled Treatment Installments:
-                              </span>
-                              <table className="w-full text-left border-collapse border border-slate-400 text-[10.5px]">
-                                <thead>
-                                  <tr style={{ backgroundColor: "#ffffff" }}>
-                                    <th className="p-1 border border-slate-400 font-bold text-slate-900">Stage / Installment</th>
-                                    <th className="p-1 border border-slate-400 font-bold text-slate-900">Scheduled Date</th>
-                                    <th className="p-1 text-right border border-slate-400 font-bold text-slate-900">Amount (₹)</th>
-                                    <th className="p-1 text-center border border-slate-400 font-bold text-slate-900">Status &amp; Receipt</th>
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {(tp as any).installments.map((inst: any, idx: number) => (
-                                    <tr key={inst.id || idx} style={{ backgroundColor: "#ffffff" }}>
-                                      <td className="p-1 font-semibold text-slate-900 border border-slate-400">{inst.label || `Installment #${idx + 1}`}</td>
-                                      <td className="p-1 font-mono text-slate-700 border border-slate-400">{inst.dueDate ? inst.dueDate.split("-").reverse().join("-") : "As per Visit"}</td>
-                                      <td className="p-1 font-mono text-right font-bold text-slate-900 border border-slate-400">₹{inst.amount}</td>
-                                      <td className="p-1 font-mono text-center font-bold border border-slate-400">
-                                        {inst.status === "Paid" ? `Paid ✓ ${inst.receiptNo ? `(${inst.receiptNo})` : ""}` : "Pending"}
-                                      </td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
-                          )}
-                        </div>
+                          </div>
                       );
                     })}
                   </div>
@@ -1278,6 +1249,36 @@ ${liveDossierUrl}`;
                                 {billBal > 0 ? `₹${billBal}` : "₹0 (Fully Settled ✓)"}
                               </span>
                             </div>
+
+                            {Array.isArray(b.installments) && b.installments.length > 0 && (
+                              <div className="pt-1.5 border-t border-slate-200">
+                                <span className="font-bold text-[10px] uppercase text-slate-700 block mb-1">
+                                  Scheduled Treatment Installments:
+                                </span>
+                                <table className="w-full text-left border-collapse border border-slate-400 text-[10.5px]">
+                                  <thead>
+                                    <tr style={{ backgroundColor: "#ffffff" }}>
+                                      <th className="p-1 border border-slate-400 font-bold text-slate-900">Stage / Installment</th>
+                                      <th className="p-1 border border-slate-400 font-bold text-slate-900">Scheduled Date</th>
+                                      <th className="p-1 text-right border border-slate-400 font-bold text-slate-900">Amount (₹)</th>
+                                      <th className="p-1 text-center border border-slate-400 font-bold text-slate-900">Status &amp; Receipt</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {b.installments.map((inst: any, idx: number) => (
+                                      <tr key={inst.id || idx} style={{ backgroundColor: "#ffffff" }}>
+                                        <td className="p-1 font-semibold text-slate-900 border border-slate-400">{inst.label || `Installment #${idx + 1}`}</td>
+                                        <td className="p-1 font-mono text-slate-700 border border-slate-400">{inst.dueDate ? inst.dueDate.split("-").reverse().join("-") : "As per Visit"}</td>
+                                        <td className="p-1 font-mono text-right font-bold text-slate-900 border border-slate-400">₹{inst.amount}</td>
+                                        <td className="p-1 font-mono text-center font-bold border border-slate-400">
+                                          {inst.status === "Paid" ? `Paid ✓ ${inst.receiptNo ? `(${inst.receiptNo})` : ""}` : "Pending"}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            )}
                           </div>
                         );
                       })

@@ -33,6 +33,7 @@ import {
   Filter,
   Phone,
   History,
+  Calendar,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -298,6 +299,35 @@ function BillingClientOnly() {
   const [historyModalBill, setHistoryModalBill] = useState<BillRecord | null>(null);
   const [billPaymentNotes, setBillPaymentNotes] = useState("");
 
+  // 🌟 CENTRALIZED ORTHO & IMPLANT INSTALLMENT STATES IN BILLING
+  const [billInstallments, setBillInstallments] = useState<{
+    id: string;
+    label?: string;
+    amount: number;
+    dueDate: string;
+    status: "Pending" | "Paid";
+    receiptNo?: string;
+    paidDate?: string;
+    paymentMode?: string;
+  }[]>([]);
+  const [showInstallmentPlanner, setShowInstallmentPlanner] = useState(false);
+  const [installmentMode, setInstallmentMode] = useState<"stage_flexible" | "ortho_3rd_thu" | "ortho_3rd_sat" | "ortho_1st_thu" | "monthly_fixed">("stage_flexible");
+  const [installmentCountInput, setInstallmentCountInput] = useState<number>(3);
+  const [installmentAdvanceInput, setInstallmentAdvanceInput] = useState<number | "">("");
+  const [activeInstallmentIdBeingPaid, setActiveInstallmentIdBeingPaid] = useState<string | null>(null);
+
+  const getNthWeekdayDateStr = (year: number, monthZeroIndexed: number, weekday: number, nth: number): string => {
+    const firstDay = new Date(year, monthZeroIndexed, 1);
+    const firstWeekday = firstDay.getDay();
+    const offset = (weekday - firstWeekday + 7) % 7;
+    const dayOfMonth = 1 + offset + (nth - 1) * 7;
+    const targetDate = new Date(year, monthZeroIndexed, dayOfMonth);
+    const y = targetDate.getFullYear();
+    const m = String(targetDate.getMonth() + 1).padStart(2, "0");
+    const d = String(targetDate.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  };
+
   useEffect(() => {
     const today = getClinicLocalDate();
     setNewPaymentDate(today);
@@ -312,6 +342,7 @@ function BillingClientOnly() {
     setIsSplitMode(false);
     setShowUpiQr(false);
     setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
+    setActiveInstallmentIdBeingPaid(null);
   };
 
   const populateBillFormForPatient = (
@@ -447,6 +478,19 @@ function BillingClientOnly() {
       ];
     }
     setTreatmentRows(rows);
+
+    // Load existing installments from Bill (or fallback from Plan)
+    if (targetBill && Array.isArray((targetBill as any).installments) && (targetBill as any).installments.length > 0) {
+      setBillInstallments((targetBill as any).installments);
+      setShowInstallmentPlanner(true);
+    } else if (patPlans.length > 0 && Array.isArray((patPlans[0] as any).installments) && (patPlans[0] as any).installments.length > 0) {
+      setBillInstallments((patPlans[0] as any).installments);
+      setShowInstallmentPlanner(true);
+    } else {
+      setBillInstallments([]);
+      setShowInstallmentPlanner(false);
+    }
+    setActiveInstallmentIdBeingPaid(null);
   };
 
   const loadExistingBillIntoForm = (bill: BillRecord) => {
@@ -745,6 +789,7 @@ function BillingClientOnly() {
             iopaFee: Number(b.iopa_fee || 0),
             treatmentsTotal: Number(b.treatments_total || 0),
             receipts: Array.isArray(b.receipts) ? b.receipts.filter(Boolean) : [],
+            installments: Array.isArray(b.installments) ? b.installments : [],
           }));
           setBills(formattedBills);
           try { localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(formattedBills)); } catch { }
@@ -1070,8 +1115,12 @@ function BillingClientOnly() {
     }
     const dNow = new Date();
     const localIsoToday = `${dNow.getFullYear()}-${String(dNow.getMonth() + 1).padStart(2, "0")}-${String(dNow.getDate()).padStart(2, "0")}`;
+    const pendingInst = Array.isArray(bill.installments)
+      ? bill.installments.find((inst) => inst.status === "Pending" && Number(inst.amount) > 0)
+      : null;
+    const defaultCollectAmt = pendingInst ? Math.min(currentBalance, Number(pendingInst.amount)) : currentBalance;
     setFastCollectBill(bill);
-    setFastCollectAmount(currentBalance);
+    setFastCollectAmount(defaultCollectAmt);
     setFastCollectMode("UPI");
     setFastCollectDate(localIsoToday);
   };
@@ -1135,6 +1184,21 @@ function BillingClientOnly() {
       });
       const newPaidTotal = priorPaid + collectNum;
       const newBalDue = Math.max(0, billTot - newPaidTotal);
+
+      let updatedInstallmentsForFastBill = Array.isArray(fastCollectBill.installments) ? [...fastCollectBill.installments] : [];
+      if (updatedInstallmentsForFastBill.length > 0) {
+        let runningSum = 0;
+        let matchedOne = false;
+        updatedInstallmentsForFastBill = updatedInstallmentsForFastBill.map((inst) => {
+          runningSum += Number(inst.amount) || 0;
+          if (inst.status !== "Paid" && (newPaidTotal >= runningSum || (!matchedOne && Number(inst.amount) === collectNum))) {
+            matchedOne = true;
+            return { ...inst, status: "Paid" as const, receiptNo: newReceipt.receiptNo, paidDate: newReceipt.date, paymentMode: fastCollectMode };
+          }
+          return inst;
+        });
+      }
+
       const updatedBills = bills.map((b) => {
         if (b.id === fastCollectBill.id || (b.billNo || (b as any).bill_no) === actualBillNo) {
           return {
@@ -1142,6 +1206,7 @@ function BillingClientOnly() {
             paidAmount: newPaidTotal,
             balanceDue: newBalDue,
             status: (newBalDue === 0 ? "Paid" : "Partial") as any,
+            installments: updatedInstallmentsForFastBill,
           };
         }
         return b;
@@ -1153,6 +1218,7 @@ function BillingClientOnly() {
         balance_due: newBalDue,
         outstanding_balance: newBalDue,
         status: newBalDue === 0 ? "Paid" : "Partial",
+        installments: updatedInstallmentsForFastBill,
       }).eq("id", fastCollectBill.id);
 
       const activePat = patients.find(p => String(p.id) === String(fastCollectBill.patientId));
@@ -1397,6 +1463,30 @@ function BillingClientOnly() {
         const updatedEpisodePaid = episodeReceipts.reduce((s, r) => s + (Number(r?.amount) || 0), 0);
         const updatedBalanceDue = Math.max(0, totalAmount - updatedEpisodePaid);
 
+        // 🌟 UPDATE INSTALLMENTS WITH GENERATED RECEIPT NO
+        let syncedInstallments = [...billInstallments];
+        if (syncedInstallments.length > 0 && paymentTodayNum > 0 && newlyAddedReceiptsToCloud.length > 0) {
+          const latestRec = newlyAddedReceiptsToCloud[0];
+          let runningSum = 0;
+          let matchedTarget = false;
+          syncedInstallments = syncedInstallments.map((inst) => {
+            runningSum += Number(inst.amount) || 0;
+            if (inst.status !== "Paid") {
+              if (activeInstallmentIdBeingPaid && inst.id === activeInstallmentIdBeingPaid) {
+                matchedTarget = true;
+                return { ...inst, status: "Paid" as const, receiptNo: latestRec.receiptNo, paidDate: latestRec.date, paymentMode: latestRec.modeOfPayment };
+              }
+              if (updatedEpisodePaid >= runningSum || (!matchedTarget && !activeInstallmentIdBeingPaid && Number(inst.amount) === paymentTodayNum)) {
+                matchedTarget = true;
+                return { ...inst, status: "Paid" as const, receiptNo: latestRec.receiptNo, paidDate: latestRec.date, paymentMode: latestRec.modeOfPayment };
+              }
+            }
+            return inst;
+          });
+          setBillInstallments(syncedInstallments);
+          setActiveInstallmentIdBeingPaid(null);
+        }
+
         const billRecord: BillRecord = {
           id: finalBillId as string,
           episodeId: currentEpisodeId || undefined,
@@ -1422,6 +1512,7 @@ function BillingClientOnly() {
             qty: 1,
           })),
           receipts: episodeReceipts,
+          installments: syncedInstallments,
         };
 
         let updatedBills: BillRecord[];
@@ -1456,6 +1547,7 @@ function BillingClientOnly() {
             status: billRecord.status,
             items: billRecord.items,
             receipts: episodeReceipts,
+            installments: syncedInstallments,
           });
         if (billCloudErr) console.error("Bill save error:", billCloudErr);
 
@@ -2354,60 +2446,229 @@ function BillingClientOnly() {
 
                 <div className="space-y-3 bg-slate-50/60 p-4 rounded-2xl border border-slate-200 shadow-inner flex flex-col justify-between">
                   
-                  {/* 🌟 SYNCHRONIZED TREATMENT INSTALLMENTS SCHEDULE (FOR DENTIST & RECEPTIONIST) */}
-                  {(() => {
-                    if (!selectedPatientId) return null;
-                    const patPlans = treatmentPlans.filter(
-                      (tp) => String(tp.patientId || (tp as any).patient_id) === String(selectedPatientId) &&
-                        Array.isArray((tp as any).installments) && (tp as any).installments.length > 0
-                    );
-                    const activePlan = (currentEpisodeId ? patPlans.find((tp) => (tp.episodeId || (tp as any).episode_id) === currentEpisodeId) : null) || patPlans[0];
-                    if (!activePlan || !Array.isArray((activePlan as any).installments)) return null;
+                  {/* 🌟 CENTRALIZED ORTHO & IMPLANT INSTALLMENT PLANNER & COLLECTOR IN BILLING */}
+                  <div className="mb-3 bg-indigo-50/70 border border-indigo-200 p-3 rounded-xl shadow-2xs space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-1.5 text-[10px] font-extrabold text-indigo-950 uppercase tracking-wider">
+                        <Calendar className="size-3.5 text-indigo-600" />
+                        Ortho / Implant Installments ({billInstallments.filter((x) => x.status === "Paid").length}/{billInstallments.length} Paid)
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {billInstallments.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBillInstallments([
+                                ...billInstallments,
+                                {
+                                  id: `inst_${Date.now()}_${billInstallments.length + 1}`,
+                                  label: `Stage ${billInstallments.length + 1}`,
+                                  amount: 0,
+                                  dueDate: "",
+                                  status: "Pending",
+                                },
+                              ]);
+                            }}
+                            className="px-2 py-0.5 rounded bg-white text-indigo-700 border border-indigo-300 text-[9.5px] font-bold hover:bg-indigo-50 cursor-pointer"
+                          >
+                            + Add Row
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setShowInstallmentPlanner(!showInstallmentPlanner)}
+                          className="px-2.5 py-0.5 rounded bg-indigo-600 text-white text-[9.5px] font-bold hover:bg-indigo-700 cursor-pointer"
+                        >
+                          {showInstallmentPlanner ? "Hide Generator" : "+ Setup Installments"}
+                        </button>
+                      </div>
+                    </div>
 
-                    const instList: any[] = (activePlan as any).installments;
-
-                    return (
-                      <div className="mb-3 bg-indigo-50/70 border border-indigo-200 p-3 rounded-xl shadow-2xs space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="flex items-center gap-1.5 text-[10px] font-extrabold text-indigo-950 uppercase tracking-wider">
-                            <Clock className="size-3.5 text-indigo-600" />
-                            Treatment Installments Schedule ({instList.filter((x) => x.status === "Paid").length}/{instList.length} Paid)
-                          </span>
+                    {showInstallmentPlanner && (
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 items-end bg-white p-2.5 rounded-lg border border-indigo-100">
+                        <div className="sm:col-span-5">
+                          <label className="block text-[9px] font-bold uppercase text-slate-500 mb-0.5">Schedule Pattern</label>
+                          <select
+                            value={installmentMode}
+                            onChange={(e) => setInstallmentMode(e.target.value as any)}
+                            className="w-full rounded border border-slate-300 bg-slate-50 px-1.5 py-1 text-[10.5px] font-bold text-slate-800 outline-none cursor-pointer"
+                          >
+                            <option value="stage_flexible">Implant: Stage-Wise (भेटीनुसार / TBD)</option>
+                            <option value="ortho_3rd_thu">Ortho: 3rd Thursday (३ रा गुरुवार)</option>
+                            <option value="ortho_3rd_sat">Ortho: 3rd Saturday (३ रा शनिवार)</option>
+                            <option value="ortho_1st_thu">Ortho: 1st Thursday (१ ला गुरुवार)</option>
+                            <option value="monthly_fixed">Monthly Interval (दर महिन्याला)</option>
+                          </select>
                         </div>
-                        <div className="max-h-32 overflow-y-auto space-y-1 pr-1">
-                          {instList.map((inst, idx) => (
-                            <div key={inst.id || idx} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-indigo-100 text-[10.5px]">
-                              <div>
-                                <span className="font-bold text-slate-800">{inst.label || `Installment #${idx + 1}`}</span>
-                                <span className="text-slate-500 font-mono ml-2">
-                                  ({inst.dueDate ? inst.dueDate.split("-").reverse().join("-") : "As per Visit"})
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <span className="font-mono font-extrabold text-slate-900">₹{Number(inst.amount || 0).toLocaleString("en-IN")}</span>
-                                {inst.status === "Paid" ? (
-                                  <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[9.5px]">
-                                    Paid ✓ {inst.receiptNo ? `(${inst.receiptNo})` : ""}
-                                  </span>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setNewPaymentAmount(Number(inst.amount) || 0);
-                                      setBillPaymentNotes(`Installment: ${inst.label || `#${idx + 1}`}`);
-                                    }}
-                                    className="px-2 py-0.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded font-bold text-[9.5px] cursor-pointer"
-                                  >
-                                    Collect ₹{inst.amount}
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          ))}
+                        <div className="sm:col-span-3">
+                          <label className="block text-[9px] font-bold uppercase text-slate-500 mb-0.5">1st Advance (₹)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            placeholder="Optional"
+                            value={installmentAdvanceInput}
+                            onChange={(e) => setInstallmentAdvanceInput(e.target.value === "" ? "" : Number(e.target.value))}
+                            className="w-full rounded border border-slate-300 px-2 py-1 text-[10.5px] font-mono font-bold outline-none"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="block text-[9px] font-bold uppercase text-slate-500 mb-0.5">Count</label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={36}
+                            value={installmentCountInput}
+                            onChange={(e) => setInstallmentCountInput(Math.max(1, Math.min(36, Number(e.target.value) || 1)))}
+                            className="w-full rounded border border-slate-300 px-1.5 py-1 text-[10.5px] font-mono font-bold text-center outline-none"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const targetPool = Math.max(0, Number(totalAmount) || 0);
+                              if (targetPool <= 0) {
+                                alert("कृपया आधी बिलामध्ये उपचार व रक्कम जोडा.");
+                                return;
+                              }
+                              const count = Math.max(1, Number(installmentCountInput) || 3);
+                              const adv = Math.min(targetPool, Math.max(0, Number(installmentAdvanceInput) || 0));
+                              const now = new Date();
+                              const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+                              const implantLabels = [
+                                "Stage 1: Advance / Surgery",
+                                "Stage 2: Healing Cap / 2nd Stage",
+                                "Stage 3: Impression / Trial",
+                                "Stage 4: Final Crown Delivery",
+                              ];
+                              const remCount = adv > 0 && count > 1 ? count - 1 : count;
+                              const remPool = adv > 0 && count > 1 ? targetPool - adv : targetPool;
+                              const eachAmt = Math.round(remPool / remCount);
+
+                              const generated: typeof billInstallments = [];
+                              for (let i = 0; i < count; i++) {
+                                let rowAmt = 0;
+                                if (adv > 0 && count > 1) {
+                                  if (i === 0) rowAmt = adv;
+                                  else if (i === count - 1) rowAmt = remPool - eachAmt * (remCount - 1);
+                                  else rowAmt = eachAmt;
+                                } else {
+                                  rowAmt = i === count - 1 ? targetPool - eachAmt * (count - 1) : eachAmt;
+                                }
+
+                                let dueStr = "";
+                                let stageLabel = `Installment #${i + 1}`;
+                                if (installmentMode === "stage_flexible") {
+                                  dueStr = i === 0 ? todayStr : "";
+                                  stageLabel = implantLabels[i] || `Stage ${i + 1}`;
+                                } else if (installmentMode === "ortho_3rd_thu") {
+                                  dueStr = i === 0 ? todayStr : getNthWeekdayDateStr(now.getFullYear(), now.getMonth() + i, 4, 3);
+                                  stageLabel = i === 0 ? "1st Installment / Bonding" : `Ortho Visit #${i + 1} (3rd Thu)`;
+                                } else if (installmentMode === "ortho_3rd_sat") {
+                                  dueStr = i === 0 ? todayStr : getNthWeekdayDateStr(now.getFullYear(), now.getMonth() + i, 6, 3);
+                                  stageLabel = i === 0 ? "1st Installment / Bonding" : `Ortho Visit #${i + 1} (3rd Sat)`;
+                                } else if (installmentMode === "ortho_1st_thu") {
+                                  dueStr = i === 0 ? todayStr : getNthWeekdayDateStr(now.getFullYear(), now.getMonth() + i, 4, 1);
+                                  stageLabel = i === 0 ? "1st Installment / Bonding" : `Ortho Visit #${i + 1} (1st Thu)`;
+                                } else {
+                                  const d = new Date(now.getFullYear(), now.getMonth() + i, now.getDate());
+                                  dueStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+                                }
+                                generated.push({
+                                  id: `inst_${Date.now()}_${i}`,
+                                  label: stageLabel,
+                                  amount: Math.max(0, rowAmt),
+                                  dueDate: dueStr,
+                                  status: "Pending",
+                                });
+                              }
+                              setBillInstallments(generated);
+                            }}
+                            className="w-full py-1 px-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10.5px] rounded cursor-pointer"
+                          >
+                            Create
+                          </button>
                         </div>
                       </div>
-                    );
-                  })()}
+                    )}
+
+                    {billInstallments.length > 0 && (
+                      <div className="max-h-40 overflow-y-auto space-y-1 pr-1">
+                        {billInstallments.map((inst, idx) => (
+                          <div key={inst.id || idx} className="grid grid-cols-12 gap-1.5 items-center bg-white px-2 py-1.5 rounded-lg border border-indigo-100 text-[10px]">
+                            <div className="col-span-4">
+                              <input
+                                type="text"
+                                value={inst.label || `Installment #${idx + 1}`}
+                                onChange={(e) => {
+                                  const copy = [...billInstallments];
+                                  copy[idx] = { ...copy[idx], label: e.target.value };
+                                  setBillInstallments(copy);
+                                }}
+                                className="w-full font-bold text-slate-800 border-b border-transparent focus:border-indigo-400 outline-none bg-transparent"
+                              />
+                            </div>
+                            <div className="col-span-3 flex items-center gap-1">
+                              <input
+                                type="date"
+                                value={inst.dueDate || ""}
+                                onChange={(e) => {
+                                  const copy = [...billInstallments];
+                                  copy[idx] = { ...copy[idx], dueDate: e.target.value };
+                                  setBillInstallments(copy);
+                                }}
+                                className="w-full font-mono text-[9.5px] text-slate-600 border rounded px-1 py-0.5 outline-none"
+                              />
+                            </div>
+                            <div className="col-span-2 text-right">
+                              <input
+                                type="number"
+                                min={0}
+                                value={inst.amount === 0 ? "" : inst.amount}
+                                onChange={(e) => {
+                                  const copy = [...billInstallments];
+                                  copy[idx] = { ...copy[idx], amount: Number(e.target.value) || 0 };
+                                  setBillInstallments(copy);
+                                }}
+                                className="w-full text-right font-mono font-extrabold text-slate-900 border rounded px-1 py-0.5 outline-none"
+                              />
+                            </div>
+                            <div className="col-span-3 flex items-center justify-end gap-1">
+                              {inst.status === "Paid" ? (
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[9px] truncate" title={inst.receiptNo}>
+                                  Paid ✓ {inst.receiptNo ? inst.receiptNo.split("-").pop() : ""}
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const amtToPay = Math.min(maxAllowablePayment, Number(inst.amount) || 0);
+                                    setNewPaymentAmount(amtToPay);
+                                    setActiveInstallmentIdBeingPaid(inst.id);
+                                    setBillPaymentNotes(`${inst.label || `Installment #${idx + 1}`}`);
+                                  }}
+                                  className={`px-2 py-0.5 rounded font-bold text-[9.5px] cursor-pointer transition ${
+                                    activeInstallmentIdBeingPaid === inst.id
+                                      ? "bg-emerald-600 text-white ring-2 ring-emerald-300"
+                                      : "bg-indigo-600 hover:bg-indigo-700 text-white"
+                                  }`}
+                                >
+                                  {activeInstallmentIdBeingPaid === inst.id ? "✓ Selected" : `Collect ₹${inst.amount}`}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setBillInstallments(billInstallments.filter((x) => x.id !== inst.id))}
+                                className="text-rose-400 hover:text-rose-600 font-bold px-1 cursor-pointer"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
 
                   <div>
                     <div className="flex items-center justify-between border-b border-slate-200 pb-2 mb-2">

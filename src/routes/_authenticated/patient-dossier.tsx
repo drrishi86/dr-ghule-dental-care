@@ -815,31 +815,6 @@ export default function PatientDossierPage() {
                                   </div>
                                 ))}
                               </div>
-                              {Array.isArray(tp.installments) && tp.installments.length > 0 && (
-                                <div className="pt-2 mt-2 border-t border-slate-200 space-y-1">
-                                  <span className="text-[10px] font-extrabold uppercase text-indigo-900 block">
-                                    Treatment Installments Schedule:
-                                  </span>
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                                    {tp.installments.map((inst: any, idx: number) => (
-                                      <div key={inst.id || idx} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-indigo-100 text-[10.5px]">
-                                        <div>
-                                          <strong className="text-slate-800">{inst.label || `Installment #${idx + 1}`}</strong>
-                                          <span className="text-slate-400 font-mono ml-1.5">
-                                            ({inst.dueDate ? inst.dueDate.split("-").reverse().join("-") : "As per Visit"})
-                                          </span>
-                                        </div>
-                                        <div className="flex items-center gap-1.5">
-                                          <span className="font-mono font-bold text-slate-900">₹{inst.amount}</span>
-                                          <span className={`px-1.5 py-0.2 rounded text-[9.5px] font-bold ${inst.status === "Paid" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-amber-50 text-amber-800 border border-amber-200"}`}>
-                                            {inst.status === "Paid" ? `Paid ✓ ${inst.receiptNo || ""}` : "Pending"}
-                                          </span>
-                                        </div>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-                              )}
                               {(tp.notes || tp.patient_preferred_notes) && (
                                 <p className="text-[11px] text-slate-500 pt-1">Notes: {tp.notes || tp.patient_preferred_notes}</p>
                               )}
@@ -1028,6 +1003,32 @@ export default function PatientDossierPage() {
                                     <strong className="text-emerald-700 text-xs font-black">₹{billPaid}</strong>
                                   </div>
                                 </div>
+
+                                {Array.isArray(b.installments) && b.installments.length > 0 && (
+                                  <div className="pt-2 border-t border-slate-100 space-y-1">
+                                    <span className="text-[10px] font-extrabold uppercase text-indigo-900 block">
+                                      Treatment Installments Schedule:
+                                    </span>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                      {b.installments.map((inst: any, idx: number) => (
+                                        <div key={inst.id || idx} className="flex items-center justify-between bg-slate-50 px-2.5 py-1.5 rounded-lg border border-indigo-100 text-[10.5px]">
+                                          <div>
+                                            <strong className="text-slate-800">{inst.label || `Installment #${idx + 1}`}</strong>
+                                            <span className="text-slate-500 font-mono ml-1.5">
+                                              ({inst.dueDate ? inst.dueDate.split("-").reverse().join("-") : "As per Visit"})
+                                            </span>
+                                          </div>
+                                          <div className="flex items-center gap-1.5">
+                                            <span className="font-mono font-bold text-slate-900">₹{inst.amount}</span>
+                                            <span className={`px-1.5 py-0.2 rounded text-[9.5px] font-bold ${inst.status === "Paid" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-amber-50 text-amber-800 border border-amber-200"}`}>
+                                              {inst.status === "Paid" ? `Paid ✓ ${inst.receiptNo || ""}` : "Pending"}
+                                            </span>
+                                          </div>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
                               </div>
                             );
                           })
