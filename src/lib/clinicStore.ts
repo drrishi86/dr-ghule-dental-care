@@ -825,6 +825,22 @@ Or transfer to Clinic UPI ID: *{{upiId}}*
 📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई
 📞 Helpline: {{phone}}`,
   },
+  google_review_request: {
+    key: "google_review_request",
+    title: "Google 5-Star Review Request",
+    category: "Post-Op",
+    description: "Automated feedback request after treatment or full payment",
+    variables: ["patientName"],
+    template: `*Dr. Ghule Dental Care & Root Canal Centre*
+
+Dear *{{patientName}}*,
+Thank you for visiting Dr. Ghule Dental Care! Your feedback helps us continually elevate patient care standards.
+
+Please take a moment to share your 5-star experience on our official Google Business page:
+⭐ https://g.page/r/CW1F6j0uKTYaEAE/review
+
+We truly appreciate your support!`,
+  },
 };
 
 const KEYS = {
