@@ -242,7 +242,16 @@ export interface TreatmentPlanRecord {
   finalTreatmentCost?: number;
   netTotal?: number;
   notes?: string;
-  installments?: { id: string; amount: number; dueDate: string; status: "Pending" | "Paid" }[];
+  installments?: {
+    id: string;
+    label?: string;
+    amount: number;
+    dueDate: string;
+    status: "Pending" | "Paid";
+    receiptNo?: string;
+    paidDate?: string;
+    paymentMode?: string;
+  }[];
 }
 
 export interface WorkdoneItem {

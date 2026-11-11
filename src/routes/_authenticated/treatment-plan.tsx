@@ -39,6 +39,8 @@ import {
   saveLocalConsultantsDirectory,
   ConsultantDoctorProfile,
   findPatientMatch,
+  generateReceiptNo,
+  generateBillNo,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
@@ -145,7 +147,16 @@ export interface LocalTreatmentPlanRecord {
   patientPreferredEstimatedTotal?: number;
   patientPreferredDiscount?: number;
   patientPreferredFinalCost?: number;
-  installments?: { id: string; amount: number; dueDate: string; status: "Pending" | "Paid" }[];
+  installments?: {
+    id: string;
+    label?: string;
+    amount: number;
+    dueDate: string;
+    status: "Pending" | "Paid";
+    receiptNo?: string;
+    paidDate?: string;
+    paymentMode?: string;
+  }[];
 }
 
 function getSameDayTreatmentPlanId(plans: LocalTreatmentPlanRecord[], patientId: string): string | null {
@@ -416,8 +427,33 @@ function TreatmentPlanClientOnly() {
     { id: "pref_init", toothNo: "", procedure: "", cost: 0 },
   ]);
   const [patientPreferredDiscount, setPatientPreferredDiscount] = useState<number>(0);
-  const [installments, setInstallments] = useState<{ id: string; amount: number; dueDate: string; status: "Pending" | "Paid" }[]>([]);
+  const [installments, setInstallments] = useState<{
+    id: string;
+    label?: string;
+    amount: number;
+    dueDate: string;
+    status: "Pending" | "Paid";
+    receiptNo?: string;
+    paidDate?: string;
+    paymentMode?: string;
+  }[]>([]);
+  const [installmentMode, setInstallmentMode] = useState<"stage_flexible" | "ortho_3rd_thu" | "ortho_3rd_sat" | "ortho_1st_thu" | "monthly_fixed">("stage_flexible");
+  const [installmentCountInput, setInstallmentCountInput] = useState<number>(3);
+  const [installmentAdvanceInput, setInstallmentAdvanceInput] = useState<number | "">("");
   const [isConsultantCase, setIsConsultantCase] = useState(false);
+
+  // महिन्याचा ठराविक वार (उदा. ३ रा गुरुवार किंवा ३ रा शनिवार) काढणारे अचूक फंक्शन
+  const getNthWeekdayDateStr = (year: number, monthZeroIndexed: number, weekday: number, nth: number): string => {
+    const firstDay = new Date(year, monthZeroIndexed, 1);
+    const firstWeekday = firstDay.getDay();
+    const offset = (weekday - firstWeekday + 7) % 7;
+    const dayOfMonth = 1 + offset + (nth - 1) * 7;
+    const targetDate = new Date(year, monthZeroIndexed, dayOfMonth);
+    const y = targetDate.getFullYear();
+    const m = String(targetDate.getMonth() + 1).padStart(2, "0");
+    const d = String(targetDate.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  };
   const [consultantDoctorName, setConsultantDoctorName] = useState("Consultant - Oral Surgeon");
   const [consultantPayoutType, setConsultantPayoutType] = useState<"percentage" | "fixed">("percentage");
   const [consultantSharePercent, setConsultantSharePercent] = useState<number>(35);
@@ -741,6 +777,7 @@ function TreatmentPlanClientOnly() {
               patientPreferredEstimatedTotal: Number(p.patient_preferred_estimated_total ?? p.patientPreferredEstimatedTotal ?? p.estimated_total ?? 0),
               patientPreferredDiscount: Number(p.patient_preferred_discount ?? p.patientPreferredDiscount ?? p.discount ?? 0),
               patientPreferredFinalCost: Number(p.patient_preferred_final_cost ?? p.patientPreferredFinalCost ?? p.final_treatment_cost ?? 0),
+              installments: Array.isArray(p.installments) ? p.installments : [],
             };
           });
 
@@ -2080,105 +2117,456 @@ function TreatmentPlanClientOnly() {
                   </div>
                 </div>
 
-                {/* 🌟 TREATMENT INSTALLMENT / EMI TRACKER */}
-                <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-3 shadow-xs mt-4">
-                  <div className="flex items-center justify-between">
+                {/* 🌟 TREATMENT INSTALLMENT SCHEDULE (STAGE-BASED & ORTHO VISIT SYNCED WITH BILLING) */}
+                <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-3.5 shadow-xs mt-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-indigo-100 pb-2.5">
                     <div>
-                      <span className="font-extrabold text-indigo-900 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                      <span className="font-extrabold text-indigo-950 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
                         <Calendar className="size-4 text-indigo-600" />
-                        Treatment Installment (EMI) Schedule
+                        3. Treatment Installments &amp; Stage-Wise Payment Schedule
                       </span>
-                      <p className="text-[10px] text-indigo-700 font-medium">Split large treatment costs into scheduled payments (Orthodontics / Implants)</p>
+                      <p className="text-[10px] text-indigo-700 font-medium">
+                        Orthodontics (3rd Thursday / 3rd Saturday) किंवा Implants (Stage-wise) साठी हप्ते नियोजन • थेट Billing व Receipts सोबत सिंक
+                      </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => {
-                        const count = prompt("किती हप्त्यांमध्ये (Installments) विभागणी करायची आहे? (उदा. 3, 5):", "3");
-                        const num = Number(count);
-                        if (num > 0 && num <= 24) {
-                          const amtPerEmi = Math.round(preferredFinalCost / num);
-                          const newEMIs = Array.from({ length: num }).map((_, i) => {
-                            const d = new Date();
-                            d.setMonth(d.getMonth() + i);
-                            return {
-                              id: `emi_${Date.now()}_${i}`,
-                              amount: i === num - 1 ? preferredFinalCost - (amtPerEmi * (num - 1)) : amtPerEmi,
-                              dueDate: d.toISOString().split("T")[0],
-                              status: "Pending" as const
-                            };
-                          });
-                          setInstallments(newEMIs);
-                        }
+                        setInstallments([
+                          ...installments,
+                          {
+                            id: `inst_${Date.now()}_${installments.length + 1}`,
+                            label: `Installment #${installments.length + 1}`,
+                            amount: 0,
+                            dueDate: "",
+                            status: "Pending",
+                          },
+                        ]);
                       }}
-                      className="px-3 py-1.5 bg-indigo-600 text-white text-xs font-bold rounded-xl shadow-2xs hover:bg-indigo-700 cursor-pointer"
+                      className="px-3 py-1.5 bg-white text-indigo-700 border border-indigo-300 text-xs font-bold rounded-xl shadow-2xs hover:bg-indigo-50 cursor-pointer shrink-0"
                     >
-                      + Create EMIs
+                      + Add Custom Stage / Row
                     </button>
                   </div>
 
+                  {/* Smart Schedule Generator Controls */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-white p-3 rounded-xl border border-indigo-100 shadow-2xs">
+                    <div className="sm:col-span-5">
+                      <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                        Visit / Schedule Pattern
+                      </label>
+                      <select
+                        value={installmentMode}
+                        onChange={(e) => setInstallmentMode(e.target.value as any)}
+                        className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-800 outline-none focus:border-indigo-600 cursor-pointer"
+                      >
+                        <option value="stage_flexible">Implant / Prostho: Stage-Wise (निश्चित तारखेशिवाय / टप्प्यानुसार)</option>
+                        <option value="ortho_3rd_thu">Ortho: Every Month&apos;s 3rd Thursday (दर महिन्याचा ३ रा गुरुवार)</option>
+                        <option value="ortho_3rd_sat">Ortho: Every Month&apos;s 3rd Saturday (दर महिन्याचा ३ रा शनिवार)</option>
+                        <option value="ortho_1st_thu">Ortho: Every Month&apos;s 1st Thursday (दर महिन्याचा १ ला गुरुवार)</option>
+                        <option value="monthly_fixed">Monthly Interval (आजच्या तारखेनुसार दर महिन्याला)</option>
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-3">
+                      <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                        Initial Advance / 1st Stage (₹)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        placeholder="Optional (e.g. ₹10000)"
+                        value={installmentAdvanceInput}
+                        onChange={(e) => setInstallmentAdvanceInput(e.target.value === "" ? "" : Number(e.target.value))}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold outline-none focus:border-indigo-600"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                        Total Installments
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={36}
+                        value={installmentCountInput}
+                        onChange={(e) => setInstallmentCountInput(Math.max(1, Math.min(36, Number(e.target.value) || 1)))}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-center outline-none focus:border-indigo-600"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const total = Math.max(0, Number(preferredFinalCost) || 0);
+                          if (total <= 0) {
+                            alert("कृपया आधी ट्रीटमेंट प्लॅनमध्ये उपचार व शुल्क भरा.");
+                            return;
+                          }
+                          const count = Math.max(1, Number(installmentCountInput) || 3);
+                          const adv = Math.min(total, Math.max(0, Number(installmentAdvanceInput) || 0));
+                          const now = new Date();
+                          const todayLocalStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+                          const defaultImplantLabels = [
+                            "Stage 1: Advance / Surgical Placement",
+                            "Stage 2: Osseointegration / Healing Cap",
+                            "Stage 3: Impression / Trial",
+                            "Stage 4: Final Prosthesis / Crown Delivery",
+                          ];
+
+                          const generated: typeof installments = [];
+                          const remainingCount = adv > 0 && count > 1 ? count - 1 : count;
+                          const remainingPool = adv > 0 && count > 1 ? total - adv : total;
+                          const eachAmt = Math.round(remainingPool / remainingCount);
+
+                          for (let i = 0; i < count; i++) {
+                            let rowAmt = 0;
+                            if (adv > 0 && count > 1) {
+                              if (i === 0) rowAmt = adv;
+                              else if (i === count - 1) rowAmt = remainingPool - eachAmt * (remainingCount - 1);
+                              else rowAmt = eachAmt;
+                            } else {
+                              rowAmt = i === count - 1 ? total - eachAmt * (count - 1) : eachAmt;
+                            }
+
+                            let dueStr = "";
+                            let stageLabel = `Installment #${i + 1}`;
+
+                            if (installmentMode === "stage_flexible") {
+                              dueStr = i === 0 ? todayLocalStr : "";
+                              stageLabel = defaultImplantLabels[i] || `Stage ${i + 1} Installment`;
+                            } else if (installmentMode === "ortho_3rd_thu") {
+                              dueStr = i === 0 ? todayLocalStr : getNthWeekdayDateStr(now.getFullYear(), now.getMonth() + i, 4, 3);
+                              stageLabel = i === 0 ? "1st Installment / Bonding" : `Ortho Visit #${i + 1} (3rd Thu)`;
+                            } else if (installmentMode === "ortho_3rd_sat") {
+                              dueStr = i === 0 ? todayLocalStr : getNthWeekdayDateStr(now.getFullYear(), now.getMonth() + i, 6, 3);
+                              stageLabel = i === 0 ? "1st Installment / Bonding" : `Ortho Visit #${i + 1} (3rd Sat)`;
+                            } else if (installmentMode === "ortho_1st_thu") {
+                              dueStr = i === 0 ? todayLocalStr : getNthWeekdayDateStr(now.getFullYear(), now.getMonth() + i, 4, 1);
+                              stageLabel = i === 0 ? "1st Installment / Bonding" : `Ortho Visit #${i + 1} (1st Thu)`;
+                            } else {
+                              const d = new Date(now.getFullYear(), now.getMonth() + i, now.getDate());
+                              dueStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+                              stageLabel = i === 0 ? "1st Installment / Advance" : `Installment #${i + 1}`;
+                            }
+
+                            generated.push({
+                              id: `inst_${Date.now()}_${i}`,
+                              label: stageLabel,
+                              amount: Math.max(0, rowAmt),
+                              dueDate: dueStr,
+                              status: "Pending",
+                            });
+                          }
+                          setInstallments(generated);
+                        }}
+                        className="w-full py-1.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs rounded-lg shadow-xs cursor-pointer transition"
+                      >
+                        Generate
+                      </button>
+                    </div>
+                  </div>
+
                   {installments.length > 0 && (
-                    <div className="overflow-hidden rounded-xl border border-indigo-200 bg-white">
+                    <div className="overflow-x-auto rounded-xl border border-indigo-200 bg-white shadow-2xs">
                       <table className="w-full text-left text-[11px]">
-                        <thead className="bg-indigo-50 text-indigo-900 font-bold uppercase border-b border-indigo-100">
+                        <thead className="bg-indigo-50 text-indigo-950 font-bold uppercase border-b border-indigo-100 text-[10px]">
                           <tr>
-                            <th className="px-3 py-2 text-center w-12">No.</th>
-                            <th className="px-3 py-2">Due Date</th>
-                            <th className="px-3 py-2 text-right">Amount (₹)</th>
-                            <th className="px-3 py-2 text-center">Status</th>
-                            <th className="px-3 py-2 text-right w-12"></th>
+                            <th className="px-2.5 py-2 text-center w-10">#</th>
+                            <th className="px-3 py-2 min-w-[180px]">Stage / Installment Description</th>
+                            <th className="px-3 py-2 w-44">Scheduled Date (Or TBD)</th>
+                            <th className="px-3 py-2 text-right w-28">Amount (₹)</th>
+                            <th className="px-3 py-2 text-center min-w-[190px]">Receipt &amp; Payment Sync</th>
+                            <th className="px-2.5 py-2 text-right w-10"></th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-indigo-50">
                           {installments.map((emi, i) => (
-                            <tr key={emi.id} className="hover:bg-slate-50">
-                              <td className="px-3 py-2 text-center font-bold text-slate-500">{i + 1}</td>
+                            <tr key={emi.id} className="hover:bg-slate-50/80">
+                              <td className="px-2.5 py-2 text-center font-mono font-bold text-slate-400">{i + 1}</td>
                               <td className="px-3 py-2">
                                 <input
-                                  type="date"
-                                  value={emi.dueDate}
-                                  onChange={e => {
+                                  type="text"
+                                  placeholder="e.g. Stage 1 / Ortho Sitting..."
+                                  value={emi.label || `Installment #${i + 1}`}
+                                  onChange={(e) => {
                                     const copy = [...installments];
-                                    copy[i].dueDate = e.target.value;
+                                    copy[i] = { ...copy[i], label: e.target.value };
                                     setInstallments(copy);
                                   }}
-                                  className="rounded border border-slate-200 px-2 py-1 text-xs outline-none focus:border-indigo-500"
+                                  className="w-full rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500"
                                 />
+                              </td>
+                              <td className="px-3 py-2">
+                                <div className="flex items-center gap-1">
+                                  <input
+                                    type="date"
+                                    value={emi.dueDate || ""}
+                                    onChange={(e) => {
+                                      const copy = [...installments];
+                                      copy[i] = { ...copy[i], dueDate: e.target.value };
+                                      setInstallments(copy);
+                                    }}
+                                    className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-mono outline-none focus:border-indigo-500"
+                                  />
+                                  {emi.dueDate ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const copy = [...installments];
+                                        copy[i] = { ...copy[i], dueDate: "" };
+                                        setInstallments(copy);
+                                      }}
+                                      title="तारीख फिक्स नसल्यास क्लिअर करा (As per Stage / Visit)"
+                                      className="text-[9.5px] px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold cursor-pointer"
+                                    >
+                                      TBD
+                                    </button>
+                                  ) : (
+                                    <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 whitespace-nowrap">
+                                      भेटीनुसार (TBD)
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                               <td className="px-3 py-2 text-right">
                                 <input
                                   type="number"
-                                  value={emi.amount}
-                                  onChange={e => {
+                                  min={0}
+                                  value={emi.amount === 0 ? "" : emi.amount}
+                                  placeholder="0"
+                                  onChange={(e) => {
                                     const copy = [...installments];
-                                    copy[i].amount = Number(e.target.value);
+                                    copy[i] = { ...copy[i], amount: Number(e.target.value) || 0 };
                                     setInstallments(copy);
                                   }}
-                                  className="w-24 text-right rounded border border-slate-200 px-2 py-1 text-xs font-bold outline-none focus:border-indigo-500"
+                                  className="w-24 text-right rounded-lg border border-slate-300 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-indigo-500"
                                 />
                               </td>
                               <td className="px-3 py-2 text-center">
-                                <select
-                                  value={emi.status}
-                                  onChange={e => {
-                                    const copy = [...installments];
-                                    copy[i].status = e.target.value as "Pending" | "Paid";
-                                    setInstallments(copy);
-                                  }}
-                                  className={`px-2 py-1 rounded font-bold text-[10px] outline-none cursor-pointer ${emi.status === "Paid" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}`}
-                                >
-                                  <option value="Pending">Pending</option>
-                                  <option value="Paid">Paid ✓</option>
-                                </select>
+                                {emi.status === "Paid" ? (
+                                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-extrabold text-[10px]">
+                                    <CheckCircle2 className="size-3.5 text-emerald-600" />
+                                    <span>Paid ✓ {emi.receiptNo ? `(${emi.receiptNo})` : ""}</span>
+                                  </div>
+                                ) : (
+                                  <div className="inline-flex items-center gap-1">
+                                    <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[10px]">
+                                      Pending
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        const collectAmt = Number(emi.amount) || 0;
+                                        if (collectAmt <= 0) {
+                                          alert("कृपया आधी या हप्त्याची रक्कम (Amount) टाका.");
+                                          return;
+                                        }
+                                        const pat = patients.find((p) => String(p.id) === String(selectedPatientId));
+                                        if (!pat) {
+                                          alert("कृपया आधी रुग्ण निवडा.");
+                                          return;
+                                        }
+                                        const modeInput = prompt(
+                                          `रुग्णाकडून "${emi.label || `Installment #${i + 1}`}" चे ₹${collectAmt} जमा करत आहात.\nकृपया पेमेंट मोड टाका (Cash / UPI / Card / Bank Transfer):`,
+                                          "UPI"
+                                        );
+                                        if (!modeInput) return;
+                                        const chosenMode = modeInput.trim() || "UPI";
+
+                                        const dNow = new Date();
+                                        const localTodayIso = `${dNow.getFullYear()}-${String(dNow.getMonth() + 1).padStart(2, "0")}-${String(dNow.getDate()).padStart(2, "0")}`;
+                                        const newRecNo = generateReceiptNo();
+
+                                        // १. चालू रुग्णाचे बिल शोधणे किंवा नवीन तयार करणे
+                                        const rawBills = localStorage.getItem("clinic_bills_data");
+                                        const billsList: any[] = rawBills ? JSON.parse(rawBills) : [];
+                                        let existingBill = billsList.find(
+                                          (b) => String(b.patientId || b.patient_id) === String(pat.id) &&
+                                            (!currentEpisodeId || (b.episodeId || b.episode_id) === currentEpisodeId)
+                                        ) || billsList.find((b) => String(b.patientId || b.patient_id) === String(pat.id));
+
+                                        const actualBillNo = existingBill?.billNo || existingBill?.bill_no || (pat as any)?.billNo || generateBillNo();
+                                        const billIdToUse = existingBill?.id || `bill_${pat.id}`;
+
+                                        // २. नवीन अधिकृत पावती (Receipt) तयार करणे
+                                        const newReceipt = {
+                                          id: `rec_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+                                          receiptNo: newRecNo,
+                                          billNo: actualBillNo,
+                                          episodeId: currentEpisodeId || undefined,
+                                          patientId: pat.id,
+                                          patientName: pat.name || "Patient",
+                                          registrationId: pat.registrationId || "",
+                                          date: localTodayIso,
+                                          amount: collectAmt,
+                                          modeOfPayment: chosenMode,
+                                          paymentMode: chosenMode,
+                                          notes: `${emi.label || `Installment #${i + 1}`}`,
+                                        };
+
+                                        const rawReceipts = localStorage.getItem("clinic_receipts_data");
+                                        const receiptsList: any[] = rawReceipts ? JSON.parse(rawReceipts) : [];
+                                        const updatedReceipts = [newReceipt, ...receiptsList];
+                                        localStorage.setItem("clinic_receipts_data", JSON.stringify(updatedReceipts));
+
+                                        await supabase.from("receipts").upsert({
+                                          id: newReceipt.id,
+                                          receipt_no: newReceipt.receiptNo,
+                                          bill_no: newReceipt.billNo,
+                                          episode_id: newReceipt.episodeId || null,
+                                          patient_id: newReceipt.patientId,
+                                          patient_name: newReceipt.patientName,
+                                          registration_id: newReceipt.registrationId,
+                                          date: newReceipt.date,
+                                          amount: newReceipt.amount,
+                                          mode_of_payment: newReceipt.modeOfPayment,
+                                        });
+
+                                        // ३. बिलाची रक्कम व सर्व पावत्यांची बेरीज अचूक अपडेट करणे
+                                        const patReceipts = updatedReceipts.filter(
+                                          (r) => String(r.patientId || r.patient_id) === String(pat.id) &&
+                                            (r.billNo === actualBillNo || r.bill_no === actualBillNo || !r.billNo)
+                                        );
+                                        const totalPaidForBill = patReceipts.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+                                        const consultFee = Number(existingBill?.consultationFee ?? (pat as any).consultationFee ?? 200);
+                                        const iopaFee = Number(existingBill?.iopaFee ?? (pat as any).iopaCharges ?? 0);
+                                        const txGross = Number(preferredEstimatedTotal || estimatedTotalCost || 0);
+                                        const txDisc = Number(effectivePrefDiscount || safeDiscount || 0);
+                                        const finalBillTotal = Math.max(0, consultFee + iopaFee + txGross - txDisc);
+                                        const newBalanceDue = Math.max(0, finalBillTotal - totalPaidForBill);
+
+                                        const validPref = patientPreferredRows.filter((r) => (r.procedure || "").trim().length > 0);
+                                        const activeRows = validPref.length > 0 ? validPref : procedureRows.filter((r) => (r.procedure || "").trim().length > 0);
+
+                                        const updatedBillObj = {
+                                          ...(existingBill || {}),
+                                          id: billIdToUse,
+                                          episodeId: currentEpisodeId || existingBill?.episodeId || undefined,
+                                          billNo: actualBillNo,
+                                          patientId: pat.id,
+                                          patientName: pat.name || "Patient",
+                                          registrationId: pat.registrationId || "",
+                                          date: existingBill?.date || localTodayIso,
+                                          consultationFee: consultFee,
+                                          iopaFee: iopaFee,
+                                          treatmentsTotal: txGross,
+                                          discount: txDisc,
+                                          totalAmount: finalBillTotal,
+                                          finalAmount: finalBillTotal,
+                                          paidAmount: totalPaidForBill,
+                                          balanceDue: newBalanceDue,
+                                          status: newBalanceDue === 0 ? "Paid" : "Partial",
+                                          items: activeRows.map((vr) => ({
+                                            id: vr.id,
+                                            treatmentName: `${vr.procedure}${vr.toothNo ? ` (#${vr.toothNo})` : ""}`,
+                                            phase: "Installment Plan",
+                                            cost: vr.cost,
+                                            qty: 1,
+                                          })),
+                                          receipts: patReceipts,
+                                        };
+
+                                        const updatedBillsList = existingBill
+                                          ? billsList.map((b) => (b.id === existingBill.id || b.billNo === actualBillNo ? updatedBillObj : b))
+                                          : [updatedBillObj, ...billsList];
+                                        localStorage.setItem("clinic_bills_data", JSON.stringify(updatedBillsList));
+
+                                        await supabase.from("bills").upsert({
+                                          id: updatedBillObj.id,
+                                          episode_id: updatedBillObj.episodeId || null,
+                                          bill_no: updatedBillObj.billNo,
+                                          patient_id: pat.id,
+                                          patient_name: updatedBillObj.patientName,
+                                          registration_id: updatedBillObj.registrationId,
+                                          date: updatedBillObj.date,
+                                          consultation_fee: consultFee,
+                                          iopa_fee: iopaFee,
+                                          treatments_total: txGross,
+                                          discount: txDisc,
+                                          total_amount: finalBillTotal,
+                                          paid_amount: totalPaidForBill,
+                                          balance_due: newBalanceDue,
+                                          outstanding_balance: newBalanceDue,
+                                          status: updatedBillObj.status,
+                                          items: updatedBillObj.items,
+                                          receipts: patReceipts,
+                                        });
+
+                                        // ४. पेशंट मास्टर लेजर अपडेट करणे
+                                        const allPatBills = updatedBillsList.filter((b) => String(b.patientId || b.patient_id) === String(pat.id));
+                                        const aggTotal = allPatBills.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0);
+                                        const aggPaid = allPatBills.reduce((s, b) => s + (Number(b.paidAmount) || 0), 0);
+                                        const aggDue = Math.max(0, aggTotal - aggPaid);
+
+                                        const updatedPts = patients.map((p) =>
+                                          String(p.id) === String(pat.id)
+                                            ? { ...p, treatmentCharges: preferredFinalCost, totalCharges: aggTotal, totalPaid: aggPaid, outstandingBalance: aggDue }
+                                            : p
+                                        );
+                                        setPatients(updatedPts);
+                                        localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPts));
+                                        await supabase.from("patients").update({
+                                          treatment_charges: preferredFinalCost,
+                                          total_charges: aggTotal,
+                                          total_paid: aggPaid,
+                                          outstanding_balance: aggDue,
+                                        }).eq("id", pat.id);
+
+                                        // ५. इन्स्टॉलमेंट स्टेटस 'Paid' आणि पावती नंबर सेव्ह करणे
+                                        const updatedInst = installments.map((item, idx) =>
+                                          idx === i
+                                            ? { ...item, status: "Paid" as const, receiptNo: newRecNo, paidDate: localTodayIso, paymentMode: chosenMode }
+                                            : item
+                                        );
+                                        setInstallments(updatedInst);
+
+                                        window.dispatchEvent(new Event("clinic_receipts_updated"));
+                                        window.dispatchEvent(new Event("clinic_bills_updated"));
+                                        window.dispatchEvent(new Event("clinic_active_patient_changed"));
+                                        window.dispatchEvent(new Event("storage"));
+
+                                        alert(`✅ अधिकृत पावती क्र. ${newRecNo} (₹${collectAmt} - ${chosenMode}) जनरेट झाली असून Billing, Patient Dossier आणि Complete Report मध्ये १००% सिंक झाली आहे!`);
+                                      }}
+                                      className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[10px] shadow-2xs cursor-pointer transition"
+                                      title="हा हप्ता जमा करा व अधिकृत पावती (Receipt) जनरेट करा"
+                                    >
+                                      💳 Collect &amp; Receipt
+                                    </button>
+                                  </div>
+                                )}
                               </td>
-                              <td className="px-3 py-2 text-right">
-                                <button onClick={() => setInstallments(installments.filter(x => x.id !== emi.id))} className="text-rose-400 hover:text-rose-600 font-bold p-1">×</button>
+                              <td className="px-2.5 py-2 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() => setInstallments(installments.filter((x) => x.id !== emi.id))}
+                                  className="text-rose-400 hover:text-rose-600 font-bold p-1 cursor-pointer"
+                                  title="हप्ता काढून टाका"
+                                >
+                                  ×
+                                </button>
                               </td>
                             </tr>
                           ))}
                         </tbody>
                       </table>
-                      <div className="bg-slate-50 p-2 text-right text-[11px] font-bold text-slate-700 border-t border-indigo-100">
-                        Total EMI Scheduled: <span className={installments.reduce((s, x) => s + x.amount, 0) !== preferredFinalCost ? "text-rose-600" : "text-emerald-700"}>₹{installments.reduce((s, x) => s + x.amount, 0)}</span> / ₹{preferredFinalCost}
+                      <div className="bg-slate-50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-700 border-t border-indigo-100">
+                        <span>
+                          Paid via Installments:{" "}
+                          <strong className="text-emerald-700 font-mono">
+                            ₹{installments.filter((x) => x.status === "Paid").reduce((s, x) => s + (Number(x.amount) || 0), 0).toLocaleString("en-IN")}
+                          </strong>
+                        </span>
+                        <span>
+                          Total Installments Scheduled:{" "}
+                          <strong className={`font-mono ${installments.reduce((s, x) => s + (Number(x.amount) || 0), 0) !== preferredFinalCost ? "text-rose-600" : "text-indigo-900"}`}>
+                            ₹{installments.reduce((s, x) => s + (Number(x.amount) || 0), 0).toLocaleString("en-IN")}
+                          </strong>{" "}
+                          / ₹{preferredFinalCost.toLocaleString("en-IN")}
+                        </span>
                       </div>
                     </div>
                   )}

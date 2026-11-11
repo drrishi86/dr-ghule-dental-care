@@ -1186,6 +1186,37 @@ function BillingClientOnly() {
         window.dispatchEvent(new Event("clinic_active_patient_changed"));
       }
 
+      // 🌟 AUTO-SYNC INSTALLMENTS IN TREATMENT PLAN ON FAST COLLECT
+      try {
+        const rawPlans = localStorage.getItem(TREATMENT_PLANS_KEY);
+        if (rawPlans) {
+          const allPlans: any[] = JSON.parse(rawPlans);
+          let plansChanged = false;
+          const updatedPlans = allPlans.map((tp) => {
+            if (String(tp.patientId || tp.patient_id) === String(fastCollectBill.patientId) && Array.isArray(tp.installments) && tp.installments.length > 0) {
+              let runningSum = 0;
+              const newInst = tp.installments.map((inst: any) => {
+                runningSum += Number(inst.amount) || 0;
+                if (inst.status !== "Paid" && (newPaidTotal >= runningSum || Number(inst.amount) === collectNum)) {
+                  plansChanged = true;
+                  return { ...inst, status: "Paid", receiptNo: newReceipt.receiptNo, paidDate: newReceipt.date, paymentMode: fastCollectMode };
+                }
+                return inst;
+              });
+              if (plansChanged) {
+                supabase.from("treatment_plans").update({ installments: newInst }).eq("id", tp.id).then();
+                return { ...tp, installments: newInst };
+              }
+            }
+            return tp;
+          });
+          if (plansChanged) {
+            setTreatmentPlans(updatedPlans);
+            localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(updatedPlans));
+          }
+        }
+      } catch (e) {}
+
       setFastCollectBill(null);
       syncCentralWhatsAppDispatch(fastCollectBill.patientId, newBalDue === 0 ? "cleared_receipt" : "due_reminder");
 
@@ -1457,6 +1488,42 @@ function BillingClientOnly() {
           localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients)); 
           window.dispatchEvent(new Event("clinic_active_patient_changed"));
         } catch { }
+
+        // 🌟 AUTO-SYNC INSTALLMENTS IN TREATMENT PLAN WHEN BILL / RECEIPT IS SAVED
+        if (paymentTodayNum > 0 && newlyAddedReceiptsToCloud.length > 0) {
+          try {
+            const latestRec = newlyAddedReceiptsToCloud[0];
+            const rawPlans = localStorage.getItem(TREATMENT_PLANS_KEY);
+            if (rawPlans) {
+              const allPlans: any[] = JSON.parse(rawPlans);
+              let plansChanged = false;
+              const updatedPlans = allPlans.map((tp) => {
+                if (String(tp.patientId || tp.patient_id) === String(patId) && Array.isArray(tp.installments) && tp.installments.length > 0) {
+                  let runningSum = 0;
+                  let matchedSingle = false;
+                  const newInst = tp.installments.map((inst: any) => {
+                    runningSum += Number(inst.amount) || 0;
+                    if (inst.status !== "Paid" && (updatedEpisodePaid >= runningSum || (!matchedSingle && Number(inst.amount) === paymentTodayNum))) {
+                      matchedSingle = true;
+                      plansChanged = true;
+                      return { ...inst, status: "Paid", receiptNo: latestRec.receiptNo, paidDate: latestRec.date, paymentMode: latestRec.modeOfPayment };
+                    }
+                    return inst;
+                  });
+                  if (plansChanged) {
+                    supabase.from("treatment_plans").update({ installments: newInst }).eq("id", tp.id).then();
+                    return { ...tp, installments: newInst };
+                  }
+                }
+                return tp;
+              });
+              if (plansChanged) {
+                setTreatmentPlans(updatedPlans);
+                localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(updatedPlans));
+              }
+            }
+          } catch (e) {}
+        }
 
         try {
           localStorage.removeItem("clinic_last_workdone_transfer"); 
@@ -2287,38 +2354,56 @@ function BillingClientOnly() {
 
                 <div className="space-y-3 bg-slate-50/60 p-4 rounded-2xl border border-slate-200 shadow-inner flex flex-col justify-between">
                   
-                  {/* 🌟 UPCOMING EMI ALERT */}
+                  {/* 🌟 SYNCHRONIZED TREATMENT INSTALLMENTS SCHEDULE (FOR DENTIST & RECEPTIONIST) */}
                   {(() => {
-                    const activeEpId = currentEpisodeId;
-                    if (!activeEpId || !selectedPatientId) return null;
-                    const activePlan = treatmentPlans.find(tp => tp.episodeId === activeEpId && tp.patientId === selectedPatientId);
-                    if (!activePlan || !activePlan.installments || activePlan.installments.length === 0) return null;
-                    
-                    const pendingEMIs = activePlan.installments.filter(i => i.status === "Pending").sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime());
-                    if (pendingEMIs.length === 0) return null;
+                    if (!selectedPatientId) return null;
+                    const patPlans = treatmentPlans.filter(
+                      (tp) => String(tp.patientId || (tp as any).patient_id) === String(selectedPatientId) &&
+                        Array.isArray((tp as any).installments) && (tp as any).installments.length > 0
+                    );
+                    const activePlan = (currentEpisodeId ? patPlans.find((tp) => (tp.episodeId || (tp as any).episode_id) === currentEpisodeId) : null) || patPlans[0];
+                    if (!activePlan || !Array.isArray((activePlan as any).installments)) return null;
 
-                    const nextEmi = pendingEMIs[0];
-                    
+                    const instList: any[] = (activePlan as any).installments;
+
                     return (
-                      <div className="mb-3 bg-indigo-50 border border-indigo-200 p-3 rounded-xl shadow-2xs flex items-center justify-between">
-                        <div>
-                          <span className="flex items-center gap-1.5 text-[10px] font-extrabold text-indigo-900 uppercase tracking-wider mb-0.5">
+                      <div className="mb-3 bg-indigo-50/70 border border-indigo-200 p-3 rounded-xl shadow-2xs space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="flex items-center gap-1.5 text-[10px] font-extrabold text-indigo-950 uppercase tracking-wider">
                             <Clock className="size-3.5 text-indigo-600" />
-                            Next EMI Due
+                            Treatment Installments Schedule ({instList.filter((x) => x.status === "Paid").length}/{instList.length} Paid)
                           </span>
-                          <span className="text-xs font-bold text-slate-800">Date: {nextEmi.dueDate}</span>
                         </div>
-                        <div className="text-right">
-                          <span className="block text-lg font-black text-indigo-700">₹{nextEmi.amount}</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setNewPaymentAmount(nextEmi.amount);
-                            }}
-                            className="text-[9px] bg-indigo-600 text-white px-2 py-0.5 rounded font-bold hover:bg-indigo-700 cursor-pointer mt-1"
-                          >
-                            Fill Amount
-                          </button>
+                        <div className="max-h-32 overflow-y-auto space-y-1 pr-1">
+                          {instList.map((inst, idx) => (
+                            <div key={inst.id || idx} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-indigo-100 text-[10.5px]">
+                              <div>
+                                <span className="font-bold text-slate-800">{inst.label || `Installment #${idx + 1}`}</span>
+                                <span className="text-slate-500 font-mono ml-2">
+                                  ({inst.dueDate ? inst.dueDate.split("-").reverse().join("-") : "As per Visit"})
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono font-extrabold text-slate-900">₹{Number(inst.amount || 0).toLocaleString("en-IN")}</span>
+                                {inst.status === "Paid" ? (
+                                  <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[9.5px]">
+                                    Paid ✓ {inst.receiptNo ? `(${inst.receiptNo})` : ""}
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setNewPaymentAmount(Number(inst.amount) || 0);
+                                      setBillPaymentNotes(`Installment: ${inst.label || `#${idx + 1}`}`);
+                                    }}
+                                    className="px-2 py-0.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded font-bold text-[9.5px] cursor-pointer"
+                                  >
+                                    Collect ₹{inst.amount}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       </div>
                     );
