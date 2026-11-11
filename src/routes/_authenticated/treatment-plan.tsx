@@ -18,6 +18,7 @@ import {
   Save,
   Clock,
   FolderOpen,
+  Calendar,
   CheckCircle2,
   Copy,
   UserCheck,
@@ -144,6 +145,7 @@ export interface LocalTreatmentPlanRecord {
   patientPreferredEstimatedTotal?: number;
   patientPreferredDiscount?: number;
   patientPreferredFinalCost?: number;
+  installments?: { id: string; amount: number; dueDate: string; status: "Pending" | "Paid" }[];
 }
 
 function getSameDayTreatmentPlanId(plans: LocalTreatmentPlanRecord[], patientId: string): string | null {
@@ -414,6 +416,7 @@ function TreatmentPlanClientOnly() {
     { id: "pref_init", toothNo: "", procedure: "", cost: 0 },
   ]);
   const [patientPreferredDiscount, setPatientPreferredDiscount] = useState<number>(0);
+  const [installments, setInstallments] = useState<{ id: string; amount: number; dueDate: string; status: "Pending" | "Paid" }[]>([]);
   const [isConsultantCase, setIsConsultantCase] = useState(false);
   const [consultantDoctorName, setConsultantDoctorName] = useState("Consultant - Oral Surgeon");
   const [consultantPayoutType, setConsultantPayoutType] = useState<"percentage" | "fixed">("percentage");
@@ -626,6 +629,7 @@ function TreatmentPlanClientOnly() {
       ]);
       setPatientPreferredDiscount(plan.discount || 0);
     }
+    setInstallments(plan.installments || []);
     setIsModalOpen(true);
   };
 
@@ -684,6 +688,7 @@ function TreatmentPlanClientOnly() {
     setEditingPlanId(null);
     setDiscountAmount(0);
     setPatientPreferredDiscount(0);
+    setInstallments([]);
     if (pId) {
       populateRowsFromOdontogram(pId);
     } else {
@@ -1059,6 +1064,7 @@ function TreatmentPlanClientOnly() {
         patientPreferredEstimatedTotal: preferredEstimatedTotal,
         patientPreferredDiscount: effectivePrefDiscount,
         patientPreferredFinalCost: preferredFinalCost,
+        installments,
       };
 
       let updatedList: LocalTreatmentPlanRecord[];
@@ -1088,6 +1094,7 @@ function TreatmentPlanClientOnly() {
         patient_preferred_discount: Number(effectivePrefDiscount || 0),
         patient_preferred_final_cost: Number(preferredFinalCost || 0),
         notes: isConsultantCase ? `Consultant: ${consultantDoctorName}` : "",
+        installments,
       };
 
       // 🌟 PHASE 3 AUDIT FIX: Prevent offline crash & silent ledger failure
@@ -2071,6 +2078,110 @@ function TreatmentPlanClientOnly() {
                       Clicking Save automatically updates <strong>Treatment Charges</strong> in Registration, Episodes, and Master Billing to <strong>₹{preferredFinalCost}</strong>.
                     </span>
                   </div>
+                </div>
+
+                {/* 🌟 TREATMENT INSTALLMENT / EMI TRACKER */}
+                <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-3 shadow-xs mt-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="font-extrabold text-indigo-900 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                        <Calendar className="size-4 text-indigo-600" />
+                        Treatment Installment (EMI) Schedule
+                      </span>
+                      <p className="text-[10px] text-indigo-700 font-medium">Split large treatment costs into scheduled payments (Orthodontics / Implants)</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const count = prompt("किती हप्त्यांमध्ये (Installments) विभागणी करायची आहे? (उदा. 3, 5):", "3");
+                        const num = Number(count);
+                        if (num > 0 && num <= 24) {
+                          const amtPerEmi = Math.round(preferredFinalCost / num);
+                          const newEMIs = Array.from({ length: num }).map((_, i) => {
+                            const d = new Date();
+                            d.setMonth(d.getMonth() + i);
+                            return {
+                              id: `emi_${Date.now()}_${i}`,
+                              amount: i === num - 1 ? preferredFinalCost - (amtPerEmi * (num - 1)) : amtPerEmi,
+                              dueDate: d.toISOString().split("T")[0],
+                              status: "Pending" as const
+                            };
+                          });
+                          setInstallments(newEMIs);
+                        }
+                      }}
+                      className="px-3 py-1.5 bg-indigo-600 text-white text-xs font-bold rounded-xl shadow-2xs hover:bg-indigo-700 cursor-pointer"
+                    >
+                      + Create EMIs
+                    </button>
+                  </div>
+
+                  {installments.length > 0 && (
+                    <div className="overflow-hidden rounded-xl border border-indigo-200 bg-white">
+                      <table className="w-full text-left text-[11px]">
+                        <thead className="bg-indigo-50 text-indigo-900 font-bold uppercase border-b border-indigo-100">
+                          <tr>
+                            <th className="px-3 py-2 text-center w-12">No.</th>
+                            <th className="px-3 py-2">Due Date</th>
+                            <th className="px-3 py-2 text-right">Amount (₹)</th>
+                            <th className="px-3 py-2 text-center">Status</th>
+                            <th className="px-3 py-2 text-right w-12"></th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-indigo-50">
+                          {installments.map((emi, i) => (
+                            <tr key={emi.id} className="hover:bg-slate-50">
+                              <td className="px-3 py-2 text-center font-bold text-slate-500">{i + 1}</td>
+                              <td className="px-3 py-2">
+                                <input
+                                  type="date"
+                                  value={emi.dueDate}
+                                  onChange={e => {
+                                    const copy = [...installments];
+                                    copy[i].dueDate = e.target.value;
+                                    setInstallments(copy);
+                                  }}
+                                  className="rounded border border-slate-200 px-2 py-1 text-xs outline-none focus:border-indigo-500"
+                                />
+                              </td>
+                              <td className="px-3 py-2 text-right">
+                                <input
+                                  type="number"
+                                  value={emi.amount}
+                                  onChange={e => {
+                                    const copy = [...installments];
+                                    copy[i].amount = Number(e.target.value);
+                                    setInstallments(copy);
+                                  }}
+                                  className="w-24 text-right rounded border border-slate-200 px-2 py-1 text-xs font-bold outline-none focus:border-indigo-500"
+                                />
+                              </td>
+                              <td className="px-3 py-2 text-center">
+                                <select
+                                  value={emi.status}
+                                  onChange={e => {
+                                    const copy = [...installments];
+                                    copy[i].status = e.target.value as "Pending" | "Paid";
+                                    setInstallments(copy);
+                                  }}
+                                  className={`px-2 py-1 rounded font-bold text-[10px] outline-none cursor-pointer ${emi.status === "Paid" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}`}
+                                >
+                                  <option value="Pending">Pending</option>
+                                  <option value="Paid">Paid ✓</option>
+                                </select>
+                              </td>
+                              <td className="px-3 py-2 text-right">
+                                <button onClick={() => setInstallments(installments.filter(x => x.id !== emi.id))} className="text-rose-400 hover:text-rose-600 font-bold p-1">×</button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      <div className="bg-slate-50 p-2 text-right text-[11px] font-bold text-slate-700 border-t border-indigo-100">
+                        Total EMI Scheduled: <span className={installments.reduce((s, x) => s + x.amount, 0) !== preferredFinalCost ? "text-rose-600" : "text-emerald-700"}>₹{installments.reduce((s, x) => s + x.amount, 0)}</span> / ₹{preferredFinalCost}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Clean Consultant Case Tag (Linked directly to Master Directory & Expenses) */}

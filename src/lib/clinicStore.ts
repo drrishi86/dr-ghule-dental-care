@@ -1924,6 +1924,7 @@ export async function syncTreatmentPlansFromCloud(): Promise<TreatmentPlanRecord
         discount: Number(d.discount || 0),
         finalTreatmentCost: Number(d.final_treatment_cost || 0),
         notes: d.notes || "",
+        installments: d.installments || [],
       }));
       const deduped = dedupeById(formatted);
       saveLocalTreatmentPlans(deduped);
@@ -1956,6 +1957,7 @@ export async function upsertTreatmentPlanToCloud(plan: TreatmentPlanRecord): Pro
       discount: plan.discount || 0,
       final_treatment_cost: plan.finalTreatmentCost || 0,
       notes: plan.notes || "",
+      installments: plan.installments || [],
     });
     if (error) {
       console.error("Supabase treatment plan upsert error:", error);

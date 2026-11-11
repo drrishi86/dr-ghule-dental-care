@@ -2286,6 +2286,44 @@ function BillingClientOnly() {
                 </div>
 
                 <div className="space-y-3 bg-slate-50/60 p-4 rounded-2xl border border-slate-200 shadow-inner flex flex-col justify-between">
+                  
+                  {/* 🌟 UPCOMING EMI ALERT */}
+                  {(() => {
+                    const activeEpId = currentEpisodeId;
+                    if (!activeEpId || !selectedPatientId) return null;
+                    const activePlan = treatmentPlans.find(tp => tp.episodeId === activeEpId && tp.patientId === selectedPatientId);
+                    if (!activePlan || !activePlan.installments || activePlan.installments.length === 0) return null;
+                    
+                    const pendingEMIs = activePlan.installments.filter(i => i.status === "Pending").sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime());
+                    if (pendingEMIs.length === 0) return null;
+
+                    const nextEmi = pendingEMIs[0];
+                    
+                    return (
+                      <div className="mb-3 bg-indigo-50 border border-indigo-200 p-3 rounded-xl shadow-2xs flex items-center justify-between">
+                        <div>
+                          <span className="flex items-center gap-1.5 text-[10px] font-extrabold text-indigo-900 uppercase tracking-wider mb-0.5">
+                            <Clock className="size-3.5 text-indigo-600" />
+                            Next EMI Due
+                          </span>
+                          <span className="text-xs font-bold text-slate-800">Date: {nextEmi.dueDate}</span>
+                        </div>
+                        <div className="text-right">
+                          <span className="block text-lg font-black text-indigo-700">₹{nextEmi.amount}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewPaymentAmount(nextEmi.amount);
+                            }}
+                            className="text-[9px] bg-indigo-600 text-white px-2 py-0.5 rounded font-bold hover:bg-indigo-700 cursor-pointer mt-1"
+                          >
+                            Fill Amount
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   <div>
                     <div className="flex items-center justify-between border-b border-slate-200 pb-2 mb-2">
                       <div className="flex items-center gap-1.5 text-xs font-extrabold text-blue-900">
