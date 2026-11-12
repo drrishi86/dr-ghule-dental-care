@@ -2165,7 +2165,7 @@ function WorkdoneClientOnly() {
       {activeWorkdoneTab === "workdone" && (
         <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-xs mobile-card-table">
               <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
                 <tr>
                   <th className="px-3.5 py-3.5 w-12 text-center">#</th>
@@ -2194,10 +2194,10 @@ function WorkdoneClientOnly() {
                     const pat = safePts.find((p) => String(p?.id) === String(record.patientId)) || safePts[0];
                     return (
                       <tr key={record.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
+                        <td data-label="#" className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
                           {index + 1}
                         </td>
-                        <td className="px-5 py-3.5">
+                        <td data-label="Patient Profile" className="px-5 py-3.5">
                           <div className="space-y-0.5">
                             <div className="font-extrabold text-slate-900 text-sm leading-tight">
                               {pat?.name || record.patientName || "Unknown Patient"}
@@ -2226,11 +2226,11 @@ function WorkdoneClientOnly() {
                             )}
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 text-slate-800 font-medium max-w-xs truncate" title={record.procedureDone}>
+                        <td data-label="Description" className="px-4 py-3.5 text-slate-800 font-medium max-w-xs truncate" title={record.procedureDone}>
                           {record.toothNo ? <span className="font-bold text-blue-600 mr-1">[#{record.toothNo}]</span> : ""}
                           {record.procedureDone || "—"}
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-slate-600">
+                        <td data-label="Next Appt" className="px-4 py-3.5 font-mono text-slate-600">
                           {record.nextAppointmentDate ? (
                             <span className="inline-flex flex-col items-start gap-0.5 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-700 font-bold px-2 py-1 text-[10px] shadow-2xs">
                               <span>{record.nextAppointmentDate}</span>
@@ -2240,7 +2240,7 @@ function WorkdoneClientOnly() {
                             "—"
                           )}
                         </td>
-                        <td className="px-4 py-3.5 text-center">
+                        <td data-label="Status" className="px-4 py-3.5 text-center">
                           <span
                             className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold border uppercase tracking-wider ${record.status === "Completed"
                               ? "bg-emerald-50 text-emerald-800 border-emerald-200"
@@ -2250,7 +2250,7 @@ function WorkdoneClientOnly() {
                             {record.status === "Completed" ? "Completed" : "Pending"}
                           </span>
                         </td>
-                        <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        <td data-label="Actions" className="px-5 py-3.5 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
@@ -2357,7 +2357,7 @@ function WorkdoneClientOnly() {
       {activeWorkdoneTab === "labTracker" && (
         <div className="rounded-2xl border border-indigo-200 bg-white overflow-hidden shadow-xs hover:border-indigo-300 transition-colors">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-xs mobile-card-table">
               <thead className="border-b border-indigo-100 bg-indigo-50/50 text-indigo-900 uppercase text-[10px] font-bold tracking-wider">
                 <tr>
                   <th className="px-3.5 py-3.5 w-12 text-center">#</th>
@@ -2386,10 +2386,10 @@ function WorkdoneClientOnly() {
                       : false;
                     return (
                       <tr key={order.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
+                        <td data-label="#" className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
                           {index + 1}
                         </td>
-                        <td className="px-5 py-3.5">
+                        <td data-label="Patient Profile" className="px-5 py-3.5">
                           <div className="space-y-0.5">
                             <div className="font-extrabold text-slate-900 text-sm leading-tight">
                               {order.patientName || pat?.name || "Unknown Patient"}
@@ -2413,29 +2413,29 @@ function WorkdoneClientOnly() {
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 font-mono font-bold text-indigo-700">
+                        <td data-label="Slip No" className="px-4 py-3.5 font-mono font-bold text-indigo-700">
                           <span className="bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-md">
                             {order.slipNo || "—"}
                           </span>
                         </td>
-                        <td className="px-3.5 py-3.5 text-center font-mono font-extrabold text-blue-700">
+                        <td data-label="Tooth #" className="px-3.5 py-3.5 text-center font-mono font-extrabold text-blue-700">
                           #{order.toothNo || "—"}
                         </td>
-                        <td className="px-4 py-3.5 font-bold text-slate-800">{order.labName || "—"}</td>
-                        <td className="px-4 py-3.5">
+                        <td data-label="Lab Partner" className="px-4 py-3.5 font-bold text-slate-800">{order.labName || "—"}</td>
+                        <td data-label="Prosthesis & Shade" className="px-4 py-3.5">
                           <div className="font-semibold text-slate-900 leading-tight">{order.prosthesisType || "—"}</div>
                           <div className="text-[10px] font-mono font-bold text-amber-700 flex items-center gap-1 mt-0.5">
                             <Palette className="size-3 text-amber-500" />
                             <span>Shade: {order.shade || "—"}</span>
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-[11px]">
+                        <td data-label="Dates (Sent/Due)" className="px-4 py-3.5 font-mono text-[11px]">
                           <div className="text-slate-500">Sent: {order.dispatchDate || "—"}</div>
                           <div className={`font-bold ${isDueSoon ? "text-rose-600 animate-pulse font-extrabold" : "text-indigo-700"}`}>
                             Due: {order.expectedDate || "—"}
                           </div>
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td data-label="Status" className="px-4 py-3.5">
                           <select
                             value={order.status || "Impression Sent"}
                             onChange={(e) => handleQuickUpdateLabStatus(order, e.target.value as any)}
@@ -2454,7 +2454,7 @@ function WorkdoneClientOnly() {
                             )}
                           </select>
                         </td>
-                        <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        <td data-label="Actions" className="px-5 py-3.5 text-right whitespace-nowrap">
                           <ActionSuiteButtons
                             onView={() => setViewingLabOrder(order)}
                             onEdit={() => {

@@ -1283,7 +1283,7 @@ export function RegistrationPage() {
       {/* 3. PATIENT DIRECTORY TABLE */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-xs mobile-card-table">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
                 <th className="px-3 py-3 w-10 text-center">Sr. No.</th>
@@ -1327,12 +1327,12 @@ export function RegistrationPage() {
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
                       {/* 1st Column: Sr. No. */}
-                      <td className="px-3 py-3 text-center font-mono font-bold text-slate-400 text-[11px]">
+                      <td data-label="Sr. No." className="px-3 py-3 text-center font-mono font-bold text-slate-400 text-[11px]">
                         {index + 1}
                       </td>
 
                       {/* 2nd Column: Patient Profile (Name, Age & Gender, Mobile, Reg ID, Reg Date one below the other) */}
-                      <td className="px-4 py-3">
+                      <td data-label="Patient Profile" className="px-4 py-3">
                         <div className="space-y-1">
                           <button
                             type="button"
@@ -1362,7 +1362,7 @@ export function RegistrationPage() {
                       </td>
 
                       {/* 3rd Column: Referred By */}
-                      <td className="px-4 py-3 align-top">
+                      <td data-label="Referred By" className="px-4 py-3 align-top">
                         <div className="space-y-1 pt-1">
                           {hasReferrer ? (
                             <>
@@ -1390,7 +1390,7 @@ export function RegistrationPage() {
                       </td>
 
                       {/* 4th Column: Billing & Dues (With Synced Treatment Plan Charges) */}
-                      <td className="px-4 py-3 align-top">
+                      <td data-label="Billing & Dues" className="px-4 py-3 align-top">
                         <div className="space-y-1 pt-1">
                           <div className="font-mono text-xs">
                             <span className="text-[10px] text-slate-400 mr-1">Bill:</span>
@@ -1422,7 +1422,7 @@ export function RegistrationPage() {
                       </td>
 
                       {/* 5th Column: Actions */}
-                      <td className="px-5 py-3 text-right whitespace-nowrap align-top">
+                      <td data-label="Actions" className="px-5 py-3 text-right whitespace-nowrap align-top">
                         <div className="inline-flex items-center gap-1.5 justify-end">
                           <button
                             type="button"

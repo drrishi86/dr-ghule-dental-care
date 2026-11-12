@@ -575,7 +575,7 @@ export function ReportsPage() {
       {/* 3. CONCISE & STREAMLINED PATIENT REPORTS LEDGER TABLE */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-xs mobile-card-table">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
                 <th className="px-3.5 py-3.5 w-12 text-center">#</th>
@@ -605,10 +605,10 @@ export function ReportsPage() {
                   const hasFiles = Boolean(rep.fileUrls && rep.fileUrls.length > 0);
                   return (
                     <tr key={rep.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
+                      <td data-label="#" className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
                         {index + 1}
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td data-label="Patient Profile" className="px-5 py-3.5">
                         <div className="space-y-0.5">
                           <div className="text-sm font-bold text-slate-900 leading-tight">
                             {pat?.name || rep.patientName || "Unknown Patient"}
@@ -638,13 +638,13 @@ export function ReportsPage() {
                         </div>
                       </td>
 
-                      <td className="px-4 py-3.5">
+                      <td data-label="Report Type" className="px-4 py-3.5">
                         <span className="inline-block rounded-lg bg-indigo-50 border border-indigo-100 px-2.5 py-1 text-[10px] font-extrabold text-indigo-700 shadow-2xs">
                           {rep.reportType}
                         </span>
                       </td>
 
-                      <td className="px-4 py-3.5">
+                      <td data-label="Attachments" className="px-4 py-3.5">
                         {hasFiles ? (
                           <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-mono font-bold text-slate-700">
                             <ImageIcon className="size-3 text-slate-500" />
@@ -657,7 +657,7 @@ export function ReportsPage() {
                         )}
                       </td>
 
-                      <td className="px-4 py-3.5 text-slate-800 font-medium min-w-[240px]">
+                      <td data-label="Notes" className="px-4 py-3.5 text-slate-800 font-medium min-w-[240px]">
                         {rep.notes ? (
                           <div className="space-y-1">
                             {rep.notes.split("\n").map((line, lIdx) => {
@@ -688,7 +688,7 @@ export function ReportsPage() {
                         )}
                       </td>
 
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                      <td data-label="Actions" className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
                           onView={() => setViewingReport(rep)}
                           onEdit={() => loadExistingReportIntoForm(rep)}
