@@ -1844,7 +1844,7 @@ function BillingClientOnly() {
       {/* 4. MASTER LEDGER TABLE */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-xs mobile-card-table">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
                 <th className="px-3.5 py-3.5 w-12 text-center">#</th>
@@ -1898,10 +1898,10 @@ function BillingClientOnly() {
                       key={bill.id || bill.billNo || (bill as any).bill_no || `bill_key_${index}`}
                       className="hover:bg-slate-50/80 transition-colors"
                     >
-                      <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
+                      <td data-label="#" className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
                         {index + 1}
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td data-label="Patient Profile" className="px-5 py-3.5">
                         <div className="space-y-0.5">
                           <div className="font-extrabold text-slate-900 text-sm leading-tight">
                             {pat?.name || bill.patientName || "Unknown Patient"}
@@ -1930,19 +1930,19 @@ function BillingClientOnly() {
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-[11px] font-medium text-slate-700 max-w-xs truncate" title={episodeSummary}>
+                      <td data-label="Episode Summary" className="px-4 py-3.5 text-[11px] font-medium text-slate-700 max-w-xs truncate" title={episodeSummary}>
                         {episodeSummary}
                       </td>
-                      <td className="px-3 py-3.5 font-mono text-[11px] font-bold text-blue-700 whitespace-nowrap">
+                      <td data-label="Bill No" className="px-3 py-3.5 font-mono text-[11px] font-bold text-blue-700 whitespace-nowrap">
                         <span className="bg-blue-50 px-2 py-0.5 rounded border border-blue-100 block w-fit">
                           {bill.billNo || (bill as any).bill_no}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-right font-semibold text-slate-800 tabular-nums">₹{billTot}</td>
-                      <td className="px-4 py-3.5 font-mono text-right font-bold text-emerald-700 tabular-nums">
+                      <td data-label="Total Cost" className="px-4 py-3.5 font-mono text-right font-semibold text-slate-800 tabular-nums">₹{billTot}</td>
+                      <td data-label="Paid" className="px-4 py-3.5 font-mono text-right font-bold text-emerald-700 tabular-nums">
                         ₹{totalActuallyPaid}
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-right font-bold tabular-nums">
+                      <td data-label="Balance Due" className="px-4 py-3.5 font-mono text-right font-bold tabular-nums">
                         {currentBalance > 0 ? (
                           <span className="bg-rose-50 text-rose-700 px-2 py-0.5 rounded border border-rose-100">
                             ₹{currentBalance}
@@ -1951,7 +1951,7 @@ function BillingClientOnly() {
                           <span className="text-emerald-700 font-extrabold">₹0</span>
                         )}
                       </td>
-                      <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                      <td data-label="Status" className="px-4 py-3.5 text-center whitespace-nowrap">
                         {currentBalance > 0 ? (
                           <span className="inline-flex items-center gap-1 text-[10px] bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-0.5 rounded-md font-bold whitespace-nowrap">
                             Pending
@@ -1962,7 +1962,7 @@ function BillingClientOnly() {
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-2 text-right">
+                      <td data-label="Actions" className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <div className="flex flex-col gap-1 items-end">
                             <button

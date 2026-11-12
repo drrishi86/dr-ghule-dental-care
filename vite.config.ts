@@ -5,6 +5,7 @@
 //     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
   tanstackStart: {
@@ -13,6 +14,27 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
+    plugins: [
+      VitePWA({
+        registerType: "autoUpdate",
+        includeAssets: ["favicon.ico", "robots.txt", "ClinicLogo/ClinicLogo.png"],
+        manifest: {
+          short_name: "ClinicDesk",
+          name: "Dr. Ghule Dental Care",
+          icons: [
+            {
+              src: "/ClinicLogo/ClinicLogo.png",
+              sizes: "192x192 512x512",
+              type: "image/png",
+            },
+          ],
+          start_url: "/",
+          display: "standalone",
+          theme_color: "#2563eb",
+          background_color: "#ffffff",
+        },
+      }),
+    ],
     build: {
       sourcemap: false, // प्रोडक्शन बिल्डमध्ये सोर्स मॅप्स बंद ठेवणे (मूळ TypeScript कोड लपवणे)
       chunkSizeWarningLimit: 1000,

@@ -213,3 +213,48 @@ header a[class*="bg-blue-600"] {
     print-color-adjust: exact !important;
   }
 }
+/* 📱 Mobile Responsive Card Tables */
+@media (max-width: 768px) {
+  .mobile-card-table thead {
+    display: none !important;
+  }
+  .mobile-card-table tbody {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    background: transparent !important;
+  }
+  .mobile-card-table tr {
+    display: flex !important;
+    flex-direction: column !important;
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 12px !important;
+    padding: 8px !important;
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
+  }
+  .mobile-card-table td {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    border: none !important;
+    border-bottom: 1px solid #f1f5f9 !important;
+    padding: 8px 4px !important;
+    text-align: right !important;
+  }
+  .mobile-card-table td:last-child {
+    border-bottom: none !important;
+    justify-content: center !important;
+    gap: 8px !important;
+  }
+  .mobile-card-table td::before {
+    content: attr(data-label);
+    font-weight: 800 !important;
+    font-size: 10px !important;
+    text-transform: uppercase !important;
+    color: #64748b !important;
+    text-align: left !important;
+    flex-shrink: 0 !important;
+    margin-right: 12px !important;
+  }
+}
