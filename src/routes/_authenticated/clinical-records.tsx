@@ -1731,7 +1731,7 @@ function ClinicalRecordsClientOnly() {
 
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-xs mobile-card-table">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
                 <th className="px-3.5 py-3.5 w-12 text-center">#</th>
@@ -1768,10 +1768,10 @@ function ClinicalRecordsClientOnly() {
                     .map((k) => `#${k}`);
                   return (
                     <tr key={rec.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
+                      <td data-label="#" className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
                         {index + 1}
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td data-label="Patient Profile" className="px-5 py-3.5">
                         <div className="space-y-0.5">
                           <div className="text-sm font-bold text-slate-900 leading-tight">
                             {pat?.name || "Unknown Patient"}
@@ -1800,7 +1800,7 @@ function ClinicalRecordsClientOnly() {
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td data-label="Complaint" className="px-4 py-3.5">
                         <div className="space-y-1">
                           <p className="font-semibold text-slate-900 text-xs line-clamp-2" title={rec.chiefComplaint}>
                             {rec.chiefComplaint}
@@ -1812,7 +1812,7 @@ function ClinicalRecordsClientOnly() {
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td data-label="Diagnosis" className="px-4 py-3.5">
                         <div className="space-y-1">
                           {Array.isArray(rec.diagnosis) && rec.diagnosis.length > 0 ? (
                             <div className="flex flex-wrap gap-1">
@@ -1843,7 +1843,7 @@ function ClinicalRecordsClientOnly() {
                           )}
                         </div>
                       </td>
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                      <td data-label="Actions" className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
                           onView={() => setViewRecord(rec)}
                           onEdit={() => loadExistingRecordIntoForm(rec)}

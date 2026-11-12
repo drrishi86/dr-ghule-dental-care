@@ -1512,7 +1512,7 @@ export function AnalysisPage() {
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-xs mobile-card-table">
               <thead className="bg-slate-50/80 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600 tracking-wider">
                 <tr>
                   <th className="px-4 py-3">Specialty / Department</th>
@@ -1526,7 +1526,7 @@ export function AnalysisPage() {
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {Object.entries(procedureCategoryMetrics).map(([catName, m]) => (
                   <tr key={catName} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="px-4 py-3 font-bold text-slate-900 flex items-center gap-2">
+                    <td data-label="Specialty" className="px-4 py-3 font-bold text-slate-900 flex items-center gap-2">
                       <span className="size-2 rounded-full bg-blue-600 shrink-0" />
                       <span>{catName}</span>
                     </td>

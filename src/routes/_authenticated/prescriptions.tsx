@@ -1542,7 +1542,7 @@ export function PrescriptionsPage() {
 
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-xs mobile-card-table">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
                 <th className="px-3.5 py-3.5 w-12 text-center">#</th>
@@ -1571,10 +1571,10 @@ export function PrescriptionsPage() {
                   const matchedEpisode = episodes.find((e) => e.id === rx.episodeId);
                   return (
                     <tr key={rx.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
+                      <td data-label="#" className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
                         {idx + 1}
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td data-label="Patient Profile" className="px-5 py-3.5">
                         <div className="space-y-0.5">
                           <div className="font-extrabold text-slate-900 text-sm leading-tight">
                             {pat?.name || rx.patientName || "Unknown Patient"}
@@ -1621,7 +1621,7 @@ export function PrescriptionsPage() {
                           })()}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-slate-800 font-medium max-w-xs">
+                      <td data-label="Medicines" className="px-4 py-3.5 text-slate-800 font-medium max-w-xs">
                         <div className="truncate font-semibold text-slate-900" title={rx.items?.map((i) => i.medicineName).join(", ") || "—"}>
                           {rx.items?.map((i) => i.medicineName).join(", ") || "—"}
                         </div>
@@ -1629,10 +1629,10 @@ export function PrescriptionsPage() {
                           {rx.items?.length || 0} medicine(s) prescribed
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 font-mono font-bold text-indigo-700">
+                      <td data-label="Recall" className="px-4 py-3.5 font-mono font-bold text-indigo-700">
                         {rx.nextVisit || (rx as any).recallPeriod || "No strict recall"}
                       </td>
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                      <td data-label="Actions" className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
                           onView={() => setViewingRx(rx)}
                           onEdit={() => loadExistingPrescriptionIntoForm(rx)}
