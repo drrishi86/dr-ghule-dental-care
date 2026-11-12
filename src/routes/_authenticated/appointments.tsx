@@ -1506,7 +1506,7 @@ export function AppointmentsPage() {
             </span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-xs mobile-card-table">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
                 <tr>
                   <th className="px-4 py-3.5 w-28">Due Date</th>
@@ -1539,7 +1539,7 @@ export function AppointmentsPage() {
                               : "hover:bg-slate-50/80"
                           }`}
                       >
-                        <td className="px-4 py-3.5 font-mono font-bold whitespace-nowrap">
+                        <td data-label="Due Date" className="px-4 py-3.5 font-mono font-bold whitespace-nowrap">
                           {isOverdue ? (
                             <span className="inline-flex items-center gap-1 text-rose-700 font-black">
                               🚨 {r.dueDate}
@@ -1552,10 +1552,10 @@ export function AppointmentsPage() {
                             <span className="text-slate-600">{r.dueDate}</span>
                           )}
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-slate-500 font-bold">
+                        <td data-label="Reg ID" className="px-4 py-3.5 font-mono text-slate-500 font-bold">
                           {r.registrationId}
                         </td>
-                        <td className="px-5 py-3.5">
+                        <td data-label="Patient" className="px-5 py-3.5">
                           <div>
                             <span className="font-bold text-slate-900 block">{r.patientName}</span>
                             {r.mobile && (
@@ -1565,15 +1565,15 @@ export function AppointmentsPage() {
                             )}
                           </div>
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td data-label="Source" className="px-4 py-3.5">
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
                             {r.source}
                           </span>
                         </td>
-                        <td className="px-5 py-3.5 max-w-xs truncate font-medium text-slate-800" title={r.purpose}>
+                        <td data-label="Purpose" className="px-5 py-3.5 max-w-xs truncate font-medium text-slate-800" title={r.purpose}>
                           {r.purpose}
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td data-label="Status" className="px-4 py-3.5">
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${r.status === "Completed"
                                 ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
@@ -1585,7 +1585,7 @@ export function AppointmentsPage() {
                             {r.status === "Completed" ? "Visited ✓" : isOverdue ? "Overdue" : "Pending"}
                           </span>
                         </td>
-                        <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        <td data-label="Actions" className="px-5 py-3.5 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"

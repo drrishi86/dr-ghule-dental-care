@@ -471,94 +471,94 @@ ${liveDossierUrl}`;
       {/* 3. DIRECTORY DOSSIER SELECTION LEDGER TABLE */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors no-print">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
-              <tr>
-                <th className="px-3.5 py-3.5 w-12 text-center">Sr. No.</th>
-                <th className="px-5 py-3.5 min-w-[260px]">Patient Profile</th>
-                <th className="px-4 py-3.5 w-48 text-center">Clinical Archives</th>
-                <th className="px-4 py-3.5 text-right w-32">Balance Due</th>
-                <th className="px-5 py-3.5 text-right w-44">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
-              {loading ? (
+          <table className="w-full text-left text-xs mobile-card-table">
+              <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
                 <tr>
-                  <td colSpan={4} className="px-4 py-12 text-center text-slate-400">
-                    Syncing patient dossier data from cloud...
-                  </td>
+                  <th className="px-3.5 py-3.5 w-12 text-center">Sr. No.</th>
+                  <th className="px-5 py-3.5 min-w-[260px]">Patient Profile</th>
+                  <th className="px-4 py-3.5 w-48 text-center">Clinical Archives</th>
+                  <th className="px-4 py-3.5 text-right w-32">Balance Due</th>
+                  <th className="px-5 py-3.5 text-right w-44">Actions</th>
                 </tr>
-              ) : filteredPatients.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="px-4 py-12 text-center text-slate-400">
-                    No registered patients found. Register a patient to generate their complete dossier.
-                  </td>
-                </tr>
-              ) : (
-                filteredPatients.map((p, index) => {
-                  const patExams = clinicalRecords.filter((r) => String(r.patientId) === String(p.id));
-                  const patReps = reports.filter((r) => String(r.patientId) === String(p.id));
-                  const regDateFormatted = p.createdAt
-                    ? new Date(p.createdAt).toLocaleDateString("en-IN", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      })
-                    : "—";
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700">
+                {loading ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-12 text-center text-slate-400">
+                      Syncing patient dossier data from cloud...
+                    </td>
+                  </tr>
+                ) : filteredPatients.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-12 text-center text-slate-400">
+                      No registered patients found. Register a patient to generate their complete dossier.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredPatients.map((p, index) => {
+                    const patExams = clinicalRecords.filter((r) => String(r.patientId) === String(p.id));
+                    const patReps = reports.filter((r) => String(r.patientId) === String(p.id));
+                    const regDateFormatted = p.createdAt
+                      ? new Date(p.createdAt).toLocaleDateString("en-IN", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        })
+                      : "—";
 
-                  return (
-                    <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
-                      {/* 1st Column: Sr. No. */}
-                      <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400 text-xs">
-                        {index + 1}
-                      </td>
+                    return (
+                      <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
+                        {/* 1st Column: Sr. No. */}
+                        <td data-label="#" className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400 text-xs">
+                          {index + 1}
+                        </td>
 
-                      {/* 2nd Column: Patient Profile (Avatar Removed, One below the other) */}
-                      <td className="px-5 py-3.5">
-                        <div className="space-y-1">
-                          <div className="font-extrabold text-slate-900 text-sm leading-tight">
-                            {p.name}
+                        {/* 2nd Column: Patient Profile (Avatar Removed, One below the other) */}
+                        <td data-label="Patient Profile" className="px-5 py-3.5">
+                          <div className="space-y-1">
+                            <div className="font-extrabold text-slate-900 text-sm leading-tight">
+                              {p.name}
+                            </div>
+                            <div className="text-[11px] text-slate-600 font-medium">
+                              {p.age ? `${p.age} yrs` : ""} {p.gender ? `· ${p.gender}` : ""}
+                            </div>
+                            <div className="text-[11px] font-mono font-semibold text-slate-700 flex items-center gap-1">
+                              <Phone className="size-3 text-slate-400" />
+                              {p.mobile || "—"}
+                            </div>
+                            <div className="pt-0.5">
+                              <span className="inline-block font-mono text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded shadow-2xs">
+                                ID: {p.registrationId || "—"}
+                              </span>
+                            </div>
+                            <div className="text-[10px] font-mono text-slate-500 font-semibold pt-0.5 flex items-center gap-1">
+                              <Clock className="size-3 text-slate-400" />
+                              <span>Date of Registration: {regDateFormatted}</span>
+                            </div>
                           </div>
-                          <div className="text-[11px] text-slate-600 font-medium">
-                            {p.age ? `${p.age} yrs` : ""} {p.gender ? `· ${p.gender}` : ""}
-                          </div>
-                          <div className="text-[11px] font-mono font-semibold text-slate-700 flex items-center gap-1">
-                            <Phone className="size-3 text-slate-400" />
-                            {p.mobile || "—"}
-                          </div>
-                          <div className="pt-0.5">
-                            <span className="inline-block font-mono text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded shadow-2xs">
-                              ID: {p.registrationId || "—"}
+                        </td>
+                        <td data-label="Archives" className="px-4 py-3.5 text-center">
+                          <div className="flex items-center justify-center gap-2">
+                            <span className="bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200 text-[10px] font-bold text-slate-600 shadow-2xs flex items-center gap-1" title="Clinical Encounters">
+                              <Stethoscope className="size-3" /> {patExams.length}
+                            </span>
+                            <span className="bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200 text-[10px] font-bold text-slate-600 shadow-2xs flex items-center gap-1" title="Uploaded Reports">
+                              <FolderArchive className="size-3" /> {patReps.length}
                             </span>
                           </div>
-                          <div className="text-[10px] font-mono text-slate-500 font-semibold pt-0.5 flex items-center gap-1">
-                            <Clock className="size-3 text-slate-400" />
-                            <span>Date of Registration: {regDateFormatted}</span>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 text-center">
-                        <div className="flex items-center justify-center gap-2">
-                          <span className="bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200 text-[10px] font-bold text-slate-600 shadow-2xs flex items-center gap-1" title="Clinical Encounters">
-                            <Stethoscope className="size-3" /> {patExams.length}
-                          </span>
-                          <span className="bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200 text-[10px] font-bold text-slate-600 shadow-2xs flex items-center gap-1" title="Uploaded Reports">
-                            <FolderArchive className="size-3" /> {patReps.length}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 font-mono text-right font-bold tabular-nums">
-                        {p.outstandingBalance && p.outstandingBalance > 0 ? (
-                          <span className="bg-rose-50 text-rose-700 px-2.5 py-1 rounded-md border border-rose-100">
-                            ₹{p.outstandingBalance}
-                          </span>
-                        ) : (
-                          <span className="bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-md border border-emerald-100 inline-flex items-center justify-end gap-1">
-                            <CheckCircle2 className="size-3" /> Settled
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        </td>
+                        <td data-label="Balance Due" className="px-4 py-3.5 font-mono text-right font-bold tabular-nums">
+                          {p.outstandingBalance && p.outstandingBalance > 0 ? (
+                            <span className="bg-rose-50 text-rose-700 px-2.5 py-1 rounded-md border border-rose-100">
+                              ₹{p.outstandingBalance}
+                            </span>
+                          ) : (
+                            <span className="bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-md border border-emerald-100 inline-flex items-center justify-end gap-1">
+                              <CheckCircle2 className="size-3" /> Settled
+                            </span>
+                          )}
+                        </td>
+                        <td data-label="Actions" className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
                           onView={() => {
                             setSelectedPatientId(p.id);

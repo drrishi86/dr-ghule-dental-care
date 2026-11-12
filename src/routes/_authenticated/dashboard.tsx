@@ -1818,7 +1818,7 @@ export function DashboardView() {
             </button>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-xs mobile-card-table">
               <thead className="bg-slate-50 border-b border-slate-100 text-slate-500 font-semibold uppercase text-[9px] tracking-wider">
                 <tr>
                   <th className="py-2.5 px-4">Patient Profile</th>
@@ -1833,19 +1833,19 @@ export function DashboardView() {
                 ) : (
                   patientsWithDues.slice(0, 15).map((p) => (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-2.5 px-4">
+                      <td data-label="Patient Profile" className="py-2.5 px-4">
                         <span className="font-bold text-slate-900 block">{p.name}</span>
                         <span className="text-[9px] font-mono text-slate-400">
                           {p.registrationId} {p.mobile ? `· 📞 ${p.mobile}` : ""}
                         </span>
                       </td>
-                      <td className="py-2.5 px-4 font-mono font-medium text-right text-emerald-600">
+                      <td data-label="Total Paid" className="py-2.5 px-4 font-mono font-medium text-right text-emerald-600">
                         {Number(p.totalPaid || 0).toLocaleString("en-IN")}
                       </td>
-                      <td className="py-2.5 px-4 font-mono font-extrabold text-right text-rose-600">
+                      <td data-label="Due Balance" className="py-2.5 px-4 font-mono font-extrabold text-right text-rose-600">
                         ₹{Number(p.outstandingBalance || 0).toLocaleString("en-IN")}
                       </td>
-                      <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                      <td data-label="Actions" className="py-2.5 px-4 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => handleOpenPatientLedger(p.id)}

@@ -930,7 +930,7 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
       {activeTab === "ledger" && (
         <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors no-print">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-xs mobile-card-table">
               <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
                 <tr>
                   <th className="px-4 py-3.5 w-24">Date</th>
@@ -957,10 +957,10 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                 ) : (
                   filteredExpenses.map((item) => (
                     <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-4 py-3.5 whitespace-nowrap font-mono tabular-nums text-slate-500 font-medium">
+                      <td data-label="Date" className="px-4 py-3.5 whitespace-nowrap font-mono tabular-nums text-slate-500 font-medium">
                         {item.date}
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td data-label="Details" className="px-5 py-3.5">
                         <div className="font-extrabold text-slate-900">{item.description}</div>
                         <div className="mt-1 flex items-center gap-1.5">
                           <span className="rounded-md bg-indigo-50 border border-indigo-100 px-2 py-0.5 text-[10px] font-extrabold text-indigo-700">
@@ -973,14 +973,14 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                           ) : null}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td data-label="Recipient" className="px-4 py-3.5">
                         <div className="font-bold text-slate-700">{item.recipient || "—"}</div>
                         <div className="text-[10px] text-slate-500 font-medium mt-0.5">Mode: {item.paymentMode}</div>
                       </td>
-                      <td className="px-4 py-3.5 font-mono tabular-nums font-extrabold text-slate-900 text-right">
+                      <td data-label="Amount" className="px-4 py-3.5 font-mono tabular-nums font-extrabold text-slate-900 text-right">
                         ₹{Number(item.amount).toLocaleString("en-IN")}
                       </td>
-                      <td className="px-4 py-3.5 text-center">
+                      <td data-label="Status" className="px-4 py-3.5 text-center">
                         <span
                           className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border ${
                             item.status === "Due"
@@ -991,7 +991,7 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                           {item.status || "Paid"}
                         </span>
                       </td>
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                      <td data-label="Actions" className="px-5 py-3.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
