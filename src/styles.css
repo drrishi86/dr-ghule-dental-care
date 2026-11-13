@@ -1,8 +1,8 @@
 /* 1. Google Fonts: Inter (Body & Numbers) + Plus Jakarta Sans (Headings) */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 @import "tailwindcss";
-@source "../src";
 @import "tw-animate-css";
+@source "../src";
 @custom-variant dark (&:is(.dark *));
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
