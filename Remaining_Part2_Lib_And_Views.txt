@@ -665,6 +665,13 @@ export const PHARMA_MEDICINE_MAP: [RegExp, string][] = [
 
 // ================= à¥¨. à¤¦à¤‚à¤¤à¤µà¥ˆà¤¦à¥à¤¯à¤•à¥€à¤¯ à¤¨à¤¿à¤¦à¤¾à¤¨ à¤µ à¤•à¥à¤²à¤¿à¤¨à¤¿à¤•à¤² à¤¸à¤‚à¤œà¥à¤žà¤¾ (Dental Terminology) =================
 export const DENTAL_CLINICAL_MAP: [RegExp, string][] = [
+  // ðŸŒŸ SQA FIX: Specific Whisper mis-transcriptions and complex clinical terms
+  [/\b(dye laser essence|die laser essence|dilaceration|à¤¡à¤¾à¤¯à¤²à¥…à¤¸à¤°à¥‡à¤¶à¤¨)\b/gi, "Dilaceration"],
+  [/\b(grossly decayed|crossly decayed|à¤—à¥‰à¤¸à¤²à¥€ à¤¡à¤¿à¤•à¥‡à¤¡)\b/gi, "Grossly Decayed"],
+  [/\b(root piece|route piece|à¤°à¥‚à¤Ÿ à¤ªà¥€à¤¸)\b/gi, "Root Piece"],
+  [/\b(b m p|bmp|biomechanical preparation)\b/gi, "Biomechanical Preparation (BMP)"],
+  [/\b(r v g|rvg|à¤†à¤° à¤µà¥à¤¹à¥€ à¤œà¥€)\b/gi, "RVG Radiograph"],
+  
   [/\b(route can all|route canal|root can all|rct|à¤†à¤°à¤¸à¥€à¤Ÿà¥€|à¤°à¥‚à¤Ÿ à¤•à¥…à¤¨à¥‰à¤²)\b/gi, "Root Canal Treatment (RCT)"],
   [/\b(pulp it is|pulpitis|à¤ªà¤²à¤ªà¤¾à¤¯à¤Ÿà¤¿à¤¸)\b/gi, "Irreversible Pulpitis"],
   [/\b(abscess|periapical abscess|pus ahe|à¤ªà¥‚ à¤­à¤°à¤²à¤¾|à¤¸à¥‚à¤œ à¤†à¤£à¤¿ à¤ªà¥‚)\b/gi, "Periapical Abscess with Draining Sinus"],
@@ -1004,7 +1011,7 @@ export function parseMultiFieldVoiceInput(rawText: string): ParsedOpdData {
   }
 
   // à¥ª. à¤°à¥à¤—à¥à¤£à¤¾à¤šà¥‡ à¤¨à¤¾à¤µ (Patient Name)
-  const nameMatch = cleanedText.match(/\b(?:patient(?:\s+name)?|à¤¨à¤¾à¤µ)\s*[:=]?\s*([A-Za-z\u0900-\u097F]+(?:\s+[A-Za-z\u0900-\u097F]+)?)/i);
+  const nameMatch = cleanedText.match(/\b(?:patient(?:\s+name)?|à¤¨à¤¾à¤µ)\s*[:=]?\s*([A-Za-z\p{sc=Devanagari}]+(?:\s+[A-Za-z\p{sc=Devanagari}]+)?)/u);
   if (nameMatch) {
     result.name = nameMatch[1].trim();
   }
@@ -1059,21 +1066,30 @@ class DatabaseSyncGuard {
   private isSyncing: boolean = false;
   private queue: Array<{ taskId: string; resolve: (val: any) => void; reject: (err: any) => void; fn: () => Promise<any> }> = [];
 
+  constructor() {
+    if (typeof window !== "undefined") {
+      window.addEventListener("online", () => {
+        console.log("[SyncGuard] Online status restored. Processing queued sync items...");
+        this.processNextInQueue();
+      });
+      window.addEventListener("clinic_network_online", () => {
+        this.processNextInQueue();
+      });
+    }
+  }
+
   // à¥§. à¤‡à¤‚à¤Ÿà¤°à¤¨à¥‡à¤Ÿ à¤•à¤¨à¥‡à¤•à¥à¤¶à¤¨ à¤¤à¤ªà¤¾à¤¸à¤£à¥‡
   public isOnline(): boolean {
     return typeof navigator !== "undefined" ? navigator.onLine : true;
   }
 
-  // à¥¨. à¤°à¤¾à¤‚à¤—à¥‡à¤¨à¥à¤¸à¤¾à¤° à¤¸à¥à¤°à¤•à¥à¤·à¤¿à¤¤ à¤¸à¤¿à¤‚à¤• à¤šà¤¾à¤²à¤µà¤£à¥‡ (Queue-Backed Locking Mechanism)
+  // à¥¨. à¤°à¤¾à¤‚à¤—à¥‡à¤¨à¥à¤¸à¤¾à¤° à¤¸à¥à¤°à¤•à¥à¤·à¤¿à¤¤ à¤¸à¤¿à¤‚à¤• à¤šà¤¾à¤²à¤µà¤£à¥‡ (Queue-Backed Locking Mechanism with Offline Resilience)
   public async runSafeSync<T>(taskId: string, syncFunction: () => Promise<T>): Promise<T | null> {
     if (!this.isOnline()) {
       console.warn(`[SyncGuard] à¤‘à¤«à¤²à¤¾à¤‡à¤¨ à¤®à¥‹à¤¡: '${taskId}' à¤Ÿà¤¾à¤¸à¥à¤• à¤¸à¥à¤°à¤•à¥à¤·à¤¿à¤¤à¤ªà¤£à¥‡ à¤°à¤¾à¤‚à¤—à¥‡à¤¤ à¤ à¥‡à¤µà¤¤ à¤†à¤¹à¥‡.`);
-      try {
-        const result = await syncFunction();
-        return result;
-      } catch {
-        return null;
-      }
+      return new Promise((resolve, reject) => {
+        this.queue.push({ taskId, resolve, reject, fn: syncFunction });
+      });
     }
 
     if (this.isSyncing) {
@@ -1103,7 +1119,7 @@ class DatabaseSyncGuard {
       return;
     }
     
-    if (this.isSyncing) return;
+    if (this.isSyncing || !this.isOnline()) return;
     const nextItem = this.queue.shift();
     if (!nextItem) return;
 
@@ -1112,6 +1128,7 @@ class DatabaseSyncGuard {
       const res = await nextItem.fn();
       nextItem.resolve(res);
     } catch (err) {
+      console.error(`[SyncGuard] Task ${nextItem.taskId} error during retry:`, err);
       nextItem.reject(err);
     } finally {
       this.isSyncing = false;
@@ -1348,10 +1365,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "theme-color", content: "#2563eb" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "apple-touch-icon", href: "/ClinicLogo/ClinicLogo.png" },
+      { rel: "manifest", href: "/manifest.json" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
@@ -1606,15 +1628,13 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
     currentPath.startsWith("/view-rx") ||
     currentPath === "/view-passbook" ||
     currentPath.startsWith("/view-passbook");
-  if (isPublicRoute) {
-    return <>{children}</>;
-  }
 
   const [isUnlocked, setIsUnlocked] = useState<boolean | null>(null);
   const [enteredPass, setEnteredPass] = useState("");
   const [passError, setPassError] = useState(false);
 
   useEffect(() => {
+    if (isPublicRoute) return;
     if (typeof window !== "undefined") {
       const checkAccess = () => {
         const token = sessionStorage.getItem(CLINIC_ACCESS_TOKEN_KEY);
@@ -1631,7 +1651,11 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
       window.addEventListener("storage", checkAccess);
       return () => window.removeEventListener("storage", checkAccess);
     }
-  }, []);
+  }, [isPublicRoute]);
+
+  if (isPublicRoute) {
+    return <>{children}</>;
+  }
 
   const handleUnlock = (e: React.FormEvent) => {
     e.preventDefault();
@@ -2770,6 +2794,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { getClinicLocalDate, formatClinicDateDisplay } from "@/lib/clinicalDecisionRules";
 
 // ðŸ”“ à¥§à¥¦à¥¦% à¤ªà¤¬à¥à¤²à¤¿à¤• à¤°à¤¾à¤Šà¤Ÿ - à¤²à¥‰à¤—à¤¿à¤¨ à¤ªà¤¾à¤¸à¤µà¤°à¥à¤¡ à¤¬à¤¾à¤¯à¤ªà¤¾à¤¸
 export const Route = createFileRoute("/view-dossier/$patientId")({
@@ -2801,10 +2826,10 @@ function PublicViewDossierPage() {
           return;
         }
 
-        // à¥§. à¤ªà¥‡à¤¶à¤‚à¤Ÿ à¤ªà¥à¤°à¥‹à¤«à¤¾à¤ˆà¤² à¤¸à¥à¤ªà¥à¤°à¤¾à¤¬à¥‡à¤¸à¤µà¤°à¥‚à¤¨ à¤®à¤¿à¤³à¤µà¤£à¥‡
+        // à¥§. à¤ªà¥‡à¤¶à¤‚à¤Ÿ à¤ªà¥à¤°à¥‹à¤«à¤¾à¤ˆà¤² à¤¸à¥à¤ªà¥à¤°à¤¾à¤¬à¥‡à¤¸à¤µà¤°à¥‚à¤¨ à¤®à¤¿à¤³à¤µà¤£à¥‡ (PHI Data Minimization)
         const { data: patData, error: patErr } = await supabase
           .from("patients")
-          .select("*")
+          .select("id, name, registration_id, age, gender, mobile, created_at")
           .or(`id.eq.${patientId},registration_id.eq.${patientId}`)
           .maybeSingle();
 
@@ -2947,12 +2972,12 @@ function PublicViewDossierPage() {
               age: patient.age,
               gender: patient.gender,
             }}
-            issueDate={new Date().toISOString().split("T")[0]}
+            issueDate={getClinicLocalDate()}
           />
 
           <div className="-mt-2 mb-2 py-1 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 flex justify-between px-2 page-break-avoid">
             <span>COMPREHENSIVE PATIENT MEDICAL DOSSIER &amp; CLINICAL ARCHIVE</span>
-            <span className="font-mono font-bold">DATE: {new Date().toLocaleDateString("en-IN")}</span>
+            <span className="font-mono font-bold">DATE: {formatClinicDateDisplay(new Date())}</span>
           </div>
 
           {/* à¥§. à¤ªà¥‡à¤¶à¤‚à¤Ÿ à¤ªà¥à¤°à¥‹à¤«à¤¾à¤ˆà¤² */}
@@ -3058,20 +3083,33 @@ function PublicViewDossierPage() {
             </div>
           )}
 
-          {/* à¥«. à¤†à¤°à¥à¤¥à¤¿à¤• à¤¤à¤¾à¤³à¥‡à¤¬à¤‚à¤¦ */}
-          <div className="border border-slate-400 p-2.5 bg-white space-y-1.5 page-break-avoid">
-            <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
-              <Receipt className="size-3.5" />
-              5. Financial Statement &amp; Accounts Ledger
-            </h3>
-            <div className="grid grid-cols-3 gap-2 text-xs border border-slate-300 p-2 bg-slate-50/50">
-              <p>Total Treatment Billed: <strong className="font-mono text-slate-900">â‚¹{Number(patient.totalCharges || patient.total_charges || 0).toLocaleString("en-IN")}</strong></p>
-              <p>Total Amount Paid: <strong className="font-mono text-emerald-800 font-bold">â‚¹{Number(patient.totalPaid || patient.total_paid || 0).toLocaleString("en-IN")}</strong></p>
-              <p>Outstanding Balance: <strong className={`font-mono font-bold ${Number(patient.outstandingBalance || patient.outstanding_balance || 0) > 0 ? "text-rose-700" : "text-emerald-700"}`}>
-                â‚¹{Number(patient.outstandingBalance || patient.outstanding_balance || 0).toLocaleString("en-IN")}
-              </strong></p>
-            </div>
-          </div>
+          {/* à¥«. à¤†à¤°à¥à¤¥à¤¿à¤• à¤¤à¤¾à¤³à¥‡à¤¬à¤‚à¤¦ (Synced with Live Bills Table) */}
+          {(() => {
+            const totalBilled = bills.length > 0
+              ? bills.reduce((sum, b) => sum + (Number(b.total_amount ?? b.totalAmount) || 0), 0)
+              : Number(patient.totalCharges || patient.total_charges || 0);
+            const totalPaid = bills.length > 0
+              ? bills.reduce((sum, b) => sum + (Number(b.paid_amount ?? b.paidAmount) || 0), 0)
+              : Number(patient.totalPaid || patient.total_paid || 0);
+            const liveDue = bills.length > 0
+              ? bills.reduce((sum, b) => sum + Math.max(0, Number(b.balance_due ?? b.balanceDue ?? 0)), 0)
+              : Number(patient.outstandingBalance || patient.outstanding_balance || 0);
+            return (
+              <div className="border border-slate-400 p-2.5 bg-white space-y-1.5 page-break-avoid">
+                <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
+                  <Receipt className="size-3.5" />
+                  5. Financial Statement &amp; Accounts Ledger
+                </h3>
+                <div className="grid grid-cols-3 gap-2 text-xs border border-slate-300 p-2 bg-slate-50/50">
+                  <p>Total Treatment Billed: <strong className="font-mono text-slate-900">â‚¹{totalBilled.toLocaleString("en-IN")}</strong></p>
+                  <p>Total Amount Paid: <strong className="font-mono text-emerald-800 font-bold">â‚¹{totalPaid.toLocaleString("en-IN")}</strong></p>
+                  <p>Outstanding Balance: <strong className={`font-mono font-bold ${liveDue > 0 ? "text-rose-700" : "text-emerald-700"}`}>
+                    â‚¹{liveDue.toLocaleString("en-IN")}
+                  </strong></p>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* à¤¡à¥‰à¤•à¥à¤Ÿà¤°à¥à¤¸ à¤…à¤Ÿà¥‡à¤¸à¥à¤Ÿà¥‡à¤¶à¤¨ */}
           <div className="pt-8 border-t border-slate-300 flex items-end justify-between text-xs mt-6 page-break-avoid">
@@ -3111,6 +3149,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { formatClinicDateDisplay, safeRoundCurrency } from "@/lib/clinicalDecisionRules";
 
 // ðŸ”“ à¥§à¥¦à¥¦% à¤ªà¤¬à¥à¤²à¤¿à¤• à¤°à¤¾à¤Šà¤Ÿ - à¤‘à¤¥à¥‡à¤‚à¤Ÿà¤¿à¤•à¥‡à¤¶à¤¨ à¤—à¤¾à¤°à¥à¤¡ à¤¬à¤¾à¤¯à¤ªà¤¾à¤¸ (à¤•à¥‹à¤£à¤¤à¤¾à¤¹à¥€ à¤ªà¤¾à¤¸à¤µà¤°à¥à¤¡ à¤¨ à¤®à¤¾à¤—à¤¤à¤¾ à¤¥à¥‡à¤Ÿ à¤“à¤ªà¤¨ à¤¹à¥‹à¤ˆà¤²)
 export const Route = createFileRoute("/view-passbook/$patientId")({
@@ -3127,13 +3166,14 @@ export const Route = createFileRoute("/view-passbook/$patientId")({
   component: PublicViewPassbookPage,
 });
 
-export function PublicViewPassbookPage() {
+function PublicViewPassbookPage() {
   const params = Route.useParams() as { patientId: string };
   const patientId = String(params.patientId || "").replace(/[^a-zA-Z0-9_\-\/]/g, "").trim();
 
   const [patient, setPatient] = useState<any | null>(null);
   const [activeRx, setActiveRx] = useState<any | null>(null);
   const [bill, setBill] = useState<any | null>(null);
+  const [patientBills, setPatientBills] = useState<any[]>([]);
   const [receipts, setReceipts] = useState<any[]>([]);
   const [appointments, setAppointments] = useState<any[]>([]);
   const [reports, setReports] = useState<any[]>([]);
@@ -3149,10 +3189,10 @@ export function PublicViewPassbookPage() {
           return;
         }
 
-        // à¥§. à¤°à¥à¤—à¥à¤£ à¤¤à¤ªà¤¶à¥€à¤² à¤®à¤¿à¤³à¤µà¤£à¥‡
+        // à¥§. à¤°à¥à¤—à¥à¤£ à¤¤à¤ªà¤¶à¥€à¤² à¤®à¤¿à¤³à¤µà¤£à¥‡ (PHI Data Minimization)
         const { data: patData } = await supabase
           .from("patients")
-          .select("*")
+          .select("id, name, registration_id, age, gender, mobile, created_at")
           .or(`id.eq.${patientId},registration_id.eq.${patientId}`)
           .maybeSingle();
 
@@ -3175,7 +3215,7 @@ export function PublicViewPassbookPage() {
 
         setPatient(currentPt);
         const resolvedId = currentPt.id;
-        const regId = currentPt.registration_id || currentPt.registrationId;
+        const regId = currentPt.registration_id || (currentPt as any).registrationId;
 
         // à¥¨. à¤¸à¤°à¥à¤µà¤¾à¤¤ à¤…à¤²à¥€à¤•à¤¡à¥€à¤² à¤ªà¥à¤°à¤¿à¤¸à¥à¤•à¥à¤°à¤¿à¤ªà¥à¤¶à¤¨ (Latest Prescription)
         try {
@@ -3198,34 +3238,48 @@ export function PublicViewPassbookPage() {
           }
         } catch {}
 
-        // à¥©. à¤šà¤¾à¤²à¥‚ à¤¬à¤¿à¤² à¤µ à¤ªà¥‡à¤®à¥‡à¤‚à¤Ÿ à¤ªà¤¾à¤µà¤¤à¥à¤¯à¤¾ (Billing & Receipts)
+        // à¥©. à¤šà¤¾à¤²à¥‚ à¤µ à¤®à¤¾à¤—à¥€à¤² à¤¸à¤°à¥à¤µ à¤¬à¤¿à¤²à¥‡ à¤†à¤£à¤¿ à¤ªà¥‡à¤®à¥‡à¤‚à¤Ÿ à¤ªà¤¾à¤µà¤¤à¥à¤¯à¤¾ (Full Ledger Reconciliation)
         try {
           const { data: billData } = await supabase
             .from("bills")
             .select("*")
             .or(`patient_id.eq.${resolvedId},registration_id.eq.${regId}`)
-            .order("date", { ascending: false })
-            .limit(1);
+            .order("date", { ascending: false });
 
-          if (billData && billData.length > 0) {
-            setBill(billData[0]);
-            const billNo = billData[0].bill_no || billData[0].billNo;
-            const { data: recData } = await supabase
-              .from("receipts")
-              .select("*")
-              .or(`bill_no.eq.${billNo},patient_id.eq.${resolvedId}`)
-              .order("date", { ascending: true });
-            if (recData) setReceipts(recData);
+          let allBills: any[] = billData || [];
+          if (allBills.length === 0) {
+            try {
+              const rawBills = localStorage.getItem("clinic_bills_data");
+              const localBills = rawBills ? JSON.parse(rawBills) : [];
+              allBills = localBills.filter(
+                (x: any) => String(x.patientId) === String(resolvedId) || String(x.registrationId) === String(regId)
+              );
+            } catch {}
+          }
+
+          setPatientBills(allBills);
+          if (allBills.length > 0) {
+            setBill(allBills[0]);
+          }
+
+          const { data: recData } = await supabase
+            .from("receipts")
+            .select("*")
+            .or(`patient_id.eq.${resolvedId},registration_id.eq.${regId}`)
+            .order("date", { ascending: false });
+
+          if (recData && recData.length > 0) {
+            setReceipts(recData);
           } else {
-            const rawBills = localStorage.getItem("clinic_bills_data");
-            const localBills = rawBills ? JSON.parse(rawBills) : [];
-            const b = localBills.find((x: any) => String(x.patientId) === String(resolvedId));
-            if (b) {
-              setBill(b);
+            try {
               const rawRecs = localStorage.getItem("clinic_receipts_data");
               const localRecs = rawRecs ? JSON.parse(rawRecs) : [];
-              setReceipts(localRecs.filter((r: any) => String(r.patientId) === String(resolvedId)));
-            }
+              setReceipts(
+                localRecs.filter(
+                  (r: any) => String(r.patientId) === String(resolvedId) || String(r.registrationId) === String(regId)
+                )
+              );
+            } catch {}
           }
         } catch {}
 
@@ -3296,20 +3350,22 @@ export function PublicViewPassbookPage() {
     );
   }
 
-  const formatDDMMYYYY = (dStr: string) => {
-    if (!dStr) return "â€”";
-    const clean = dStr.trim();
-    if (clean.includes("/")) return clean;
-    const parts = clean.split("-");
-    if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
-    return dStr;
-  };
-
   const patName = patient.name || "Patient";
   const patReg = patient.registration_id || patient.registrationId || "â€”";
   const patAge = patient.age || "â€”";
   const patGender = patient.gender || "â€”";
-  const balDue = Number(bill?.balance_due ?? bill?.balanceDue ?? patient.outstanding_balance ?? 0);
+
+  const totalChargesReconciled = patientBills.length > 0
+    ? patientBills.reduce((s, b) => s + (Number(b.total_amount ?? b.totalAmount) || 0), 0)
+    : (Number(patient.total_charges ?? patient.totalCharges ?? bill?.total_amount ?? bill?.totalAmount) || 0);
+
+  const totalPaidReconciled = patientBills.length > 0
+    ? patientBills.reduce((s, b) => s + (Number(b.paid_amount ?? b.paidAmount) || 0), 0)
+    : (receipts.length > 0
+        ? receipts.reduce((s, r) => s + (Number(r.amount) || 0), 0)
+        : (Number(patient.total_paid ?? patient.totalPaid ?? bill?.paid_amount ?? bill?.paidAmount) || 0));
+
+  const balDue = Math.max(0, safeRoundCurrency(totalChargesReconciled - totalPaidReconciled));
   const rxItems = Array.isArray(activeRx?.items) ? activeRx.items : [];
 
   return (
@@ -3367,7 +3423,7 @@ export function PublicViewPassbookPage() {
               <div>
                 <span className="text-[10px] text-indigo-600 font-extrabold uppercase tracking-wider block">à¤¤à¤¾à¤°à¥€à¤– à¤µ à¤µà¥‡à¤³:</span>
                 <p className="font-mono font-black text-sm text-slate-900">
-                  ðŸ“… {formatDDMMYYYY(appointments[0].date)} Â· {appointments[0].timeSlot || appointments[0].time_slot || "10:30 AM"}
+                  ðŸ“… {formatClinicDateDisplay(appointments[0].date)} Â· {appointments[0].timeSlot || appointments[0].time_slot || "10:30 AM"}
                 </p>
                 <p className="text-[11px] text-slate-600 font-semibold mt-0.5">
                   à¤‰à¤ªà¤šà¤¾à¤° / à¤¹à¥‡à¤¤à¥‚: {appointments[0].visitType || appointments[0].visit_type || appointments[0].notes || "Clinical Review"}
@@ -3382,7 +3438,7 @@ export function PublicViewPassbookPage() {
               <div>
                 <span className="text-[10px] text-indigo-600 font-extrabold uppercase tracking-wider block">à¤ªà¥à¤¢à¥€à¤² à¤¤à¤ªà¤¾à¤¸à¤£à¥€ à¤¤à¤¾à¤°à¥€à¤–:</span>
                 <p className="font-mono font-black text-sm text-slate-900">
-                  ðŸ“… {formatDDMMYYYY(activeRx.next_visit || activeRx.nextVisit)}
+                  ðŸ“… {formatClinicDateDisplay(activeRx.next_visit || activeRx.nextVisit)}
                 </p>
               </div>
               <span className="px-2 py-0.5 rounded-md bg-white border border-indigo-200 text-indigo-800 font-bold text-[10px]">
@@ -3484,13 +3540,13 @@ export function PublicViewPassbookPage() {
             <div className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200">
               <span className="text-[10px] text-slate-400 font-bold uppercase block">à¤à¤•à¥‚à¤£ à¤–à¤°à¥à¤š</span>
               <strong className="text-xs font-mono font-extrabold text-slate-900 block mt-0.5">
-                â‚¹{Number(bill?.total_amount ?? bill?.totalAmount ?? patient?.total_charges ?? patient?.totalCharges ?? 0).toLocaleString("en-IN")}
+                â‚¹{totalChargesReconciled.toLocaleString("en-IN")}
               </strong>
             </div>
             <div className="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200">
               <span className="text-[10px] text-emerald-700 font-bold uppercase block">à¤œà¤®à¤¾ à¤°à¤•à¥à¤•à¤®</span>
               <strong className="text-xs font-mono font-extrabold text-emerald-800 block mt-0.5">
-                â‚¹{Number(bill?.paid_amount ?? bill?.paidAmount ?? patient?.total_paid ?? patient?.totalPaid ?? 0).toLocaleString("en-IN")}
+                â‚¹{totalPaidReconciled.toLocaleString("en-IN")}
               </strong>
             </div>
             <div className={`p-2.5 rounded-2xl border ${balDue > 0 ? "bg-rose-50 border-rose-200" : "bg-emerald-50 border-emerald-200"}`}>
@@ -3503,6 +3559,43 @@ export function PublicViewPassbookPage() {
             </div>
           </div>
 
+          {/* à¤…à¤¨à¥‡à¤• à¤¬à¤¿à¤²à¥‡ à¤…à¤¸à¤²à¥à¤¯à¤¾à¤¸ à¤¯à¤¾à¤¦à¥€ (Multiple Bills List) */}
+          {patientBills.length > 1 && (
+            <div className="pt-2 border-t border-slate-100 space-y-1">
+              <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block">
+                à¤‰à¤ªà¤šà¤¾à¤° à¤¬à¤¿à¤²à¤¾à¤‚à¤šà¤¾ à¤¤à¤ªà¤¶à¥€à¤² ({patientBills.length}):
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {patientBills.map((b, bi) => {
+                  const bNo = b.bill_no || b.billNo || b.id;
+                  const bTot = Number(b.total_amount ?? b.totalAmount ?? 0);
+                  const bPaid = Number(b.paid_amount ?? b.paidAmount ?? 0);
+                  const bDue = Math.max(0, bTot - bPaid);
+                  return (
+                    <a
+                      key={bi}
+                      href={`/view-bill/${bNo}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center justify-between text-[11px] p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors"
+                    >
+                      <div>
+                        <span className="font-mono font-bold text-slate-800">{bNo}</span>
+                        <span className="text-[10px] text-slate-400 block">{formatClinicDateDisplay(b.date)}</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="font-mono font-bold text-slate-900">â‚¹{bTot.toLocaleString("en-IN")}</span>
+                        <span className={`text-[10px] block font-bold ${bDue > 0 ? "text-rose-600" : "text-emerald-600"}`}>
+                          {bDue > 0 ? `à¤¬à¤¾à¤•à¥€: â‚¹${bDue}` : "à¤ªà¥‚à¤°à¥à¤£ à¤­à¤°à¤²à¥‡"}
+                        </span>
+                      </div>
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* à¤œà¤®à¤¾ à¤ªà¤¾à¤µà¤¤à¥à¤¯à¤¾à¤‚à¤šà¥€ à¤›à¥‹à¤Ÿà¥€ à¤¯à¤¾à¤¦à¥€ */}
           {receipts.length > 0 && (
             <div className="pt-2 border-t border-slate-100 space-y-1.5">
@@ -3514,7 +3607,7 @@ export function PublicViewPassbookPage() {
                   key={i}
                   className="flex items-center justify-between text-[11px] p-2 rounded-xl bg-slate-50 border border-slate-100"
                 >
-                  <span className="font-mono text-slate-600">ðŸ“… {formatDDMMYYYY(r.date)}</span>
+                  <span className="font-mono text-slate-600">ðŸ“… {formatClinicDateDisplay(r.date)}</span>
                   <span className="font-mono font-bold text-slate-800">{r.receipt_no || r.receiptNo}</span>
                   <span className="font-bold text-emerald-700 font-mono">
                     â‚¹{Number(r.amount || 0).toLocaleString("en-IN")}
@@ -3566,7 +3659,7 @@ export function PublicViewPassbookPage() {
                       {rep.report_type || rep.reportType || "IOPA Radiograph"}
                     </div>
                     <div className="text-[9px] font-mono text-slate-400">
-                      {formatDDMMYYYY(rep.date)}
+                      {formatClinicDateDisplay(rep.date)}
                     </div>
                   </div>
                 );
@@ -3602,13 +3695,14 @@ import React, { useState, useEffect } from "react";
 import { Pill, Printer, ShieldCheck, AlertTriangle, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { getClinicLocalDate, formatClinicDateDisplay } from "@/lib/clinicalDecisionRules";
 
 export const Route = createFileRoute("/view-rx/$rxId")({
   beforeLoad: () => ({}),
   component: PublicViewRxPage,
 });
 
-export function PublicViewRxPage() {
+function PublicViewRxPage() {
   const params = Route.useParams() as { rxId: string };
   const rxId = String(params.rxId || "").replace(/[^a-zA-Z0-9_\-\/]/g, "").trim();
   const [rx, setRx] = useState<any | null>(null);
@@ -3651,7 +3745,7 @@ export function PublicViewRxPage() {
         const patId = currentRx.patient_id || currentRx.patientId;
         const { data: patData } = await supabase
           .from("patients")
-          .select("*")
+          .select("id, name, registration_id, age, gender, mobile")
           .or(`id.eq.${patId},registration_id.eq.${currentRx.registration_id || currentRx.registrationId}`)
           .maybeSingle();
 
@@ -3702,21 +3796,10 @@ export function PublicViewRxPage() {
   const patReg = patient?.registration_id || patient?.registrationId || rx.registration_id || rx.registrationId || "â€”";
   const patAge = patient?.age || rx.age || "â€”";
   const patGender = patient?.gender || rx.gender || "â€”";
-  const rawDate = rx.date || new Date().toISOString().split("T")[0];
+  const rawDate = rx.date || getClinicLocalDate();
 
-  const formatToDDMMYYYY = (dStr: string) => {
-    if (!dStr) return "";
-    const clean = dStr.trim();
-    if (clean.includes("/")) return clean;
-    const parts = clean.split("-");
-    if (parts.length === 3) {
-      return `${parts[2]}/${parts[1]}/${parts[0]}`;
-    }
-    return dStr;
-  };
-
-  const rxDate = formatToDDMMYYYY(rawDate);
-  const nextVisitFormatted = formatToDDMMYYYY(rx.next_visit || rx.nextVisit || "");
+  const rxDate = formatClinicDateDisplay(rawDate);
+  const nextVisitFormatted = rx.next_visit || rx.nextVisit ? formatClinicDateDisplay(rx.next_visit || rx.nextVisit) : "";
 
   return (
     <div className="min-h-screen bg-slate-100/70 p-2 sm:p-6 font-sans text-xs print:p-0 print:bg-white">
@@ -3957,16 +4040,18 @@ export const Route = createFileRoute("/api/transcribe")({
 
           const groqFormData = new FormData();
           groqFormData.append("file", audioFile, `recording.${ext}`);
+          
+          // ðŸŒŸ SQA FIX: Reverted to stable Groq model. Frontend filter will handle the hallucinations.
           groqFormData.append("model", "whisper-large-v3");
           groqFormData.append("response_format", "verbose_json");
           groqFormData.append("temperature", "0");
+          // NOTE: condition_on_previous_text is deliberately removed as Groq API strictly rejects it.
 
           if (lang === "mr") {
             groqFormData.append("language", "mr");
-            // à¤®à¤°à¤¾à¤ à¥€ à¤µà¥à¤¯à¤¾à¤•à¤°à¤£ à¤†à¤£à¤¿ à¤…à¤¸à¥à¤¸à¤² à¤¬à¥‹à¤²à¤šà¤¾à¤² Lock à¤•à¤°à¤£à¤¾à¤°à¤¾ à¤ªà¥à¤°à¥‰à¤®à¥à¤ªà¥à¤Ÿ
             groqFormData.append(
               "prompt",
-              "à¤…à¤°à¥‡ à¤¦à¤¾à¤¦à¤¾, à¤†à¤¤à¤¾ à¤¤à¥à¤à¤‚ à¤•à¤¾à¤¯ à¤•à¤°à¥‚? à¤¤à¥à¤²à¤¾ à¤¨à¤¾à¤¹à¥€ à¤•à¤¾ à¤Ÿà¤¾à¤ˆà¤ª à¤•à¤°à¤¤à¤¾ à¤¯à¥‡à¤¤? à¤°à¥à¤—à¥à¤£à¤¾à¤šà¥‡ à¤¨à¤¾à¤µ, à¤µà¤¯, à¤—à¤¾à¤µ, à¤¤à¤•à¥à¤°à¤¾à¤°, à¤¬à¤¾à¤³à¤¾à¤¸à¤¾à¤¹à¥‡à¤¬, à¤¶à¤‚à¤•à¤°, à¤¶à¤¿à¤µ, à¤°à¥à¤•à¥à¤®à¤¿à¤£à¥€, à¤ªà¤¾à¤°à¥à¤µà¤¤à¥€, à¤°à¤¾à¤®à¤•à¤¿à¤¶à¤¨, à¤¦à¤¾à¤¤ à¤¦à¥à¤–à¤£à¥‡, à¤•à¥€à¤¡ à¤²à¤¾à¤—à¤²à¥€, à¤¤à¤ªà¤¾à¤¸à¤£à¥€."
+              "Dental Clinic. Patient, Tooth, Extraction, RCT, Pain, Root Canal, Composite."
             );
           } else {
             groqFormData.append("language", "en");
@@ -3997,7 +4082,24 @@ export const Route = createFileRoute("/api/transcribe")({
           }
 
           const data = await response.json();
-          return new Response(JSON.stringify({ text: data.text || "" }), {
+          let rawText = data.text || "";
+
+          // ðŸŒŸ SQA FIX 3: Hard-Filter to instantly destroy known Whisper V3 AI Hallucinations
+          const lowerCheck = rawText.toLowerCase();
+          if (
+            lowerCheck.includes("new york") ||
+            lowerCheck.includes("los angeles") ||
+            lowerCheck.includes("subscribe") ||
+            lowerCheck.includes("thank you") ||
+            lowerCheck.includes("thanks for") ||
+            lowerCheck.includes("amara.org") ||
+            lowerCheck.includes("subtitles") ||
+            rawText.trim().length < 2
+          ) {
+            rawText = ""; // ðŸš« Erase hallucinated garbage silently
+          }
+
+          return new Response(JSON.stringify({ text: rawText.trim() }), {
             status: 200,
             headers: { "Content-Type": "application/json" },
           });

@@ -353,7 +353,10 @@ export function DashboardView() {
       const billDue = patBills.length > 0
         ? patBills.reduce((s, b) => s + (Number(b.balanceDue ?? (b as any).balance_due) || 0), 0)
         : Number(p.outstandingBalance || 0);
-      return { ...p, outstandingBalance: billDue };
+      const billPaid = patBills.length > 0
+        ? patBills.reduce((s, b) => s + (Number(b.paidAmount ?? (b as any).paid_amount) || 0), 0)
+        : Number(p.totalPaid || 0);
+      return { ...p, outstandingBalance: billDue, totalPaid: billPaid };
     }).filter((p) => Number(p.outstandingBalance || 0) > 0);
   }, [patients, bills]);
 
@@ -1043,16 +1046,33 @@ export function DashboardView() {
     const repeatPatients = patients.filter((p: any) => Number(p.clinicalExamCount || 0) > 1 || Number(p.totalVisits || 0) > 1).length;
     const retentionRate = totalPatients > 0 ? Math.round((repeatPatients / totalPatients) * 100) : 0;
 
-    // 🌟 ADVANCED ROI & PROFITABILITY CALCULATION
+    // 🌟 ADVANCED ROI & PROFITABILITY CALCULATION (Zero Double-Deduction)
     const grossRevenue = totalAllTimeCollections;
-    const operatingExpenses = expenses.reduce((sum, e) => {
-      if (String(e.status).toLowerCase() === "paid") {
-        return sum + (Number(e.amount) || 0);
+    let pureOperatingExpenses = 0;
+    let expenseLoggedLabCosts = 0;
+    let expenseLoggedConsultantCosts = 0;
+
+    expenses.forEach((e) => {
+      if (String(e.status || "Paid").toLowerCase() === "paid") {
+        const amt = Number(e.amount) || 0;
+        const cat = String(e.category || "").toLowerCase();
+        const isMergedPayout = String(e.id || "").startsWith("payout-");
+        if (isMergedPayout || cat.includes("consultant")) {
+          expenseLoggedConsultantCosts += amt;
+        } else if (cat.includes("lab")) {
+          expenseLoggedLabCosts += amt;
+        } else {
+          pureOperatingExpenses += amt;
+        }
       }
-      return sum;
-    }, 0);
-    const labCosts = labOrders.reduce((sum, l) => sum + (Number(l.cost) || 0), 0);
-    const consultantCosts = consultantPayouts.reduce((sum, p) => sum + (Number(p.consultantFee) || 0), 0);
+    });
+
+    const rawLabOrdersCost = labOrders.reduce((sum, l) => sum + (Number(l.cost) || 0), 0);
+    const rawConsultantPayoutsCost = consultantPayouts.reduce((sum, p) => sum + (Number(p.consultantFee) || 0), 0);
+
+    const operatingExpenses = pureOperatingExpenses;
+    const labCosts = Math.max(expenseLoggedLabCosts, rawLabOrdersCost);
+    const consultantCosts = Math.max(expenseLoggedConsultantCosts, rawConsultantPayoutsCost);
     
     const totalDeductions = operatingExpenses + labCosts + consultantCosts;
     const netProfit = grossRevenue - totalDeductions;

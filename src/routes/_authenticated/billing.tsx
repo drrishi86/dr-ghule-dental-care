@@ -1154,6 +1154,10 @@ function BillingClientOnly() {
       const actualBillNo = fastCollectBill.billNo || (fastCollectBill as any).bill_no;
       const safeReceipts = Array.isArray(receipts) ? [...receipts.filter(Boolean)] : [];
       const newRecNo = generateReceiptNo();
+      const safeIsoCollectDate = fastCollectDate && fastCollectDate.includes("/")
+        ? fastCollectDate.split("/").reverse().join("-")
+        : (fastCollectDate || getClinicLocalDate());
+
       const newReceipt = {
         id: `rec_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
         receiptNo: newRecNo,
@@ -1162,7 +1166,7 @@ function BillingClientOnly() {
         patientId: fastCollectBill.patientId,
         patientName: fastCollectBill.patientName || "Patient",
         registrationId: fastCollectBill.registrationId || "",
-        date: fastCollectDate || new Date().toLocaleDateString("en-IN"),
+        date: safeIsoCollectDate,
         amount: collectNum,
         modeOfPayment: fastCollectMode,
         paymentMode: fastCollectMode,
@@ -1170,7 +1174,8 @@ function BillingClientOnly() {
       const updatedReceipts = [newReceipt, ...safeReceipts];
       setReceipts(updatedReceipts);
       localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceipts));
-      await supabase.from("receipts").upsert({
+
+      const fastRecPayload = {
         id: newReceipt.id,
         receipt_no: newReceipt.receiptNo,
         bill_no: newReceipt.billNo,
@@ -1181,7 +1186,16 @@ function BillingClientOnly() {
         date: newReceipt.date,
         amount: newReceipt.amount,
         mode_of_payment: newReceipt.modeOfPayment,
-      });
+      };
+      try {
+        const { error: recErr } = await supabase.from("receipts").upsert(fastRecPayload);
+        if (recErr) throw recErr;
+      } catch {
+        const qRaw = localStorage.getItem("clinic_pending_sync_queue");
+        const queue = qRaw ? JSON.parse(qRaw) : [];
+        queue.push({ id: `q_${Date.now()}`, table: "receipts", payload: fastRecPayload, timestamp: Date.now() });
+        localStorage.setItem("clinic_pending_sync_queue", JSON.stringify(queue));
+      }
       const newPaidTotal = priorPaid + collectNum;
       const newBalDue = Math.max(0, billTot - newPaidTotal);
 
@@ -1390,6 +1404,10 @@ function BillingClientOnly() {
             splitModes.forEach((s, index) => {
               const uniqueSequentialRecNo = `${prefix}-${String(currentNum + index).padStart(4, "0")}`;
               
+              const normalizedPayDate = newPaymentDate && newPaymentDate.includes("/")
+                ? newPaymentDate.split("/").reverse().join("-")
+                : (newPaymentDate || getClinicLocalDate());
+
               const newReceipt = {
                 id: `rec_${Date.now()}_${index}_${Math.random().toString(36).substring(2, 7)}`,
                 receiptNo: uniqueSequentialRecNo,
@@ -1398,7 +1416,7 @@ function BillingClientOnly() {
                 patientId: patId,
                 patientName: pat.name || "Patient",
                 registrationId: pat.registrationId || "",
-                date: newPaymentDate || new Date().toLocaleDateString("en-IN"),
+                date: normalizedPayDate,
                 amount: s.amt,
                 modeOfPayment: s.mode,
                 notes: billPaymentNotes.trim() || undefined,
@@ -1407,6 +1425,9 @@ function BillingClientOnly() {
               newlyAddedReceiptsToCloud.push(newReceipt);
             });
           } else {
+            const normalizedPayDate = newPaymentDate && newPaymentDate.includes("/")
+              ? newPaymentDate.split("/").reverse().join("-")
+              : (newPaymentDate || getClinicLocalDate());
             const newRecNo = generateReceiptNo();
             const newReceipt = {
               id: `rec_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
@@ -1416,7 +1437,7 @@ function BillingClientOnly() {
               patientId: patId,
               patientName: pat.name || "Patient",
               registrationId: pat.registrationId || "",
-              date: newPaymentDate || new Date().toLocaleDateString("en-IN"),
+              date: normalizedPayDate,
               amount: paymentTodayNum,
               modeOfPayment: "Cash",
               notes: billPaymentNotes.trim() || undefined,
@@ -1435,22 +1456,29 @@ function BillingClientOnly() {
         try { localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceiptsList)); } catch { }
 
         if (newlyAddedReceiptsToCloud.length > 0) {
-          await Promise.allSettled(
-            newlyAddedReceiptsToCloud.map((nr) =>
-              supabase.from("receipts").upsert({
-                id: nr.id,
-                receipt_no: nr.receiptNo,
-                bill_no: nr.billNo,
-                episode_id: currentEpisodeId || null,
-                patient_id: nr.patientId,
-                patient_name: nr.patientName,
-                registration_id: nr.registrationId,
-                date: nr.date,
-                amount: nr.amount,
-                mode_of_payment: nr.modeOfPayment,
-              })
-            )
-          );
+          for (const nr of newlyAddedReceiptsToCloud) {
+            const rPayload = {
+              id: nr.id,
+              receipt_no: nr.receiptNo,
+              bill_no: nr.billNo,
+              episode_id: currentEpisodeId || null,
+              patient_id: nr.patientId,
+              patient_name: nr.patientName,
+              registration_id: nr.registrationId,
+              date: nr.date,
+              amount: nr.amount,
+              mode_of_payment: nr.modeOfPayment,
+            };
+            try {
+              const { error: rErr } = await supabase.from("receipts").upsert(rPayload);
+              if (rErr) throw rErr;
+            } catch {
+              const qRaw = localStorage.getItem("clinic_pending_sync_queue");
+              const queue = qRaw ? JSON.parse(qRaw) : [];
+              queue.push({ id: `q_${Date.now()}_${nr.id}`, table: "receipts", payload: rPayload, timestamp: Date.now() });
+              localStorage.setItem("clinic_pending_sync_queue", JSON.stringify(queue));
+            }
+          }
         }
 
         const episodeReceipts = updatedReceiptsList.filter(
@@ -1526,30 +1554,37 @@ function BillingClientOnly() {
         setBills(updatedBills);
         try { localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updatedBills)); } catch { }
 
-        const { error: billCloudErr } = await supabase
-          .from("bills")
-          .upsert({
-            id: billRecord.id,
-            episode_id: currentEpisodeId || null,
-            bill_no: billRecord.billNo,
-            patient_id: patId,
-            patient_name: billRecord.patientName,
-            registration_id: billRecord.registrationId || "",
-            date: billRecord.date,
-            consultation_fee: numConsultationFee,
-            iopa_fee: numIopaFee,
-            treatments_total: treatmentsTotal,
-            discount: numBillDiscount,
-            total_amount: totalAmount,
-            paid_amount: updatedEpisodePaid,
-            balance_due: updatedBalanceDue,
-            outstanding_balance: updatedBalanceDue,
-            status: billRecord.status,
-            items: billRecord.items,
-            receipts: episodeReceipts,
-            installments: syncedInstallments,
-          });
-        if (billCloudErr) console.error("Bill save error:", billCloudErr);
+        const billCloudPayload = {
+          id: billRecord.id,
+          episode_id: currentEpisodeId || null,
+          bill_no: billRecord.billNo,
+          patient_id: patId,
+          patient_name: billRecord.patientName,
+          registration_id: billRecord.registrationId || "",
+          date: billRecord.date,
+          consultation_fee: numConsultationFee,
+          iopa_fee: numIopaFee,
+          treatments_total: treatmentsTotal,
+          discount: numBillDiscount,
+          total_amount: totalAmount,
+          paid_amount: updatedEpisodePaid,
+          balance_due: updatedBalanceDue,
+          outstanding_balance: updatedBalanceDue,
+          status: billRecord.status,
+          items: billRecord.items,
+          receipts: episodeReceipts,
+          installments: syncedInstallments,
+        };
+        try {
+          const { error: billCloudErr } = await supabase.from("bills").upsert(billCloudPayload);
+          if (billCloudErr) throw billCloudErr;
+        } catch (billErr) {
+          console.error("Bill save queued offline:", billErr);
+          const qRaw = localStorage.getItem("clinic_pending_sync_queue");
+          const queue = qRaw ? JSON.parse(qRaw) : [];
+          queue.push({ id: `q_${Date.now()}_${billRecord.id}`, table: "bills", payload: billCloudPayload, timestamp: Date.now() });
+          localStorage.setItem("clinic_pending_sync_queue", JSON.stringify(queue));
+        }
 
         const patAllBills = updatedBills.filter((b) => String(b.patientId) === String(patId));
         const aggTotalCharges = patAllBills.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0);
@@ -2777,7 +2812,7 @@ function BillingClientOnly() {
                             value={safePaymentDate}
                             onChange={(e) => {
                               const d = String(e.target.value || "");
-                              if (d) setNewPaymentDate(d.split("-").reverse().join("/"));
+                              if (d) setNewPaymentDate(d);
                             }}
                             className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs font-mono font-bold outline-none"
                           />

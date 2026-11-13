@@ -1389,7 +1389,15 @@ export async function deletePatientFromCloud(patientId: string): Promise<void> {
       supabase.from("episodes").delete().eq("patient_id", patientId),
       supabase.from("appointments").delete().eq("patient_id", patientId),
       supabase.from("reports").delete().eq("patient_id", patientId),
-      supabase.from("lab_orders").delete().eq("patient_id", patientId),
+      (async () => {
+        const remainingLabs = getLocalLabOrders().filter((o) => String(o.patientId) !== String(patientId));
+        saveLocalLabOrders(remainingLabs);
+        await supabase.from("clinic_settings").upsert({
+          key: "lab_orders",
+          value: remainingLabs,
+          updated_at: new Date().toISOString(),
+        });
+      })(),
     ]);
   } catch (err) {
     console.error("Cascade cloud deletion error:", err);
@@ -1644,24 +1652,35 @@ export async function upsertReceiptToCloud(receipt: ReceiptRecord): Promise<void
   if (idx >= 0) current[idx] = receipt;
   else current.unshift(receipt);
   saveLocalReceipts(current);
-  try {
-    await supabase.from("receipts").upsert({
-      id: receipt.id || `rec_${receipt.receiptNo}`,
-      receipt_no: receipt.receiptNo,
-      bill_id: receipt.billId || "",
-      patient_id: receipt.patientId,
-      patient_name: receipt.patientName,
-      registration_id: receipt.registrationId || "",
-      date: receipt.date,
-      iso_date: receipt.isoDate || "",
-      amount: receipt.amount,
-      payment_mode: receipt.paymentMode || receipt.modeOfPayment || "Cash",
-      mode_of_payment: receipt.modeOfPayment || receipt.paymentMode || "Cash",
-      notes: receipt.notes || "",
-    });
-  } catch (e) {
-    console.error("Cloud upsert receipt failed:", e);
-  }
+
+  const payload: any = {
+    id: receipt.id || `rec_${receipt.receiptNo}`,
+    receipt_no: receipt.receiptNo,
+    bill_id: receipt.billId || "",
+    bill_no: (receipt as any).billNo || undefined,
+    episode_id: (receipt as any).episodeId || null,
+    patient_id: receipt.patientId,
+    patient_name: receipt.patientName,
+    registration_id: receipt.registrationId || "",
+    date: receipt.date,
+    iso_date: receipt.isoDate || "",
+    amount: receipt.amount,
+    payment_mode: receipt.paymentMode || receipt.modeOfPayment || "Cash",
+    mode_of_payment: receipt.modeOfPayment || receipt.paymentMode || "Cash",
+    notes: receipt.notes || "",
+  };
+
+  await syncGuard.runSafeSync(`receipt_${payload.id}`, async () => {
+    try {
+      const { error } = await supabase.from("receipts").upsert(payload, { onConflict: "id" });
+      if (error) {
+        addToSyncQueue("receipts", payload);
+      }
+    } catch (e) {
+      console.error("Cloud upsert receipt failed, queued locally:", e);
+      addToSyncQueue("receipts", payload);
+    }
+  });
 }
 
 export async function deleteReceiptFromCloud(receiptId: string): Promise<void> {
@@ -2213,29 +2232,49 @@ export async function upsertLabOrderToCloud(order: LabOrderRecord): Promise<void
   if (idx >= 0) current[idx] = order;
   else current.unshift(order);
   saveLocalLabOrders(current);
-  try {
-    await supabase.from("clinic_settings").upsert({
-      key: "lab_orders",
-      value: current,
-      updated_at: new Date().toISOString(),
-    });
-  } catch (e) {
-    console.error("Failed to sync lab orders to cloud:", e);
-  }
+
+  await syncGuard.runSafeSync(`lab_order_${order.id}`, async () => {
+    try {
+      const { data } = await supabase.from("clinic_settings").select("value").eq("key", "lab_orders").maybeSingle();
+      const cloudList: LabOrderRecord[] = Array.isArray(data?.value) ? data.value : [];
+      const mergedMap = new Map<string, LabOrderRecord>();
+      cloudList.forEach((item) => { if (item?.id) mergedMap.set(item.id, item); });
+      current.forEach((item) => { if (item?.id) mergedMap.set(item.id, item); });
+      mergedMap.set(order.id, order);
+      const mergedList = Array.from(mergedMap.values());
+      saveLocalLabOrders(mergedList);
+
+      await supabase.from("clinic_settings").upsert({
+        key: "lab_orders",
+        value: mergedList,
+        updated_at: new Date().toISOString(),
+      });
+    } catch (e) {
+      console.error("Failed to sync lab orders to cloud:", e);
+    }
+  });
 }
 
 export async function deleteLabOrderFromCloud(orderId: string): Promise<void> {
   const current = getLocalLabOrders().filter((o) => o.id !== orderId);
   saveLocalLabOrders(current);
-  try {
-    await supabase.from("clinic_settings").upsert({
-      key: "lab_orders",
-      value: current,
-      updated_at: new Date().toISOString(),
-    });
-  } catch (e) {
-    console.error("Failed to sync lab order deletion to cloud:", e);
-  }
+
+  await syncGuard.runSafeSync(`lab_order_del_${orderId}`, async () => {
+    try {
+      const { data } = await supabase.from("clinic_settings").select("value").eq("key", "lab_orders").maybeSingle();
+      const cloudList: LabOrderRecord[] = Array.isArray(data?.value) ? data.value : current;
+      const filteredList = cloudList.filter((o) => o.id !== orderId);
+      saveLocalLabOrders(filteredList);
+
+      await supabase.from("clinic_settings").upsert({
+        key: "lab_orders",
+        value: filteredList,
+        updated_at: new Date().toISOString(),
+      });
+    } catch (e) {
+      console.error("Failed to sync lab order deletion to cloud:", e);
+    }
+  });
 }
 
 export function getLocalConsents(): ConsentRecord[] {
@@ -3400,13 +3439,17 @@ export function calculateDynamicPatientAge(patient: Patient | null | undefined):
     }
   }
 
-  // २. नोंदणीच्या वेळचे वय आणि नोंदणी वर्ष यावरून चालू वय काढणे
+  // २. नोंदणीच्या वेळचे वय आणि पूर्ण झालेली वर्षे (महिना व तारखेसह) तपासून चालू वय काढणे
   const baseAge = Number(patient.age) || 0;
   if (patient.createdAt) {
     const regDate = new Date(patient.createdAt);
     if (!isNaN(regDate.getTime())) {
       const today = new Date();
-      const yearsElapsed = today.getFullYear() - regDate.getFullYear();
+      let yearsElapsed = today.getFullYear() - regDate.getFullYear();
+      const mDiff = today.getMonth() - regDate.getMonth();
+      if (mDiff < 0 || (mDiff === 0 && today.getDate() < regDate.getDate())) {
+        yearsElapsed--;
+      }
       if (yearsElapsed > 0) {
         return String(baseAge + yearsElapsed);
       }

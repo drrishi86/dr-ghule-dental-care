@@ -315,6 +315,15 @@ export function ConsentsPage() {
   const [embeddedPdfUrl, setEmbeddedPdfUrl] = useState<string | null>(null);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 
+  // 🛡️ SQA MEMORY LEAK FIX: Revoke generated PDF Blob URLs when closed or unmounted
+  useEffect(() => {
+    return () => {
+      if (embeddedPdfUrl && embeddedPdfUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(embeddedPdfUrl);
+      }
+    };
+  }, [embeddedPdfUrl]);
+
   const [activeSignRole, setActiveSignRole] = useState<"doctor" | "patient" | "guardian">("doctor");
   const [signatures, setSignatures] = useState<MultiSignatures>({
     doctor: "/DoctorSignature.png",

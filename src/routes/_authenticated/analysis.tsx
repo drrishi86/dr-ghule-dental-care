@@ -100,7 +100,8 @@ function getMonthKeyFromDate(d: Date | null, fallbackRegId?: string): string {
   if (fallbackRegId && /^\d{4}-\d{2}/.test(fallbackRegId)) {
     return fallbackRegId.substring(0, 7);
   }
-  return new Date().toISOString().substring(0, 7);
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
 function getFYKeyFromDate(d: Date | null, fallbackRegId?: string): string {
@@ -489,7 +490,8 @@ export function AnalysisPage() {
 
   const availableMonths = useMemo(() => {
     const mSet = new Set<string>();
-    mSet.add(new Date().toISOString().substring(0, 7));
+    const now = new Date();
+    mSet.add(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`);
     allocatedPaymentEvents.forEach((ev) => mSet.add(ev.monthKey));
     return Array.from(mSet).sort().reverse();
   }, [allocatedPaymentEvents]);
@@ -589,6 +591,7 @@ export function AnalysisPage() {
       chequeTotal,
       totalCollectedToday,
       totalExpensesToday,
+      cashExpensesToday,
       netCashDrawer,
     };
   }, [receipts, expenses, cashCloseDate]);
@@ -820,20 +823,31 @@ export function AnalysisPage() {
                 const fyPayouts = payoutsList.filter((p) => isSelectedFY(p.settledDate || p.createdAt));
                 const fyLabOrders = labOrdersList.filter((l) => isSelectedFY(l.dispatchDate || l.expectedDate));
 
-                // SHEET 1: CA P&L TAX SUMMARY (Tax Auditor Snapshot)
+                // SHEET 1: CA P&L TAX SUMMARY (Tax Auditor Snapshot - Zero Double-Deduction)
+                const nonPayoutFyExpenses = fyExpenses.filter(
+                  (e) => !String(e.id || "").startsWith("payout-") && String(e.category || "").toLowerCase() !== "consultant doctor fees"
+                );
+                const expenseLoggedConsultants = fyExpenses
+                  .filter((e) => String(e.id || "").startsWith("payout-") || String(e.category || "").toLowerCase() === "consultant doctor fees")
+                  .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
                 const totalGrossIncome = fyReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
-                const totalRegularExpenses = fyExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-                const totalConsultantFees = fyPayouts.reduce((sum, p) => sum + (Number(p.consultantFee) || 0), 0);
+                const totalRegularExpenses = nonPayoutFyExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+                const rawPayoutsTableSum = fyPayouts.reduce((sum, p) => sum + (Number(p.consultantFee) || 0), 0);
+                const totalConsultantFees = Math.max(expenseLoggedConsultants, rawPayoutsTableSum);
                 const totalLabCostLogged = fyLabOrders.reduce((sum, l) => sum + (Number(l.cost) || 0), 0);
                 const totalAllOutgoings = totalRegularExpenses + totalConsultantFees;
                 const netTaxableSurplus = totalGrossIncome - totalAllOutgoings;
 
                 // Category-wise expense grouping for CA classification
                 const expenseBreakdown: Record<string, number> = {};
-                fyExpenses.forEach((e) => {
+                nonPayoutFyExpenses.forEach((e) => {
                   const cat = e.category || "General / Miscellaneous";
                   expenseBreakdown[cat] = (expenseBreakdown[cat] || 0) + (Number(e.amount) || 0);
                 });
+                if (totalConsultantFees > 0) {
+                  expenseBreakdown["Consultant Doctor Fees"] = totalConsultantFees;
+                }
 
                 const sheet1Summary = [
                   { "Particulars": "CLINICAL FINANCIAL & TAX SUMMARY REPORT", "Amount (₹)": `FY ${selectedFY}` },
@@ -2142,7 +2156,7 @@ export function AnalysisPage() {
                       </div>
                       <div className="border-t border-slate-300 pt-1 flex justify-between text-rose-700 font-bold">
                         <span>Less: Cash Expenses Settled Today:</span>
-                        <span className="font-mono">-₹{dayEndStats.totalExpensesToday.toLocaleString("en-IN")}</span>
+                        <span className="font-mono">-₹{dayEndStats.cashExpensesToday.toLocaleString("en-IN")}</span>
                       </div>
                       <div className="border-t border-slate-400 pt-1 flex justify-between font-black text-slate-900">
                         <span>Closing Cash in Drawer Balance:</span>

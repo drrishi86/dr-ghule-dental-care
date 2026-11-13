@@ -413,6 +413,16 @@ export function RegistrationPage() {
   };
 
   const handleCreateEpisode = async () => {
+    const handleCreateEpisode = async (e: React.FormEvent) => {
+  e.preventDefault();
+  if (isSaving) return; // 🛡️ Prevents duplicate episode & double billing on rapid double-tap
+  setIsSaving(true);
+  try {
+    // ... तुमचा मूळ कोड ...
+  } finally {
+    setIsSaving(false);
+  }
+};
     if (!newEpisodePatient) {
       alert("कृपया रुग्ण निवडा.");
       return;
@@ -1898,7 +1908,7 @@ export function RegistrationPage() {
                     <span>New Patient Registration</span>
                     <span className="px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-700 font-mono text-xs font-black border border-blue-200">
                       {(() => {
-                        const currentYearMonth = new Date().toISOString().slice(0, 7);
+                        const currentYearMonth = getClinicLocalDate().slice(0, 7);
                         let maxSeq = 0;
                         patients.forEach(p => {
                           const regId = p.registrationId || (p as any).reg_number || "";

@@ -37,6 +37,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { UniversalWhatsAppHub, directLaunchClinicWhatsApp } from "@/components/UniversalWhatsAppHub";
+import { getClinicLocalDate } from "@/lib/clinicalDecisionRules";
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import { detectRequiredConsentForms, CONSENT_TEMPLATES, ConsentTemplateItem } from "@/lib/consentTemplates";
 
@@ -350,7 +351,7 @@ export function ConsentsPage() {
             patientId: c.patient_id || c.patientId || "",
             patientName: c.patient_name || c.patientName || "",
             registrationId: c.registration_id || c.registrationId || "â€”",
-            date: c.date || (c.created_at ? c.created_at.split("T")[0] : new Date().toISOString().split("T")[0]),
+            date: c.date || (c.created_at ? c.created_at.split("T")[0] : getClinicLocalDate()),
             procedureName: c.procedure_name || c.procedureName || "",
             pdfFileName: c.pdf_file_name || c.pdfFileName || "",
             signatureData: c.signature_data || c.signatureData || "",
@@ -539,7 +540,7 @@ export function ConsentsPage() {
   };
 
   const handleRoleChange = (role: "doctor" | "patient" | "guardian") => {
-  let updatedSigns = { ...signatures };
+  const updatedSigns = { ...signatures };
   if (canvasRef.current && !isCanvasBlank(canvasRef.current)) {
     const currentCanvasData = canvasRef.current.toDataURL("image/png");
     updatedSigns[activeSignRole] = currentCanvasData;
@@ -714,7 +715,7 @@ export function ConsentsPage() {
       alert("à¤•à¥ƒà¤ªà¤¯à¤¾ à¤†à¤§à¥€ à¤¨à¥‹à¤‚à¤¦à¤£à¥€à¤•à¥ƒà¤¤ à¤°à¥à¤—à¥à¤£ à¤¨à¤¿à¤µà¤¡à¤¾.");
       return;
     }
-    let finalSignatures = { ...signatures };
+    const finalSignatures = { ...signatures };
     if (canvasRef.current && !isCanvasBlank(canvasRef.current)) {
       const activeData = canvasRef.current.toDataURL("image/png");
       finalSignatures[activeSignRole] = activeData;
@@ -815,7 +816,7 @@ export function ConsentsPage() {
   const handleShareConsentWhatsApp = (consent: ConsentRecord) => {
     const allPts = Array.isArray(patients) ? patients : [];
     const targetKey = String(consent.patientId || consent.registrationId || "").trim();
-    let matchedPat = allPts.find(
+    const matchedPat = allPts.find(
       (p) => String(p.id).trim() === targetKey || String(p.registrationId || "").trim() === targetKey
     );
     let finalMobile = matchedPat?.mobile || (consent as any).mobile || "";
@@ -898,7 +899,7 @@ export function ConsentsPage() {
       {/* 3. CONSENTS TABLE */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-xs mobile-card-table">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
                 <th className="px-3.5 py-3.5 w-12 text-center">#</th>
@@ -929,8 +930,8 @@ export function ConsentsPage() {
                   const hasGuardian = Boolean(extraSigns.guardian);
                   return (
                     <tr key={consent.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">{idx + 1}</td>
-                      <td className="px-5 py-3.5">
+                      <td data-label="#" className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">{idx + 1}</td>
+                      <td data-label="Patient Profile" className="px-5 py-3.5">
                         <div className="space-y-0.5">
                           <div className="font-extrabold text-slate-900 text-sm leading-tight">
                             {pat?.name || consent.patientName || "Unknown Patient"}
@@ -959,7 +960,7 @@ export function ConsentsPage() {
                           )}
                         </div>
                       </td>
-                      <td className="px-5 py-3.5 font-bold text-slate-800">
+                      <td data-label="Procedures" className="px-5 py-3.5 font-bold text-slate-800">
                         <div className="flex items-center gap-1.5">
                           <FileText className="size-3.5 text-indigo-600 shrink-0" />
                           <span>{consent.procedureName}</span>
@@ -968,7 +969,7 @@ export function ConsentsPage() {
                           Doc: {consent.pdfFileName || "Electronic Multi-Consent"}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 text-center">
+                      <td data-label="Signatures" className="px-4 py-3.5 text-center">
                         <div className="inline-flex flex-col items-center gap-1">
                           <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded text-[10px] font-bold border border-emerald-200">
                             <CheckCircle2 className="size-2.5" /> Patient Signed
@@ -979,7 +980,7 @@ export function ConsentsPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                      <td data-label="Actions" className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
                           onView={() => handleOpenPdfPreview(consent)}
                           onEdit={() => handleEditConsent(consent)}
@@ -1675,6 +1676,8 @@ import {
   Cake,
   Gift,
   Printer,
+  TrendingUp,
+  LineChart,
 } from "lucide-react";
 import {
   syncPatientsFromCloud,
@@ -1684,6 +1687,7 @@ import {
   syncLabOrdersFromCloud,
   syncTreatmentPlansFromCloud,
   syncWorkdoneFromCloud,
+  syncConsultantPayoutsFromCloud,
   upsertAppointmentToCloud,
   upsertPatientToCloud,
   setActivePatientId,
@@ -1694,6 +1698,7 @@ import {
   LabOrderRecord,
   TreatmentPlanRecord,
   WorkdoneItem,
+  ConsultantPayoutRecord,
   getCurrentUserSession,
   exportAllClinicData,
   getLocalExpenses,
@@ -1822,6 +1827,7 @@ export function DashboardView() {
       return saved ? JSON.parse(saved) : [];
     } catch { return []; }
   });
+  const [consultantPayouts, setConsultantPayouts] = useState<ConsultantPayoutRecord[]>([]);
   const [checkInMap, setCheckInMap] = useState<Record<string, string>>(() => {
     if (typeof window === "undefined") return {};
     try {
@@ -1832,7 +1838,7 @@ export function DashboardView() {
 
   const fetchDashboardData = async () => {
     try {
-      const [pts, appts, cloudBills, cloudReceipts, cloudLabs, cloudPlans, cloudWork] = await Promise.all([
+      const [pts, appts, cloudBills, cloudReceipts, cloudLabs, cloudPlans, cloudWork, cloudPayouts] = await Promise.all([
         syncPatientsFromCloud(),
         syncAppointmentsFromCloud(),
         syncBillsFromCloud(),
@@ -1840,6 +1846,7 @@ export function DashboardView() {
         syncLabOrdersFromCloud().catch(() => []),
         syncTreatmentPlansFromCloud(),
         syncWorkdoneFromCloud(),
+        syncConsultantPayoutsFromCloud().catch(() => []),
       ]);
       if (pts && pts.length > 0) setPatients(pts);
       setAppointments(appts || []);
@@ -1848,6 +1855,7 @@ export function DashboardView() {
       if (cloudLabs && cloudLabs.length > 0) setLabOrders(cloudLabs);
       if (cloudPlans) setTreatmentPlans(cloudPlans);
       if (cloudWork) setWorkdoneList(cloudWork);
+      if (cloudPayouts && cloudPayouts.length > 0) setConsultantPayouts(cloudPayouts);
     } catch (e) {
       console.error("Dashboard data load error:", e);
     } finally {
@@ -2580,17 +2588,97 @@ export function DashboardView() {
         const activeAppointmentsCount = appointments.filter((a) => a.status !== "Cancelled").length;
         const totalTreatmentsCount = workdoneList.length;
         const revenuePerPatient = totalPatients > 0 ? Math.round(totalAllTimeCollections / totalPatients) : 0;
+        
+        // ðŸ¦· CLINICAL PROCEDURE CLASSIFIER & SANITIZER
+        // Filters out preparatory steps, anesthetic agents, isolation methods & meta-headers
+        const isNonProcedureAdjunct = (text: string): boolean => {
+          if (!text || text.trim().length === 0) return true;
+          const lower = text.toLowerCase().trim();
+          // 1. Generic headers and procedural boilerplate
+          if (/^(?:procedural\s+steps?|steps?|protocol|procedure\s+done|clinical\s+notes?|notes?|case\s+history|examination|observation|findings?)\s*[-:]?$/i.test(lower)) return true;
+          // 2. Local Anesthesia, Nerve Blocks, Anesthetic agents, Infiltration
+          if (/\b(?:local\s*anesthesia|anesthetic|anesthesia|infiltration|nerve\s*block|ianb|infra-?orbital|mental\s*nerve|psa\s*nerve|lignocaine|articaine|adrenaline|injex|bupivacaine|mepivacaine)\b/i.test(lower)) return true;
+          // 3. Isolation & barriers
+          if (/\b(?:rubber\s*dam|liquid\s*dam|cotton\s*roll|suction|gingival\s*barrier|split\s*dam)\b/i.test(lower)) return true;
+          // 4. Irrigation solutions, medicaments & interim endo steps
+          if (/\b(?:irrigation|naocl|sodium\s*hypochlorite|edta|sonic\s*activation|saline\s*rinse|betadine|chlorhexidine|chx|paper\s*points?|formocresol|calcium\s*hydroxide|cotton\s*pellet|working\s*length|apex\s*locator)\b/i.test(lower)) return true;
+          // 5. Post-op boilerplate, scheduling, recall
+          if (/\b(?:post-?op|instructions?|prescribed|next\s*visit|recall|appointment|scheduled|no\s*treatment)\b/i.test(lower)) return true;
+          // 6. Overly long descriptive prose detailing administration/technique (> 45 chars containing technique words)
+          if (lower.length > 45 && (lower.includes("anesthesia") || lower.includes("block") || lower.includes("adrenaline") || lower.includes("technique"))) return true;
+          return false;
+        };
+
         const procStats: Record<string, { count: number; totalRev: number }> = {};
-    workdoneList.forEach((w: any) => {
-      const name = (w.procedureDone || w.procedureName || "Procedure").split("\n")[0].trim();
-      const cost = Math.max(0, Number(w.cost ?? w.charges ?? w.amount ?? 0));
-      if (!procStats[name]) procStats[name] = { count: 0, totalRev: 0 };
-      procStats[name].count += 1;
-      procStats[name].totalRev += cost;
-    });
-        let mostFrequentTreatment = "Root Canal Treatment";
+
+        const registerClinicalProcedure = (rawName: string, cost: number) => {
+          if (!rawName || typeof rawName !== "string") return;
+          // Remove bracketed clinical annotations like [Endo: ...] or [Implant: ...]
+          let clean = rawName.replace(/\s*\[(?:Endo|Implant|File Retrieval|Composite\/DME|[^\]]+):.*?\]/gi, "").trim();
+          // Strip prefix headers e.g. "Procedural Steps - RCT" -> "RCT"
+          clean = clean.replace(/^(?:procedural\s+steps?|steps?|protocol|procedure)\s*[-:]\s*/i, "").trim();
+          // Strip numbering or bullets e.g. "1. ", "â€¢ ", "- "
+          clean = clean.replace(/^(?:\d+[\.\)]\s*|â€¢\s*|-\s*)/, "").trim();
+
+          if (isNonProcedureAdjunct(clean)) return;
+
+          // Standardize common dental treatments into clean professional titles
+          let standardName = clean;
+          if (/\b(?:rct|root\s*canal|endodontic|re-?rct|obturation)\b/i.test(clean)) standardName = "Root Canal Treatment (RCT)";
+          else if (/\b(?:composite|restoration|light\s*cure|filling|gic|miracle\s*mix|amalgam)\b/i.test(clean)) standardName = "Composite Restoration";
+          else if (/\b(?:extraction|exodontia|surgical\s*removal|impaction|disimpaction)\b/i.test(clean)) standardName = "Tooth Extraction";
+          else if (/\b(?:crown|zirconia|pfm|emax|bridge|monolithic)\b/i.test(clean)) standardName = "Crown & Bridge Prosthesis";
+          else if (/\b(?:scaling|prophylaxis|cleaning|polishing|curettage|root\s*planing)\b/i.test(clean)) standardName = "Scaling & Prophylaxis";
+          else if (/\b(?:implant|osseointegrat|sinus\s*lift)\b/i.test(clean)) standardName = "Dental Implants";
+          else if (/\b(?:pulpectomy|pulpotomy)\b/i.test(clean)) standardName = "Pediatric Pulpectomy";
+          else if (/\b(?:denture|rpd|cd\b|complete\s*denture|partial\s*denture)\b/i.test(clean)) standardName = "Dentures (Prosthesis)";
+          else if (/\b(?:ortho|braces|aligner|invisalign)\b/i.test(clean)) standardName = "Orthodontic Treatment";
+          else if (/\b(?:bleaching|whitening)\b/i.test(clean)) standardName = "Teeth Whitening";
+          else if (/\b(?:flap\s*surgery|gingivectomy|frenectomy|perio)\b/i.test(clean)) standardName = "Periodontal Surgery";
+
+          // If custom procedure title is still too long (> 38 chars), trim gracefully
+          if (standardName.length > 38) {
+            standardName = standardName.split(/[,;\-]/)[0].trim();
+            if (standardName.length > 38) standardName = standardName.slice(0, 35) + "...";
+          }
+
+          if (!procStats[standardName]) procStats[standardName] = { count: 0, totalRev: 0 };
+          procStats[standardName].count += 1;
+          procStats[standardName].totalRev += Math.max(0, cost);
+        };
+
+        // 1. Process Workdone logs (both itemized rows and multi-line descriptions)
+        workdoneList.forEach((w: any) => {
+          if (Array.isArray(w.workLogRows) && w.workLogRows.length > 0) {
+            w.workLogRows.forEach((r: any) => {
+              registerClinicalProcedure(r.procedure || r.procedureDone || "", Number(r.cost ?? 0));
+            });
+          }
+          const raw = String(w.procedureDone || w.procedureName || "").trim();
+          if (raw) {
+            const lines = raw.split(/\n|;\s*/).map((l) => l.trim()).filter(Boolean);
+            const wCost = Math.max(0, Number(w.cost ?? w.charges ?? w.amount ?? 0));
+            lines.forEach((line) => {
+              registerClinicalProcedure(line, wCost > 0 ? Math.round(wCost / lines.length) : 0);
+            });
+          }
+        });
+
+        // 2. Process Planned Treatments (guarantees real clinical procedures are counted)
+        if (Array.isArray(treatmentPlans)) {
+          treatmentPlans.forEach((tp: any) => {
+            const planRows = Array.isArray(tp.patientPreferredFinalProcedures) && tp.patientPreferredFinalProcedures.length > 0
+              ? tp.patientPreferredFinalProcedures
+              : (Array.isArray(tp.procedures) ? tp.procedures : []);
+            planRows.forEach((p: any) => {
+              registerClinicalProcedure(p.procedure || p.name || "", Number(p.cost ?? p.total ?? 0));
+            });
+          });
+        }
+
+        let mostFrequentTreatment = "Root Canal Treatment (RCT)";
         let maxFreqCount = 0;
-        let highestGrossingTreatment = "Dental Implants";
+        let highestGrossingTreatment = "Crown & Bridge Prosthesis";
         let maxGrossRev = 0;
         Object.entries(procStats).forEach(([name, data]) => {
           if (data.count > maxFreqCount) {
@@ -2600,14 +2688,78 @@ export function DashboardView() {
           if (data.totalRev > maxGrossRev) {
             maxGrossRev = data.totalRev;
             highestGrossingTreatment = name;
-          }
-        });
-        const repeatPatients = patients.filter((p: any) => Number(p.clinicalExamCount || 0) > 1 || Number(p.totalVisits || 0) > 1).length;
-        const retentionRate = totalPatients > 0 ? Math.round((repeatPatients / totalPatients) * 100) : 0;
+      }
+    });
+    const repeatPatients = patients.filter((p: any) => Number(p.clinicalExamCount || 0) > 1 || Number(p.totalVisits || 0) > 1).length;
+    const retentionRate = totalPatients > 0 ? Math.round((repeatPatients / totalPatients) * 100) : 0;
 
-        return (
-          <div className="space-y-3.5 font-sans antialiased">
-            {/* ROW 1: COMBINED PATIENTS & DEMOGRAPHICS & WORKLOAD */}
+    // ðŸŒŸ ADVANCED ROI & PROFITABILITY CALCULATION
+    const grossRevenue = totalAllTimeCollections;
+    const operatingExpenses = expenses.reduce((sum, e) => {
+      if (String(e.status).toLowerCase() === "paid") {
+        return sum + (Number(e.amount) || 0);
+      }
+      return sum;
+    }, 0);
+    const labCosts = labOrders.reduce((sum, l) => sum + (Number(l.cost) || 0), 0);
+    const consultantCosts = consultantPayouts.reduce((sum, p) => sum + (Number(p.consultantFee) || 0), 0);
+    
+    const totalDeductions = operatingExpenses + labCosts + consultantCosts;
+    const netProfit = grossRevenue - totalDeductions;
+    const profitMargin = grossRevenue > 0 ? Math.round((netProfit / grossRevenue) * 100) : 0;
+
+    return (
+      <div className="space-y-3.5 font-sans antialiased">
+        
+        {/* ðŸŒŸ ADVANCED ROI & PROFITABILITY ANALYTICS PANEL */}
+        {!isReceptionist && (
+          <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-5 shadow-2xl border border-indigo-900/50 relative overflow-hidden mb-4">
+            <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
+              <TrendingUp className="size-32 text-white" />
+            </div>
+            <div className="relative z-10">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 border-b border-white/10 pb-3 gap-3">
+                <div>
+                  <h2 className="text-base sm:text-lg font-black text-white flex items-center gap-2">
+                    <LineChart className="size-5 text-indigo-400" />
+                    Advanced ROI & Profitability Analytics
+                  </h2>
+                  <p className="text-[11px] text-indigo-200 mt-1">
+                    Real-time Net Profit tracking after deducting operating expenses, lab bills, and consultant payouts.
+                  </p>
+                </div>
+                <span className="px-3.5 py-1.5 bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-black rounded-full flex items-center gap-1.5 shadow-inner w-fit">
+                  <Sparkles className="size-3.5" /> Net Profit Margin: {profitMargin}%
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <div className="bg-white/5 border border-white/10 rounded-2xl p-3 flex flex-col justify-between">
+                  <span className="text-[10px] font-bold text-indigo-300 uppercase tracking-wider">Gross Revenue</span>
+                  <span className="text-xl font-black text-white font-mono mt-1">â‚¹{loading ? "..." : grossRevenue.toLocaleString("en-IN")}</span>
+                </div>
+                <div className="bg-rose-500/10 border border-rose-500/20 rounded-2xl p-3 flex flex-col justify-between">
+                  <span className="text-[10px] font-bold text-rose-300 uppercase tracking-wider">- Clinic Expenses</span>
+                  <span className="text-lg font-bold text-rose-200 font-mono mt-1">â‚¹{loading ? "..." : operatingExpenses.toLocaleString("en-IN")}</span>
+                </div>
+                <div className="bg-rose-500/10 border border-rose-500/20 rounded-2xl p-3 flex flex-col justify-between">
+                  <span className="text-[10px] font-bold text-rose-300 uppercase tracking-wider">- Dental Lab Costs</span>
+                  <span className="text-lg font-bold text-rose-200 font-mono mt-1">â‚¹{loading ? "..." : labCosts.toLocaleString("en-IN")}</span>
+                </div>
+                <div className="bg-rose-500/10 border border-rose-500/20 rounded-2xl p-3 flex flex-col justify-between">
+                  <span className="text-[10px] font-bold text-rose-300 uppercase tracking-wider">- Consultant Payouts</span>
+                  <span className="text-lg font-bold text-rose-200 font-mono mt-1">â‚¹{loading ? "..." : consultantCosts.toLocaleString("en-IN")}</span>
+                </div>
+                <div className="bg-gradient-to-b from-emerald-500/20 to-emerald-600/30 border border-emerald-500/40 rounded-2xl p-3 flex flex-col justify-between shadow-inner">
+                  <span className="text-[10px] font-black text-emerald-300 uppercase tracking-wider">Net Profit (ROI)</span>
+                  <span className="text-2xl font-black text-emerald-400 font-mono mt-1 drop-shadow-md">â‚¹{loading ? "..." : netProfit.toLocaleString("en-IN")}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ROW 1: COMBINED PATIENTS & DEMOGRAPHICS & WORKLOAD */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {/* Card 1: Total Patients (Old + New combined) */}
               <div className="bg-white rounded-2xl p-4 border border-sky-200/90 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between">
@@ -2750,12 +2902,20 @@ export function DashboardView() {
               >
                 <div>
                   <span className="text-[12px] font-bold text-white/95 block">Most Frequent</span>
-                  <span className="text-base sm:text-lg font-black tracking-tight mt-2 block truncate text-white">
+                  <span
+                    title={mostFrequentTreatment}
+                    className="text-sm sm:text-base font-black tracking-tight mt-1.5 block line-clamp-2 leading-snug break-words text-white"
+                  >
                     {mostFrequentTreatment}
                   </span>
                 </div>
-                <div className="mt-3 pt-2.5 border-t border-white/25">
+                <div className="mt-3 pt-2.5 border-t border-white/25 flex items-center justify-between">
                   <span className="text-[10px] font-bold text-white block truncate">â— Clinical Leader</span>
+                  {maxFreqCount > 0 && (
+                    <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-white/20 text-white">
+                      {maxFreqCount} {maxFreqCount === 1 ? "case" : "cases"}
+                    </span>
+                  )}
                 </div>
               </div>
               {/* Highest Grossing Treatment */}
@@ -2765,12 +2925,20 @@ export function DashboardView() {
               >
                 <div>
                   <span className="text-[12px] font-bold text-white/95 block">Highest Grossing</span>
-                  <span className="text-base sm:text-lg font-black tracking-tight mt-2 block truncate text-white">
+                  <span
+                    title={highestGrossingTreatment}
+                    className="text-sm sm:text-base font-black tracking-tight mt-1.5 block line-clamp-2 leading-snug break-words text-white"
+                  >
                     {highestGrossingTreatment}
                   </span>
                 </div>
-                <div className="mt-3 pt-2.5 border-t border-white/25">
+                <div className="mt-3 pt-2.5 border-t border-white/25 flex items-center justify-between">
                   <span className="text-[10px] font-bold text-white block truncate">â–² Max Revenue Share</span>
+                  {maxGrossRev > 0 && (
+                    <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-white/20 text-white">
+                      â‚¹{maxGrossRev.toLocaleString("en-IN")}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -3300,7 +3468,7 @@ export function DashboardView() {
             </button>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-xs mobile-card-table">
               <thead className="bg-slate-50 border-b border-slate-100 text-slate-500 font-semibold uppercase text-[9px] tracking-wider">
                 <tr>
                   <th className="py-2.5 px-4">Patient Profile</th>
@@ -3315,19 +3483,19 @@ export function DashboardView() {
                 ) : (
                   patientsWithDues.slice(0, 15).map((p) => (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-2.5 px-4">
+                      <td data-label="Patient Profile" className="py-2.5 px-4">
                         <span className="font-bold text-slate-900 block">{p.name}</span>
                         <span className="text-[9px] font-mono text-slate-400">
                           {p.registrationId} {p.mobile ? `Â· ðŸ“ž ${p.mobile}` : ""}
                         </span>
                       </td>
-                      <td className="py-2.5 px-4 font-mono font-medium text-right text-emerald-600">
+                      <td data-label="Total Paid" className="py-2.5 px-4 font-mono font-medium text-right text-emerald-600">
                         {Number(p.totalPaid || 0).toLocaleString("en-IN")}
                       </td>
-                      <td className="py-2.5 px-4 font-mono font-extrabold text-right text-rose-600">
+                      <td data-label="Due Balance" className="py-2.5 px-4 font-mono font-extrabold text-right text-rose-600">
                         â‚¹{Number(p.outstandingBalance || 0).toLocaleString("en-IN")}
                       </td>
-                      <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                      <td data-label="Actions" className="py-2.5 px-4 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => handleOpenPatientLedger(p.id)}
@@ -3598,6 +3766,7 @@ export function ExpensesView() {
                   isoSettleDate = `${parsedD.getFullYear()}-${String(parsedD.getMonth() + 1).padStart(2, "0")}-${String(parsedD.getDate()).padStart(2, "0")}`;
                 }
               }
+              const pStatusLower = String(p.paymentStatus || "").toLowerCase();
               const payoutEntry: ExpenseEntry = {
                 id: payoutId,
                 date: isoSettleDate,
@@ -3606,7 +3775,7 @@ export function ExpensesView() {
                 recipient: p.consultantName,
                 paymentMode: "Bank Transfer",
                 amount: Number(p.consultantFee) || 0,
-                status: p.paymentStatus === "settled" ? "Paid" : "Due",
+                status: pStatusLower === "settled" || pStatusLower === "paid" ? "Paid" : "Due",
               };
 
               if (existingIdx >= 0) {
@@ -4315,7 +4484,7 @@ Tathagat Chowk, Ambajogai Â· +91 90678 01333`;
       {activeTab === "ledger" && (
         <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors no-print">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-xs mobile-card-table">
               <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
                 <tr>
                   <th className="px-4 py-3.5 w-24">Date</th>
@@ -4342,10 +4511,10 @@ Tathagat Chowk, Ambajogai Â· +91 90678 01333`;
                 ) : (
                   filteredExpenses.map((item) => (
                     <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-4 py-3.5 whitespace-nowrap font-mono tabular-nums text-slate-500 font-medium">
+                      <td data-label="Date" className="px-4 py-3.5 whitespace-nowrap font-mono tabular-nums text-slate-500 font-medium">
                         {item.date}
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td data-label="Details" className="px-5 py-3.5">
                         <div className="font-extrabold text-slate-900">{item.description}</div>
                         <div className="mt-1 flex items-center gap-1.5">
                           <span className="rounded-md bg-indigo-50 border border-indigo-100 px-2 py-0.5 text-[10px] font-extrabold text-indigo-700">
@@ -4358,14 +4527,14 @@ Tathagat Chowk, Ambajogai Â· +91 90678 01333`;
                           ) : null}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td data-label="Recipient" className="px-4 py-3.5">
                         <div className="font-bold text-slate-700">{item.recipient || "â€”"}</div>
                         <div className="text-[10px] text-slate-500 font-medium mt-0.5">Mode: {item.paymentMode}</div>
                       </td>
-                      <td className="px-4 py-3.5 font-mono tabular-nums font-extrabold text-slate-900 text-right">
+                      <td data-label="Amount" className="px-4 py-3.5 font-mono tabular-nums font-extrabold text-slate-900 text-right">
                         â‚¹{Number(item.amount).toLocaleString("en-IN")}
                       </td>
-                      <td className="px-4 py-3.5 text-center">
+                      <td data-label="Status" className="px-4 py-3.5 text-center">
                         <span
                           className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border ${
                             item.status === "Due"
@@ -4376,7 +4545,7 @@ Tathagat Chowk, Ambajogai Â· +91 90678 01333`;
                           {item.status || "Paid"}
                         </span>
                       </td>
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                      <td data-label="Actions" className="px-5 py-3.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"

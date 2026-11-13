@@ -27,6 +27,7 @@ import {
   syncLabOrdersFromCloud,
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { getClinicLocalDate } from "@/lib/clinicalDecisionRules";
 
 export const Route = createFileRoute("/_authenticated/patient-dossier")({
   component: PatientDossierPage,
@@ -162,10 +163,14 @@ export default function PatientDossierPage() {
     window.addEventListener("clinic_charted_teeth_changed", handleStorageChange);
     window.addEventListener("clinic_active_patient_changed", handleStorageChange);
     window.addEventListener("clinic_reports_changed", handleStorageChange);
+    window.addEventListener("clinic_bills_updated", handleStorageChange);
+    window.addEventListener("storage", handleStorageChange);
     return () => {
       window.removeEventListener("clinic_charted_teeth_changed", handleStorageChange);
       window.removeEventListener("clinic_active_patient_changed", handleStorageChange);
       window.removeEventListener("clinic_reports_changed", handleStorageChange);
+      window.removeEventListener("clinic_bills_updated", handleStorageChange);
+      window.removeEventListener("storage", handleStorageChange);
     };
   }, [selectedPatient?.id]);
 
@@ -1002,6 +1007,32 @@ export default function PatientDossierPage() {
                                     <strong className="text-emerald-700 text-xs font-black">â‚¹{billPaid}</strong>
                                   </div>
                                 </div>
+
+                                {Array.isArray(b.installments) && b.installments.length > 0 && (
+                                  <div className="pt-2 border-t border-slate-100 space-y-1">
+                                    <span className="text-[10px] font-extrabold uppercase text-indigo-900 block">
+                                      Treatment Installments Schedule:
+                                    </span>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                      {b.installments.map((inst: any, idx: number) => (
+                                        <div key={inst.id || idx} className="flex items-center justify-between bg-slate-50 px-2.5 py-1.5 rounded-lg border border-indigo-100 text-[10.5px]">
+                                          <div>
+                                            <strong className="text-slate-800">{inst.label || `Installment #${idx + 1}`}</strong>
+                                            <span className="text-slate-500 font-mono ml-1.5">
+                                              ({inst.dueDate ? inst.dueDate.split("-").reverse().join("-") : "As per Visit"})
+                                            </span>
+                                          </div>
+                                          <div className="flex items-center gap-1.5">
+                                            <span className="font-mono font-bold text-slate-900">â‚¹{inst.amount}</span>
+                                            <span className={`px-1.5 py-0.2 rounded text-[9.5px] font-bold ${inst.status === "Paid" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-amber-50 text-amber-800 border border-amber-200"}`}>
+                                              {inst.status === "Paid" ? `Paid âœ“ ${inst.receiptNo || ""}` : "Pending"}
+                                            </span>
+                                          </div>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
                               </div>
                             );
                           })
@@ -1119,7 +1150,7 @@ export default function PatientDossierPage() {
                   age: selectedPatient.age,
                   gender: selectedPatient.gender,
                 }}
-                issueDate={new Date().toISOString().split("T")[0]}
+                issueDate={getClinicLocalDate()}
                 episodeId={undefined}
               >
                 <div className="space-y-4 pt-2">
@@ -1274,19 +1305,26 @@ export default function PatientDossierPage() {
                     );
                   })()}
 
-                  {/* à¥«. à¤¬à¤¿à¤²à¤¿à¤‚à¤— à¤µ à¤ªà¥‡à¤®à¥‡à¤‚à¤Ÿ à¤¸à¤¾à¤°à¤¾à¤‚à¤¶ */}
-                  <div className="pt-2 flex justify-between items-center text-[11px]">
-                    <div>
-                      <span className="font-bold text-slate-600">Financial Ledger Status: </span>
-                      <span className={`font-extrabold ${Number(selectedPatient.outstandingBalance || 0) > 0 ? "text-rose-600" : "text-emerald-700"}`}>
-                        {Number(selectedPatient.outstandingBalance || 0) > 0 ? `Balance Due: â‚¹${selectedPatient.outstandingBalance}` : "All Treatment Dues Cleared âœ“"}
-                      </span>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-extrabold text-slate-900 text-xs">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
-                      <p className="text-slate-500 text-[10px]">Authorized Signature &amp; Clinic Stamp</p>
-                    </div>
-                  </div>
+                  {/* à¥«. à¤¬à¤¿à¤²à¤¿à¤‚à¤— à¤µ à¤ªà¥‡à¤®à¥‡à¤‚à¤Ÿ à¤¸à¤¾à¤°à¤¾à¤‚à¤¶ (Live Synced with Bills Ledger) */}
+                  {(() => {
+                    const printLiveDue = bills.length > 0
+                      ? bills.reduce((sum, b) => sum + Math.max(0, Number(b.balanceDue ?? b.balance_due ?? 0)), 0)
+                      : Number(selectedPatient.outstandingBalance || 0);
+                    return (
+                      <div className="pt-2 flex justify-between items-center text-[11px]">
+                        <div>
+                          <span className="font-bold text-slate-600">Financial Ledger Status: </span>
+                          <span className={`font-extrabold ${printLiveDue > 0 ? "text-rose-600" : "text-emerald-700"}`}>
+                            {printLiveDue > 0 ? `Balance Due: â‚¹${printLiveDue.toLocaleString("en-IN")}` : "All Treatment Dues Cleared âœ“"}
+                          </span>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-extrabold text-slate-900 text-xs">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
+                          <p className="text-slate-500 text-[10px]">Authorized Signature &amp; Clinic Stamp</p>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </ClinicLetterhead>
             </div>
@@ -1877,7 +1915,7 @@ export function ReportsPage() {
       {/* 3. CONCISE & STREAMLINED PATIENT REPORTS LEDGER TABLE */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-xs mobile-card-table">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
                 <th className="px-3.5 py-3.5 w-12 text-center">#</th>
@@ -1907,10 +1945,10 @@ export function ReportsPage() {
                   const hasFiles = Boolean(rep.fileUrls && rep.fileUrls.length > 0);
                   return (
                     <tr key={rep.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
+                      <td data-label="#" className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
                         {index + 1}
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td data-label="Patient Profile" className="px-5 py-3.5">
                         <div className="space-y-0.5">
                           <div className="text-sm font-bold text-slate-900 leading-tight">
                             {pat?.name || rep.patientName || "Unknown Patient"}
@@ -1940,13 +1978,13 @@ export function ReportsPage() {
                         </div>
                       </td>
 
-                      <td className="px-4 py-3.5">
+                      <td data-label="Report Type" className="px-4 py-3.5">
                         <span className="inline-block rounded-lg bg-indigo-50 border border-indigo-100 px-2.5 py-1 text-[10px] font-extrabold text-indigo-700 shadow-2xs">
                           {rep.reportType}
                         </span>
                       </td>
 
-                      <td className="px-4 py-3.5">
+                      <td data-label="Attachments" className="px-4 py-3.5">
                         {hasFiles ? (
                           <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-mono font-bold text-slate-700">
                             <ImageIcon className="size-3 text-slate-500" />
@@ -1959,7 +1997,7 @@ export function ReportsPage() {
                         )}
                       </td>
 
-                      <td className="px-4 py-3.5 text-slate-800 font-medium min-w-[240px]">
+                      <td data-label="Notes" className="px-4 py-3.5 text-slate-800 font-medium min-w-[240px]">
                         {rep.notes ? (
                           <div className="space-y-1">
                             {rep.notes.split("\n").map((line, lIdx) => {
@@ -1990,7 +2028,7 @@ export function ReportsPage() {
                         )}
                       </td>
 
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                      <td data-label="Actions" className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
                           onView={() => setViewingReport(rep)}
                           onEdit={() => loadExistingReportIntoForm(rep)}
@@ -3589,6 +3627,7 @@ import {
   Save,
   Clock,
   FolderOpen,
+  Calendar,
   CheckCircle2,
   Copy,
   UserCheck,
@@ -3609,6 +3648,8 @@ import {
   saveLocalConsultantsDirectory,
   ConsultantDoctorProfile,
   findPatientMatch,
+  generateReceiptNo,
+  generateBillNo,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
@@ -3715,6 +3756,16 @@ export interface LocalTreatmentPlanRecord {
   patientPreferredEstimatedTotal?: number;
   patientPreferredDiscount?: number;
   patientPreferredFinalCost?: number;
+  installments?: {
+    id: string;
+    label?: string;
+    amount: number;
+    dueDate: string;
+    status: "Pending" | "Paid";
+    receiptNo?: string;
+    paidDate?: string;
+    paymentMode?: string;
+  }[];
 }
 
 function getSameDayTreatmentPlanId(plans: LocalTreatmentPlanRecord[], patientId: string): string | null {
@@ -4207,7 +4258,7 @@ function TreatmentPlanClientOnly() {
     if (pId) {
       try { localStorage.setItem("clinic_active_patient_id", pId); } catch { }
       const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
-      let patEps = safeEps.filter((e) => e && String(e.patientId) === String(pId));
+      const patEps = safeEps.filter((e) => e && String(e.patientId) === String(pId));
       let activeEp = patEps.find((e) => e.status === "Active");
       if (!activeEp && patEps.length > 0) {
         activeEp = [...patEps].sort((a, b) => new Date(a?.startDate || 0).getTime() - new Date(b?.startDate || 0).getTime())[0];
@@ -4307,6 +4358,7 @@ function TreatmentPlanClientOnly() {
               patientPreferredEstimatedTotal: Number(p.patient_preferred_estimated_total ?? p.patientPreferredEstimatedTotal ?? p.estimated_total ?? 0),
               patientPreferredDiscount: Number(p.patient_preferred_discount ?? p.patientPreferredDiscount ?? p.discount ?? 0),
               patientPreferredFinalCost: Number(p.patient_preferred_final_cost ?? p.patientPreferredFinalCost ?? p.final_treatment_cost ?? 0),
+              installments: Array.isArray(p.installments) ? p.installments : [],
             };
           });
 
@@ -4420,7 +4472,7 @@ function TreatmentPlanClientOnly() {
     } catch { }
     if (patId) {
       const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
-      let patEps = safeEps.filter((e) => e && String(e.patientId) === String(patId));
+      const patEps = safeEps.filter((e) => e && String(e.patientId) === String(patId));
       let activeEp = patEps.find((e) => e.status === "Active");
       if (!activeEp && patEps.length > 0) {
         activeEp = [...patEps].sort((a, b) => new Date(a?.startDate || 0).getTime() - new Date(b?.startDate || 0).getTime())[0];
@@ -4592,7 +4644,7 @@ function TreatmentPlanClientOnly() {
       const validPrefRows = patientPreferredRows.filter((r) => (r.procedure || "").trim().length > 0);
       const prefRowsToSave = validPrefRows.length > 0 ? validPrefRows : rowsToSave;
 
-      let updatedMaster = [...proceduresMaster];
+      const updatedMaster = [...proceduresMaster];
       [...validRows, ...validPrefRows].forEach((r) => {
         const trimmedName = (r.procedure || "").trim();
         const existingIdx = updatedMaster.findIndex(
@@ -4708,7 +4760,7 @@ function TreatmentPlanClientOnly() {
       
       const updatedPatients = patients.map((p) => {
         if (String(p.id) === String(patId)) {
-          const consult = (p as any).isComplimentary || (p as any).waiveConsultation ? 0 : (Number((p as any).consultationFee) ?? 200);
+          const consult = (p as any).isComplimentary || (p as any).waiveConsultation ? 0 : (Number((p as any).consultationFee) || 200);
           const iopa = (p as any).waiveIopa ? 0 : (Number((p as any).iopaCharges) || 0);
           // ðŸ›¡ï¸ SQA FINANCIAL LEDGER SYNC FIX: Sum other episodes' treatment plans so multi-episode historical charges are never wiped out
           const otherPlansCost = treatmentPlans
@@ -4742,13 +4794,13 @@ function TreatmentPlanClientOnly() {
       // ðŸŒŸ Treatment Plan à¤®à¤§à¥€à¤² Discount à¤¥à¥‡à¤Ÿ Billing Module à¤¸à¤¾à¤ à¥€ à¤¸à¤¿à¤‚à¤• à¤•à¤°à¤£à¥‡
       try {
         const effectiveDiscount = Number(
-          patientPreferredDiscount > 0 ? patientPreferredDiscount : discountAmount
+          hasValidPref ? effectivePrefDiscount : safeDiscount
         ) || 0;
         const transferPayload = {
           patientId: patId,
           discount: effectiveDiscount,
           items: prefRowsToSave,
-          finalCost: preferredFinalCost,
+          finalCost: effectiveTreatmentCharge,
           timestamp: Date.now(),
         };
         localStorage.setItem("clinic_last_workdone_transfer", JSON.stringify(transferPayload));
@@ -4937,7 +4989,7 @@ function TreatmentPlanClientOnly() {
 
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-xs mobile-card-table">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
                 <th className="px-3.5 py-3.5 w-12 text-center">#</th>
@@ -4989,10 +5041,10 @@ function TreatmentPlanClientOnly() {
 
                   return (
                     <tr key={plan.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
+                      <td data-label="#" className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
                         {idx + 1}
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td data-label="Patient Profile" className="px-5 py-3.5">
                         <div className="space-y-0.5">
                           <div className="font-extrabold text-slate-900 text-sm leading-tight">
                             {pat?.name || plan.patientName || (plan as any).patient_name || "Unknown Patient"}
@@ -5025,7 +5077,7 @@ function TreatmentPlanClientOnly() {
                           ) : null}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td data-label="Proposed Plan" className="px-4 py-3.5">
                         <div className="flex flex-wrap gap-1 max-w-xs">
                           {planProcs.map((item: any, pIdx: number) => (
                             <span key={item.id || pIdx} className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-medium">
@@ -5034,7 +5086,7 @@ function TreatmentPlanClientOnly() {
                           ))}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td data-label="Accepted Plan" className="px-4 py-3.5">
                         <div className="flex flex-wrap gap-1 max-w-xs">
                           {prefProcs.map((item: any, pIdx: number) => (
                             <span key={item.id || pIdx} className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold">
@@ -5043,15 +5095,15 @@ function TreatmentPlanClientOnly() {
                           ))}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-right text-slate-700 font-bold tabular-nums">
+                      <td data-label="Est. Total" className="px-4 py-3.5 font-mono text-right text-slate-700 font-bold tabular-nums">
                         â‚¹{displayEstTotal}
                       </td>
-                      <td className="px-4 py-3.5 font-mono font-bold text-right text-emerald-700 tabular-nums">
+                      <td data-label="Accepted Cost" className="px-4 py-3.5 font-mono font-bold text-right text-emerald-700 tabular-nums">
                         <span className="bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
                           â‚¹{displayAcceptedCost}
                         </span>
                       </td>
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                      <td data-label="Actions" className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
                           onView={() => setViewingPlan(plan)}
                           onEdit={() => loadExistingPlanIntoForm(plan)}
@@ -5644,6 +5696,7 @@ function TreatmentPlanClientOnly() {
                   </div>
                 </div>
 
+                
                 {/* Clean Consultant Case Tag (Linked directly to Master Directory & Expenses) */}
                 <div className="rounded-2xl border border-purple-200 bg-purple-50/50 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
                   <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -5700,9 +5753,10 @@ function TreatmentPlanClientOnly() {
                       <button
                         type="button"
                         onClick={async () => {
-                          // ðŸ§  à¤ à¤°à¤²à¥‡à¤²à¥‡ à¤¦à¤¾à¤¤, à¤ªà¥à¤°à¥‹à¤¸à¤¿à¤œà¤° à¤†à¤£à¤¿ à¤«à¥€ à¤•à¤¨à¥à¤¸à¥‡à¤‚à¤Ÿà¤¸à¤¾à¤ à¥€ à¤¤à¤¾à¤¤à¥à¤ªà¥à¤°à¤¤à¥‡ à¤¸à¥‡à¤µà¥à¤¹ à¤•à¤°à¤£à¥‡
-                          const activeItems = (patientPreferredRows.length > 0 ? patientPreferredRows : procedureRows)
-                            .filter((r) => (r.procedure || "").trim().length > 0)
+                          // ðŸ§  à¤ à¤°à¤²à¥‡à¤²à¥‡ à¤¦à¤¾à¤¤, à¤ªà¥à¤°à¥‹à¤¸à¤¿à¤œà¤° à¤†à¤£à¤¿ à¤«à¥€ à¤•à¤¨à¥à¤¸à¥‡à¤¨à¥à¤Ÿà¤¸à¤¾à¤ à¥€ à¤¤à¤¾à¤¤à¥à¤ªà¥à¤°à¤¤à¥‡ à¤¸à¥‡à¤µà¥à¤¹ à¤•à¤°à¤£à¥‡
+                          const validPrefList = patientPreferredRows.filter((r) => (r.procedure || "").trim().length > 0);
+                          const validPropList = procedureRows.filter((r) => (r.procedure || "").trim().length > 0);
+                          const activeItems = (validPrefList.length > 0 ? validPrefList : validPropList)
                             .map((r) => ({
                               toothNo: r.toothNo || "â€”",
                               procedure: r.procedure,
@@ -5716,7 +5770,7 @@ function TreatmentPlanClientOnly() {
                             patientId: String(effectivePatientId),
                             date: localConsentDate,
                             items: activeItems,
-                            totalCost: validPrefRows.length > 0 ? preferredFinalCost : finalTreatmentCost,
+                            totalCost: validPrefList.length > 0 ? preferredFinalCost : finalTreatmentCost,
                           };
 
                           try {
@@ -5951,13 +6005,14 @@ import React, { useState, useEffect } from "react";
 import { Pill, Printer, ShieldCheck, AlertTriangle, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { getClinicLocalDate, formatClinicDateDisplay } from "@/lib/clinicalDecisionRules";
 
 export const Route = createFileRoute("/view-rx/$rxId")({
   beforeLoad: () => ({}),
   component: PublicViewRxPage,
 });
 
-export function PublicViewRxPage() {
+function PublicViewRxPage() {
   const params = Route.useParams() as { rxId: string };
   const rxId = String(params.rxId || "").replace(/[^a-zA-Z0-9_\-\/]/g, "").trim();
   const [rx, setRx] = useState<any | null>(null);
@@ -6000,7 +6055,7 @@ export function PublicViewRxPage() {
         const patId = currentRx.patient_id || currentRx.patientId;
         const { data: patData } = await supabase
           .from("patients")
-          .select("*")
+          .select("id, name, registration_id, age, gender, mobile")
           .or(`id.eq.${patId},registration_id.eq.${currentRx.registration_id || currentRx.registrationId}`)
           .maybeSingle();
 
@@ -6051,21 +6106,10 @@ export function PublicViewRxPage() {
   const patReg = patient?.registration_id || patient?.registrationId || rx.registration_id || rx.registrationId || "â€”";
   const patAge = patient?.age || rx.age || "â€”";
   const patGender = patient?.gender || rx.gender || "â€”";
-  const rawDate = rx.date || new Date().toISOString().split("T")[0];
+  const rawDate = rx.date || getClinicLocalDate();
 
-  const formatToDDMMYYYY = (dStr: string) => {
-    if (!dStr) return "";
-    const clean = dStr.trim();
-    if (clean.includes("/")) return clean;
-    const parts = clean.split("-");
-    if (parts.length === 3) {
-      return `${parts[2]}/${parts[1]}/${parts[0]}`;
-    }
-    return dStr;
-  };
-
-  const rxDate = formatToDDMMYYYY(rawDate);
-  const nextVisitFormatted = formatToDDMMYYYY(rx.next_visit || rx.nextVisit || "");
+  const rxDate = formatClinicDateDisplay(rawDate);
+  const nextVisitFormatted = rx.next_visit || rx.nextVisit ? formatClinicDateDisplay(rx.next_visit || rx.nextVisit) : "";
 
   return (
     <div className="min-h-screen bg-slate-100/70 p-2 sm:p-6 font-sans text-xs print:p-0 print:bg-white">
@@ -6306,16 +6350,18 @@ export const Route = createFileRoute("/api/transcribe")({
 
           const groqFormData = new FormData();
           groqFormData.append("file", audioFile, `recording.${ext}`);
+          
+          // ðŸŒŸ SQA FIX: Reverted to stable Groq model. Frontend filter will handle the hallucinations.
           groqFormData.append("model", "whisper-large-v3");
           groqFormData.append("response_format", "verbose_json");
           groqFormData.append("temperature", "0");
+          // NOTE: condition_on_previous_text is deliberately removed as Groq API strictly rejects it.
 
           if (lang === "mr") {
             groqFormData.append("language", "mr");
-            // à¤®à¤°à¤¾à¤ à¥€ à¤µà¥à¤¯à¤¾à¤•à¤°à¤£ à¤†à¤£à¤¿ à¤…à¤¸à¥à¤¸à¤² à¤¬à¥‹à¤²à¤šà¤¾à¤² Lock à¤•à¤°à¤£à¤¾à¤°à¤¾ à¤ªà¥à¤°à¥‰à¤®à¥à¤ªà¥à¤Ÿ
             groqFormData.append(
               "prompt",
-              "à¤…à¤°à¥‡ à¤¦à¤¾à¤¦à¤¾, à¤†à¤¤à¤¾ à¤¤à¥à¤à¤‚ à¤•à¤¾à¤¯ à¤•à¤°à¥‚? à¤¤à¥à¤²à¤¾ à¤¨à¤¾à¤¹à¥€ à¤•à¤¾ à¤Ÿà¤¾à¤ˆà¤ª à¤•à¤°à¤¤à¤¾ à¤¯à¥‡à¤¤? à¤°à¥à¤—à¥à¤£à¤¾à¤šà¥‡ à¤¨à¤¾à¤µ, à¤µà¤¯, à¤—à¤¾à¤µ, à¤¤à¤•à¥à¤°à¤¾à¤°, à¤¬à¤¾à¤³à¤¾à¤¸à¤¾à¤¹à¥‡à¤¬, à¤¶à¤‚à¤•à¤°, à¤¶à¤¿à¤µ, à¤°à¥à¤•à¥à¤®à¤¿à¤£à¥€, à¤ªà¤¾à¤°à¥à¤µà¤¤à¥€, à¤°à¤¾à¤®à¤•à¤¿à¤¶à¤¨, à¤¦à¤¾à¤¤ à¤¦à¥à¤–à¤£à¥‡, à¤•à¥€à¤¡ à¤²à¤¾à¤—à¤²à¥€, à¤¤à¤ªà¤¾à¤¸à¤£à¥€."
+              "Dental Clinic. Patient, Tooth, Extraction, RCT, Pain, Root Canal, Composite."
             );
           } else {
             groqFormData.append("language", "en");
@@ -6346,7 +6392,24 @@ export const Route = createFileRoute("/api/transcribe")({
           }
 
           const data = await response.json();
-          return new Response(JSON.stringify({ text: data.text || "" }), {
+          let rawText = data.text || "";
+
+          // ðŸŒŸ SQA FIX 3: Hard-Filter to instantly destroy known Whisper V3 AI Hallucinations
+          const lowerCheck = rawText.toLowerCase();
+          if (
+            lowerCheck.includes("new york") ||
+            lowerCheck.includes("los angeles") ||
+            lowerCheck.includes("subscribe") ||
+            lowerCheck.includes("thank you") ||
+            lowerCheck.includes("thanks for") ||
+            lowerCheck.includes("amara.org") ||
+            lowerCheck.includes("subtitles") ||
+            rawText.trim().length < 2
+          ) {
+            rawText = ""; // ðŸš« Erase hallucinated garbage silently
+          }
+
+          return new Response(JSON.stringify({ text: rawText.trim() }), {
             status: 200,
             headers: { "Content-Type": "application/json" },
           });

@@ -62,15 +62,37 @@ export function ConsultantPayoutsManager() {
 
         let finalItemRevenue = directCost;
 
-        // २. थेट चार्ज नसेल आणि ट्रीटमेंट प्लॅनमधील किंमत घेत असू तर प्रति प्रोसिजर/प्लॅन फक्त एकदाच मोजा
+        // २. थेट चार्ज नसेल तर संपूर्ण प्लॅनची रक्कम न घेता केवळ त्या विशिष्ट प्रोसिजरचीच किंमत मोजा
         if (finalItemRevenue <= 0 && patId) {
           const dedupeKey = `${doc}_${patId}_${tooth}_${proc}`;
           if (!processedPlanDedupe.has(dedupeKey)) {
             const matchedPlan = plans.find((tp: any) => String(tp.patient_id || tp.patientId) === patId);
-            const planCost = Number(
-              matchedPlan?.patient_preferred_final_cost ?? matchedPlan?.final_treatment_cost ?? matchedPlan?.estimated_total ?? 0
-            );
-            finalItemRevenue = planCost;
+            if (matchedPlan) {
+              const planProcs = Array.isArray(matchedPlan.patient_preferred_procedures) && matchedPlan.patient_preferred_procedures.length > 0
+                ? matchedPlan.patient_preferred_procedures
+                : (Array.isArray(matchedPlan.patientPreferredProcedures) && matchedPlan.patientPreferredProcedures.length > 0
+                    ? matchedPlan.patientPreferredProcedures
+                    : (Array.isArray(matchedPlan.procedures) ? matchedPlan.procedures : []));
+
+              const cleanProcLower = proc.toLowerCase().trim();
+              const cleanTooth = tooth.replace(/\D/g, "");
+
+              const specificRow = planProcs.find((pr: any) => {
+                const prTooth = String(pr.toothNo || pr.tooth || "").replace(/\D/g, "");
+                const prName = String(pr.procedure || pr.procedureName || "").toLowerCase().trim();
+                if (cleanTooth && prTooth && cleanTooth === prTooth) return true;
+                if (cleanProcLower && prName && (cleanProcLower.includes(prName) || prName.includes(cleanProcLower))) return true;
+                return false;
+              });
+
+              if (specificRow) {
+                finalItemRevenue = Number(specificRow.cost || specificRow.charges || 0);
+              } else if (planProcs.length === 1) {
+                finalItemRevenue = Number(
+                  matchedPlan.patient_preferred_final_cost ?? matchedPlan.final_treatment_cost ?? matchedPlan.estimated_total ?? 0
+                );
+              }
+            }
             processedPlanDedupe.add(dedupeKey);
           }
         }

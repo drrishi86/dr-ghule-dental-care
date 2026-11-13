@@ -5085,7 +5085,10 @@ function WorkdoneClientOnly() {
                       {(() => {
                         const rawProc = viewingRecord.procedureDone || "—";
                         // 🌟 Extract headings dynamically to make them bold and break lines
-                        let formattedProc = rawProc;
+                        let formattedProc = String(rawProc || "")
+  .replace(/&/g, "&amp;")
+  .replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;");
                         formattedProc = formattedProc.replace(/(Diagnosis:)/gi, "\n<strong class='text-slate-900 font-black uppercase text-[10.5px]'>$1</strong> ");
                         formattedProc = formattedProc.replace(/(Procedure Done:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10.5px]'>$1</strong>\n");
                         formattedProc = formattedProc.replace(/(Post-Op Advise:|Post-Operative Instructions:)/gi, "\n\n<strong class='text-slate-900 font-black uppercase text-[10.5px]'>$1</strong>\n");

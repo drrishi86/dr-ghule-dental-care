@@ -48,6 +48,7 @@ import {
   getLocalConsultantsDirectory,
   saveLocalConsultantsDirectory,
   ConsultantDoctorProfile,
+  isSlotConflictingWithConsultant,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
@@ -422,20 +423,28 @@ export function AppointmentsPage() {
     );
     if (wdConflict) return true;
 
-    // ३. जर निवडलेला डॉक्टर स्वतः एक कन्सल्टंट असेल (उदा. Oral Surgeon),
-    // तर त्याच कन्सल्टंट स्लॉटमध्ये इतर दुसऱ्या कन्सल्टंटची वेळ ओव्हरलॅप होऊ नये
-    const isConsultantDoctor = doctor.startsWith("Consultant");
-    if (isConsultantDoctor) {
-      const otherConsultantConflict = appointments.some(
-        (a) =>
+    // ३. जर निवडलेला डॉक्टर एक व्हिजिटिंग कन्सल्टंट असेल,
+    // तर एकाच वेळी दोन वेगळ्या कन्सल्टंटची अपॉइंटमेंट किंवा राखीव स्लॉट ओव्हरलॅप होऊ नये
+    const isMainClinicDoctor = doctor.includes("Hrishikesh") || doctor.includes("Ashwini");
+    if (!isMainClinicDoctor) {
+      const otherConsultantConflict = appointments.some((a) => {
+        const aDoc = a.assignedDoctor || "";
+        const isAMain = aDoc.includes("Hrishikesh") || aDoc.includes("Ashwini");
+        return (
           a.date === targetDate &&
           a.timeSlot === slot &&
-          a.assignedDoctor?.startsWith("Consultant") &&
-          a.assignedDoctor !== doctor &&
+          !isAMain &&
+          aDoc !== doctor &&
           a.status !== "Cancelled" &&
           a.id !== excludeAppId
-      );
+        );
+      });
       if (otherConsultantConflict) return true;
+
+      const scheduleCheck = isSlotConflictingWithConsultant(targetDate, slot);
+      if (scheduleCheck.conflict && scheduleCheck.reason && !scheduleCheck.reason.includes(doctor.split(" (")[0])) {
+        return true;
+      }
     }
 
     // टीप: डॉ. ऋषिकेश घुले किंवा डॉ. अश्विनी घुले यांचे पेशंट्स कन्सल्टंटच्या वेळेतही स्वतंत्र चेअरवर बुक होऊ शकतील
