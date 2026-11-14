@@ -441,7 +441,7 @@ export function ReportsPage() {
       setReports(updatedList);
 
       // 🔗 REVERSE AUTO-SYNC: CBCT / OPG मधील बोन डेन्सिटी, सायनस व नर्व्ह सेफ्टी निष्कर्ष थेट रुग्णाच्या Clinical Record मधील Implant Pre-requisites मध्ये सिंक करणे
-      if (activeNotesCompiled.includes("[CBCT]:") || activeNotesCompiled.includes("[OPG]:")) {
+      if (activeNotesCompiled.includes("[CBCT]:") || activeNotesCompiled.includes("[OPG]:") || activeNotesCompiled.includes("Proximity:")) {
         try {
           const extracted = extractImplantPrereqsFromReportsAndExam({
             reportNotesText: activeNotesCompiled,
@@ -1008,19 +1008,10 @@ export function ReportsPage() {
                     )}
 
                     <IopaInterpretationWidget
-                      onChange={(compiledSummary: string, rawFindings) => {
-                        const extraDetails: string[] = [];
-                        if (rawFindings?.cariesDepth?.length) extraDetails.push(`Depth: ${rawFindings.cariesDepth.join(", ")}`);
-                        if (rawFindings?.laminaDura && rawFindings.laminaDura !== "Intact") extraDetails.push(`Lamina Dura: ${rawFindings.laminaDura}`);
-                        if (rawFindings?.apicalClosure && rawFindings.apicalClosure !== "Complete") extraDetails.push(`Apex: ${rawFindings.apicalClosure}`);
-                        if (rawFindings?.boneAdequacy) extraDetails.push(`Bone Status: ${rawFindings.boneAdequacy}`);
-                        if (rawFindings?.treatmentQuality) extraDetails.push(`Quality: ${rawFindings.treatmentQuality}`);
-                        if (rawFindings?.hasSecondaryCaries) extraDetails.push(`Sec. Caries`);
-                        const fullSummary = [compiledSummary, ...extraDetails].filter(Boolean).join(" | ");
-
+                      onChange={(compiledSummary: string) => {
                         setReportNotesByType((prev) => ({
                           ...prev,
-                          IOPA_Draft: fullSummary,
+                          IOPA_Draft: compiledSummary,
                         }));
                       }}
                     />

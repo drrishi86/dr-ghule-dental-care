@@ -39,8 +39,14 @@ export interface HolisticClinicalContext {
   iopaRaw?: {
     periapicalPathology?: string[];
     rootAnatomy?: string[];
+    rootCount?: string;
     cariesSurfaces?: string[];
     cariesDepth?: string[];
+    crownCondition?: string[];
+    pulpChamber?: string;
+    canalCount?: string;
+    canalCurvature?: string[];
+    proximity?: string[];
     impaction?: string[];
     boneLevel?: string[];
     boneAdequacy?: string;
@@ -87,10 +93,23 @@ export function parseIopaTextForTooth(rawReportNotes: string, toothNo: string): 
   if (lower.includes("condensing osteitis")) periapicalPathology.push("Condensing Osteitis");
 
   const cariesDepth: string[] = [];
-  if (lower.includes("pulp (p)") || lower.includes("pulp floor") || lower.includes("approaching pulp")) cariesDepth.push("Pulp (P)");
-  if (lower.includes("root (r)") || lower.includes("root piece")) cariesDepth.push("Root (R)");
-  if (lower.includes("dentin (d)")) cariesDepth.push("Dentin (D)");
-  if (lower.includes("enamel (e)")) cariesDepth.push("Enamel (E)");
+  if (
+    lower.includes("pulp (p)") ||
+    lower.includes("pulp floor") ||
+    lower.includes("approaching pulp") ||
+    /caries involving:[^|]*\bp\b/i.test(combined)
+  ) {
+    cariesDepth.push("Pulp (P)");
+  }
+  if (lower.includes("root (r)") || lower.includes("root piece") || lower.includes("grossly decayed")) {
+    cariesDepth.push("Root (R)");
+  }
+  if (lower.includes("dentin (d)") || /caries involving:[^|]*\bd\b/i.test(combined)) {
+    cariesDepth.push("Dentin (D)");
+  }
+  if (lower.includes("enamel (e)") || /caries involving:[^|]*\be\b/i.test(combined)) {
+    cariesDepth.push("Enamel (E)");
+  }
 
   const impaction: string[] = [];
   if (lower.includes("mesioangular")) impaction.push("Mesioangular");
@@ -99,20 +118,50 @@ export function parseIopaTextForTooth(rawReportNotes: string, toothNo: string): 
   if (lower.includes("vertical") && lower.includes("impaction")) impaction.push("Vertical");
 
   const boneLevel: string[] = [];
-  if (lower.includes("bone: apical") || lower.includes("apical third")) boneLevel.push("Apical");
-  if (lower.includes("bone: middle") || lower.includes("middle third")) boneLevel.push("Middle");
+  if (lower.includes("bone: apical") || lower.includes("bone level: apical") || lower.includes("apical third")) boneLevel.push("Apical");
+  if (lower.includes("bone: middle") || lower.includes("bone level: middle") || lower.includes("middle third")) boneLevel.push("Middle");
+  if (lower.includes("bone level: cervical")) boneLevel.push("Cervical");
+
+  const crownCondition: string[] = [];
+  if (lower.includes("root piece")) crownCondition.push("Root piece");
+  if (lower.includes("grossly decayed")) crownCondition.push("Grossly Decayed");
+
+  const proximity: string[] = [];
+  if (lower.includes("near ianb")) proximity.push("Near IANB");
+  if (lower.includes("near mental nerve")) proximity.push("Near Mental Nerve");
+  if (lower.includes("near maxillary sinus")) proximity.push("Near Maxillary Sinus");
+
+  const priorTreatment: string[] = [];
+  if (lower.includes("rct treated")) priorTreatment.push("RCT Treated");
+  if (lower.includes("non-rct")) priorTreatment.push("Non-RCT");
+  if (lower.includes("prior tx: restoration") || lower.includes("prior tx: crown") || lower.includes("prior tx: bridge")) {
+    if (lower.includes("restoration")) priorTreatment.push("Restoration");
+    if (lower.includes("crown")) priorTreatment.push("Crown");
+    if (lower.includes("bridge")) priorTreatment.push("Bridge");
+  }
+  if (lower.includes("prior tx: extraction")) priorTreatment.push("Extraction");
+
+  const canalCurvature: string[] = [];
+  if (lower.includes("narrowed")) canalCurvature.push("Narrowed");
+  if (lower.includes("tortuous")) canalCurvature.push("Tortuous");
+  if (lower.includes("dilaceration")) canalCurvature.push("Dilaceration");
 
   return {
     matchedText: combined,
     periapicalPathology,
     cariesDepth,
+    crownCondition,
+    pulpChamber: lower.includes("pulp chamber: calcified") ? "Calcified" : "Normal",
+    canalCurvature,
+    proximity,
     impaction,
     boneLevel,
-    boneAdequacy: lower.includes("inadequate") ? "Inadequate" : lower.includes("adequate") ? "Adequate" : undefined,
+    boneAdequacy: lower.includes("bone status: inadequate") || lower.includes("inadequate") ? "Inadequate" : lower.includes("adequate") ? "Adequate" : undefined,
     apicalClosure: lower.includes("blunderbuss") || lower.includes("incomplete") ? "Incomplete (Blunderbuss)" : "Complete",
-    laminaDura: lower.includes("lost") ? "Lost" : lower.includes("widened") ? "Widened" : "Intact",
-    canalSpace: lower.includes("obliterated") ? "Obliterated" : lower.includes("widened") ? "Widened" : "Normal",
-    priorTreatment: lower.includes("rct treated") ? ["RCT Treated"] : [],
+    laminaDura: lower.includes("lamina dura: lost") || lower.includes("lost") ? "Lost" : lower.includes("widened") ? "Widened" : "Intact",
+    canalSpace: lower.includes("obliterated") ? "Obliterated" : lower.includes("not visible") ? "Not Visible" : lower.includes("widened") ? "Widened" : "Normal",
+    priorTreatment,
+    treatmentQuality: lower.includes("quality: inadequate") ? "Inadequate" : lower.includes("quality: adequate") ? "Adequate" : undefined,
     hasSecondaryCaries: lower.includes("sec. caries") || lower.includes("secondary caries"),
   };
 }
@@ -191,10 +240,32 @@ export function resolveClinicalTreatmentOptions(
      parsedIopa?.apicalClosure?.toLowerCase().includes("blunderbuss") ||
     iopaLower.includes("blunderbuss")
   );
+  const hasIopaCrownDestruction = Boolean(
+    parsedIopa?.crownCondition?.length ||
+    iopaLower.includes("root piece") ||
+    iopaLower.includes("grossly decayed")
+  );
+  const hasComplexEndoAnatomy = Boolean(
+    parsedIopa?.pulpChamber === "Calcified" ||
+    parsedIopa?.canalSpace === "Obliterated" ||
+    parsedIopa?.canalSpace === "Not Visible" ||
+    parsedIopa?.canalCurvature?.some((c) => ["narrowed", "tortuous", "dilaceration"].includes(c.toLowerCase())) ||
+    iopaLower.includes("pulp chamber: calcified") ||
+    iopaLower.includes("tortuous") ||
+    iopaLower.includes("narrowed") ||
+    iopaLower.includes("radix")
+  );
+  const hasVitalProximity = Boolean(
+    parsedIopa?.proximity?.some((p) => p !== "Safe Distance") ||
+    iopaLower.includes("near ianb") ||
+    iopaLower.includes("near mental nerve") ||
+    iopaLower.includes("near maxillary sinus")
+  );
   const hasPriorRct = Boolean(
     text.includes("rct") ||
     parsedIopa?.priorTreatment?.some((pt) => pt.toLowerCase().includes("rct")) ||
-    iopaLower.includes("rct treated")
+    iopaLower.includes("rct treated") ||
+    iopaLower.includes("non-rct")
   );
   const hasIrreversibleSymptoms = Boolean(
     symptomText.includes("night pain") ||
@@ -216,15 +287,18 @@ export function resolveClinicalTreatmentOptions(
   // -------------------------------------------------------------------------
   // 0A. IOPA VERTICAL / HORIZONTAL ROOT FRACTURE OR SEVERE STAGE IV PERIO
   // -------------------------------------------------------------------------
-  if (hasIopaRootFracture || toothMobility === "III" || parsedIopa?.boneLevel?.includes("Apical")) {
+  if (hasIopaRootFracture || hasIopaCrownDestruction || toothMobility === "III" || parsedIopa?.boneLevel?.includes("Apical")) {
     const diag = hasIopaRootFracture
       ? "Vertical / Horizontal Root Fracture (Confirmed on IOPA)"
-      : "Stage IV Severe Periodontitis with Terminal Bone Loss / Grade III Mobility";
+      : hasIopaCrownDestruction
+        ? (iopaLower.includes("root piece") ? "Retained Root Piece (Confirmed on IOPA)" : "Grossly Decayed Unrestorable Tooth (Confirmed on IOPA)")
+        : "Stage IV Severe Periodontitis with Terminal Bone Loss / Grade III Mobility";
+    const surgPrimary = hasVitalProximity ? "Extraction Surgical" : "Extraction";
     return {
       provisionalDiagnosis: diag,
-      clinicalReasoning: `Correlated from ${hasIopaRootFracture ? "IOPA Root Fracture" : `Mobility Grade ${toothMobility || "III"} / Apical Bone Loss`}`,
+      clinicalReasoning: `Correlated from ${hasIopaRootFracture ? "IOPA Root Fracture" : hasIopaCrownDestruction ? "IOPA Crown Destruction" : `Mobility Grade ${toothMobility || "III"} / Apical Bone Loss`}${hasVitalProximity ? " (Caution: Vital Structure Proximity)" : ""}`,
       prognosis: { Endodontic: "Poor", Restorative: "Poor", Periodontal: "Poor" },
-      primary: { procedure: "Extraction", defaultCost: getLiveCost("Extraction"), category: "Surgical" },
+      primary: { procedure: surgPrimary, defaultCost: getLiveCost(surgPrimary), category: "Surgical" },
       alternatives: [
         { procedure: "Extraction Surgical", defaultCost: getLiveCost("Extraction Surgical"), category: "Surgical" },
         { procedure: "Implant Supported Zirconia Crown", defaultCost: getLiveCost("Implant Supported Zirconia Crown"), category: "Advanced" },
@@ -298,8 +372,8 @@ export function resolveClinicalTreatmentOptions(
 
     return {
       provisionalDiagnosis: pulpDiag,
-      clinicalReasoning: `Correlated from ${hasIopaPulpInvolvement ? "IOPA Pulp Involvement" : "Clinical Caries"} + ${isTender ? "TOP(+)" : "Symptoms"} + ${hasIopaCystOrAbscess || hasIopaApicalPeriodontitis ? "IOPA Periapical Changes" : "HoPI"}`,
-      prognosis: { Endodontic: "Good", Restorative: "Good", Periodontal: maxPocketDepth >= 6 ? "Fair" : "Good" },
+      clinicalReasoning: `Correlated from ${hasIopaPulpInvolvement ? "IOPA Pulp Involvement" : "Clinical Caries"} + ${isTender ? "TOP(+)" : "Symptoms"} + ${hasIopaCystOrAbscess || hasIopaApicalPeriodontitis ? "IOPA Periapical Changes" : "HoPI"}${hasComplexEndoAnatomy ? " [Complex Canal/Pulp Anatomy]" : ""}`,
+      prognosis: { Endodontic: hasComplexEndoAnatomy ? "Fair" : "Good", Restorative: "Good", Periodontal: maxPocketDepth >= 6 ? "Fair" : "Good" },
       primary: { procedure: "RCT F/b Zirconia Crown", defaultCost: getLiveCost("RCT F/b Zirconia Crown"), category: "Ideal" },
       alternatives: [
         { procedure: "RCT F/b Emax Onlay", defaultCost: getLiveCost("RCT F/b Emax Onlay"), category: "Ideal" },
@@ -1476,6 +1550,7 @@ export function extractImplantPrereqsFromReportsAndExam(params: {
   const opgSinus = extractTag(/Maxilla\/Sinus:\s*([^|\n]+)/i);
   const opgMandible = extractTag(/Mandible\/IAN:\s*([^|\n]+)/i);
   const opgImplantSite = extractTag(/Implant Site:\s*([^|\n]+)/i);
+  const iopaProx = extractTag(/Proximity:\s*([^|\n]+)/i);
 
   // ht_2: Bone Quality - Misch Density (D1 / D2 / D3 / D4)
   if (density) {
@@ -1494,6 +1569,7 @@ export function extractImplantPrereqsFromReportsAndExam(params: {
     safetyZone ? `Nerve/Roots: ${safetyZone}` : "",
     !sinusFloor && opgSinus ? `Sinus (OPG): ${opgSinus}` : "",
     !safetyZone && opgMandible ? `IAN (OPG): ${opgMandible}` : "",
+    iopaProx ? `IOPA Proximity: ${iopaProx}` : "",
   ].filter(Boolean);
   if (vitalParts.length > 0) {
     mapped["ht_3"] = vitalParts.join(" | ");
