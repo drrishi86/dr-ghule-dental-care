@@ -468,6 +468,7 @@ function WorkdoneClientOnly() {
   const getStoredProsthesis = (): string[] => {
     try {
       const keys = [
+        "clinic_prosthesis_types_master",
         "clinic_prosthesis_work_order_options",
         "clinic_prosthesis_options",
         "clinic_prosthesis_types",
@@ -526,11 +527,32 @@ function WorkdoneClientOnly() {
   const startPointRef = useRef<{ x: number; y: number } | null>(null);
   const snapshotDataRef = useRef<ImageData | null>(null);
 
-  // Form State
-  const [implantLibraries, setImplantLibraries] = useState<any[]>([]);
-  const [boneGrafts, setBoneGrafts] = useState<any[]>([]);
-  const [membranes, setMembranes] = useState<any[]>([]);
-  const [sutures, setSutures] = useState<any[]>([]);
+  // Form State (Synced with Master Entries Library)
+  const [isSavingWorkdone, setIsSavingWorkdone] = useState(false);
+  const [implantLibraries, setImplantLibraries] = useState<any[]>(() => {
+    try {
+      const s = localStorage.getItem("clinic_implant_library_master");
+      return s ? JSON.parse(s) : [];
+    } catch { return []; }
+  });
+  const [boneGrafts, setBoneGrafts] = useState<any[]>(() => {
+    try {
+      const s = localStorage.getItem("clinic_bone_graft_library_master");
+      return s ? JSON.parse(s) : [];
+    } catch { return []; }
+  });
+  const [membranes, setMembranes] = useState<any[]>(() => {
+    try {
+      const s = localStorage.getItem("clinic_membrane_library_master");
+      return s ? JSON.parse(s) : [];
+    } catch { return []; }
+  });
+  const [sutures, setSutures] = useState<any[]>(() => {
+    try {
+      const s = localStorage.getItem("clinic_suture_library_master");
+      return s ? JSON.parse(s) : [];
+    } catch { return []; }
+  });
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
@@ -915,22 +937,26 @@ function WorkdoneClientOnly() {
       setSelectedPostOpKey(postOpTemplates.find(t => t.key.includes("scaling"))?.key || defaultPostOpKey);
     }
 
-    setWorkLogRows([
-      {
-        id: `wrow_${Date.now()}`,
-        date: rec.date || todayIso,
-        toothNo: rec.toothNo || "",
-        procedureDone: rec.procedureDone || "",
-        endo: { accessOpening: "", workingLength: "", irrigation: "", irrigationSolutions: [], obturation: "" },
-        fileRetrievalSteps: [],
-        compositeDmeSteps: [],
-        customModuleSteps: {},
-        implants: rec.implants && rec.implants.length > 0 ? rec.implants : [{ id: `imp_item_${Date.now()}_1`, toothNo: "", rehabTypes: ["Single Tooth"], companyName: "", implantSystem: "", implantType: "", size: "", abutmentType: "", prosthesisType: "", boneGraft: "", membrane: "", sutureMaterial: "", otherNotes: "" }],
-        nextAppointmentDate: rec.nextAppointmentDate || "",
-        nextAppointmentSlot: rec.nextAppointmentSlot || "10:00 AM",
-        postOpType: "shared",
-      },
-    ]);
+    if (Array.isArray((rec as any).rawWorkLogRows) && (rec as any).rawWorkLogRows.length > 0) {
+      setWorkLogRows((rec as any).rawWorkLogRows);
+    } else {
+      setWorkLogRows([
+        {
+          id: `wrow_${Date.now()}`,
+          date: rec.date || todayIso,
+          toothNo: rec.toothNo || "",
+          procedureDone: rec.procedureDone || "",
+          endo: { accessOpening: "", workingLength: "", irrigation: "", irrigationSolutions: [], obturation: "" },
+          fileRetrievalSteps: [],
+          compositeDmeSteps: [],
+          customModuleSteps: {},
+          implants: rec.implants && rec.implants.length > 0 ? rec.implants : [{ id: `imp_item_${Date.now()}_1`, toothNo: "", rehabTypes: ["Single Tooth"], companyName: "", implantSystem: "", implantType: "", size: "", abutmentType: "", prosthesisType: "", boneGraft: "", membrane: "", sutureMaterial: "", otherNotes: "" }],
+          nextAppointmentDate: rec.nextAppointmentDate || "",
+          nextAppointmentSlot: rec.nextAppointmentSlot || "10:00 AM",
+          postOpType: "shared",
+        },
+      ]);
+    }
     setTreatmentStatus((rec.status as any) || "Pending");
     loadPlannedProceduresForPatient(rec.patientId);
     setIsModalOpen(true);
@@ -1290,9 +1316,12 @@ function WorkdoneClientOnly() {
     await supabase.from("clinic_settings").upsert({ key: "dynamic_custom_modules", value: updated });  };
 
   const handleSaveLabOrder = async () => {
+    if (isSavingWorkdone) return;
     if (!activePatient) { alert("Please lock a registered patient profile on the dashboard first."); return; }
-    for (const row of labOrderRows) {
-      if (row.labDispatchDate < todayIso) { alert(`Backdated dispatch date is not permitted. Check row with tooth ${row.toothNo || 'General'}.`); return; }
+    if (!editingLabOrderId) {
+      for (const row of labOrderRows) {
+        if (row.labDispatchDate < todayIso) { alert(`Backdated dispatch date is not permitted. Check row with tooth ${row.toothNo || 'General'}.`); return; }
+      }
     }
 
     // ADJACENT TEETH SPLINTING CHECK
@@ -1367,10 +1396,15 @@ function WorkdoneClientOnly() {
         notes: compiledNotes,
       });
     });
-    await Promise.all(promises);
-    const refreshed = await syncLabOrdersFromCloud();
-    setLabOrders(Array.isArray(refreshed) ? refreshed : []);
-    setIsLabOrderModalOpen(false);
+    setIsSavingWorkdone(true);
+    try {
+      await Promise.all(promises);
+      const refreshed = await syncLabOrdersFromCloud();
+      setLabOrders(Array.isArray(refreshed) ? refreshed : []);
+      setIsLabOrderModalOpen(false);
+    } finally {
+      setIsSavingWorkdone(false);
+    }
   };
   
   const handleQuickUpdateLabStatus = async (order: LabOrderRecord, nextStatus: LabOrderRecord["status"]) => {
@@ -1434,6 +1468,7 @@ function WorkdoneClientOnly() {
   };
 
   const handleSaveWorkdone = async (proceedToBilling: boolean = false) => {
+    if (isSavingWorkdone) return;
     const patId = selectedPatientId || (safePts.length > 0 ? safePts[0].id : "");
     const pat = safePts.find((p) => String(p.id) === String(patId));
     if (patId && pat) {
@@ -1451,6 +1486,7 @@ function WorkdoneClientOnly() {
       }
       const validRows = workLogRows.filter((r) => r.procedureDone.trim().length > 0);
       if (validRows.length === 0) { alert("Please enter a workdone description before saving."); return; }
+      setIsSavingWorkdone(true);
       const rowsToSave = validRows.length > 0 ? validRows : workLogRows;
       const appointmentPromises = rowsToSave.map((row) => {
         if (row.nextAppointmentDate && row.nextAppointmentSlot) {
@@ -1608,10 +1644,12 @@ function WorkdoneClientOnly() {
         toothNo: aggregatedToothNos || "General",
         procedureDone: combinedProcedures,
         clinicalNotes: combinedProcedures,
+        implants: latestRow.implants,
         nextAppointmentDate: latestRow.nextAppointmentDate || undefined,
         nextAppointmentSlot: latestRow.nextAppointmentSlot || undefined,
         status: treatmentStatus,
         performedBy: "Dr. Hrishikesh Ghule",
+        rawWorkLogRows: rowsToSave,
         ...(cleanItemizedRows && cleanItemizedRows.length > 0 ? { workLogRows: cleanItemizedRows } : {})
       } as any;
 
@@ -1700,6 +1738,7 @@ function WorkdoneClientOnly() {
         localStorage.setItem("clinic_active_episode_id", safeEpId);
       }
     }
+    setIsSavingWorkdone(false);
     setIsModalOpen(false);
     if (proceedToBilling) {
       if (patId) { 
@@ -5025,6 +5064,7 @@ function WorkdoneClientOnly() {
                 })
               );
             }
+            setImplantToothTarget(null);
           }}
         />
       )}

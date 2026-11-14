@@ -46,6 +46,7 @@ import { BloodReportWidget } from "@/components/BloodReportWidget";
 import { OpgInterpretationWidget } from "@/components/OpgInterpretationWidget";
 import { CbctInterpretationWidget } from "@/components/CbctInterpretationWidget";
 import { RvgAutoBridge } from "@/components/RvgAutoBridge";
+import { extractImplantPrereqsFromReportsAndExam } from "@/lib/clinicalDecisionRules";
 
 
 
@@ -439,6 +440,63 @@ export function ReportsPage() {
       const updatedList = await syncReportsFromCloud();
       setReports(updatedList);
 
+      // 🔗 REVERSE AUTO-SYNC: CBCT / OPG मधील बोन डेन्सिटी, सायनस व नर्व्ह सेफ्टी निष्कर्ष थेट रुग्णाच्या Clinical Record मधील Implant Pre-requisites मध्ये सिंक करणे
+      if (activeNotesCompiled.includes("[CBCT]:") || activeNotesCompiled.includes("[OPG]:")) {
+        try {
+          const extracted = extractImplantPrereqsFromReportsAndExam({
+            reportNotesText: activeNotesCompiled,
+          });
+          const labelMap: Record<string, string> = {
+            ht_1: "Bone Quantity - Height & Ridge Width (CBCT)",
+            ht_2: "Bone Quality - Misch Density (D1 / D2 / D3 / D4)",
+            ht_3: "Vital Structures Safety Zone (IAN / Foramen / Sinus)",
+            ht_4: "Skeletal Relationships - VDO & Ridge Morphology",
+          };
+          const syncedEntries = Object.entries(labelMap)
+            .filter(([k]) => Boolean(extracted[k]))
+            .map(([k, lbl]) => `${lbl}: ${extracted[k]}`);
+
+          if (syncedEntries.length > 0) {
+            const rawRecs = localStorage.getItem("clinic_clinical_records_data");
+            if (rawRecs) {
+              const recsList = JSON.parse(rawRecs);
+              if (Array.isArray(recsList)) {
+                const targetRecIdx = recsList.findIndex(
+                  (r: any) =>
+                    String(r.patientId) === String(patId) &&
+                    (!currentEpisodeId || !r.episodeId || String(r.episodeId) === String(currentEpisodeId))
+                );
+                if (targetRecIdx >= 0) {
+                  const targetRec = { ...recsList[targetRecIdx] };
+                  let curNotes = targetRec.clinicalNotes || "";
+                  const existingMatch = curNotes.match(/\[Implant Pre-requisites:\s*([^\]]+)\]/i);
+                  let mergedPairs = [...syncedEntries];
+                  if (existingMatch && existingMatch[1]) {
+                    const oldPairs = existingMatch[1].split(";").map((s: string) => s.trim()).filter(Boolean);
+                    oldPairs.forEach((op: string) => {
+                      const opLbl = op.split(":")[0]?.trim().toLowerCase();
+                      if (opLbl && !mergedPairs.some((mp) => mp.toLowerCase().startsWith(opLbl))) {
+                        mergedPairs.push(op);
+                      }
+                    });
+                    curNotes = curNotes.replace(/\[Implant Pre-requisites:\s*[^\]]+\]/i, `[Implant Pre-requisites: ${mergedPairs.join("; ")}]`);
+                  } else {
+                    const tagStr = `[Implant Pre-requisites: ${mergedPairs.join("; ")}]`;
+                    curNotes = curNotes ? `${curNotes} | ${tagStr}` : tagStr;
+                  }
+                  targetRec.clinicalNotes = curNotes;
+                  recsList[targetRecIdx] = targetRec;
+                  localStorage.setItem("clinic_clinical_records_data", JSON.stringify(recsList));
+                  window.dispatchEvent(new Event("clinic_clinical_records_changed"));
+                }
+              }
+            }
+          }
+        } catch (syncErr) {
+          console.warn("CBCT to Implant Pre-requisites auto-sync warning:", syncErr);
+        }
+      }
+
       setActivePatientId(patId);
       if (typeof window !== "undefined") {
         localStorage.setItem("clinic_active_patient_id", patId);
@@ -484,10 +542,10 @@ export function ReportsPage() {
     }
 
     if (!safeSearchTerm) return true;
-    const pat = patients.find((p) => String(p.id) === String(r.patientId)) || patients[0];
+    const pat = findPatientMatch(patients, r.patientId);
     return (
-      (pat?.name || "").toLowerCase().includes(safeSearchTerm) ||
-      (pat?.registrationId || "").toLowerCase().includes(safeSearchTerm) ||
+      (pat?.name || r.patientName || "").toLowerCase().includes(safeSearchTerm) ||
+      (pat?.registrationId || r.registrationId || "").toLowerCase().includes(safeSearchTerm) ||
       (r.reportType || "").toLowerCase().includes(safeSearchTerm) ||
       (r.date || "").includes(safeSearchTerm) ||
       (r.episodeId || "").toLowerCase().includes(safeSearchTerm) ||
@@ -601,7 +659,7 @@ export function ReportsPage() {
                 </tr>
               ) : (
                 filteredReports.map((rep, index) => {
-                  const pat = patients.find((p) => String(p.id) === String(rep.patientId)) || patients[0];
+                  const pat = findPatientMatch(patients, rep.patientId);
                   const hasFiles = Boolean(rep.fileUrls && rep.fileUrls.length > 0);
                   return (
                     <tr key={rep.id} className="hover:bg-slate-50/80 transition-colors">
@@ -950,10 +1008,19 @@ export function ReportsPage() {
                     )}
 
                     <IopaInterpretationWidget
-                      onChange={(compiledSummary: string) => {
+                      onChange={(compiledSummary: string, rawFindings) => {
+                        const extraDetails: string[] = [];
+                        if (rawFindings?.cariesDepth?.length) extraDetails.push(`Depth: ${rawFindings.cariesDepth.join(", ")}`);
+                        if (rawFindings?.laminaDura && rawFindings.laminaDura !== "Intact") extraDetails.push(`Lamina Dura: ${rawFindings.laminaDura}`);
+                        if (rawFindings?.apicalClosure && rawFindings.apicalClosure !== "Complete") extraDetails.push(`Apex: ${rawFindings.apicalClosure}`);
+                        if (rawFindings?.boneAdequacy) extraDetails.push(`Bone Status: ${rawFindings.boneAdequacy}`);
+                        if (rawFindings?.treatmentQuality) extraDetails.push(`Quality: ${rawFindings.treatmentQuality}`);
+                        if (rawFindings?.hasSecondaryCaries) extraDetails.push(`Sec. Caries`);
+                        const fullSummary = [compiledSummary, ...extraDetails].filter(Boolean).join(" | ");
+
                         setReportNotesByType((prev) => ({
                           ...prev,
-                          IOPA_Draft: compiledSummary,
+                          IOPA_Draft: fullSummary,
                         }));
                       }}
                     />
@@ -1149,7 +1216,7 @@ export function ReportsPage() {
 
             {(() => {
               const safePts = Array.isArray(patients) ? patients : [];
-              const pat = safePts.find((p) => String(p.id) === String(viewingReport.patientId)) || safePts[0];
+              const pat = findPatientMatch(safePts, viewingReport.patientId);
               
               // 🌟 SQA FIX: Strip away [IOPA_Draft] or any raw JSON tag from displayed notes
               let cleanNotesDisplay = viewingReport.notes || "";

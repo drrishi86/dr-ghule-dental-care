@@ -10,8 +10,111 @@ export interface TreatmentOption {
 
 export interface ClinicalRuleResult {
   provisionalDiagnosis: string;
+  clinicalReasoning?: string;
+  prognosis?: {
+    Endodontic: "Excellent" | "Good" | "Fair" | "Compromised" | "Poor";
+    Restorative: "Excellent" | "Good" | "Fair" | "Compromised" | "Poor";
+    Periodontal: "Excellent" | "Good" | "Fair" | "Compromised" | "Poor";
+  };
   primary: TreatmentOption;
   alternatives: TreatmentOption[];
+}
+
+export interface HolisticClinicalContext {
+  chiefComplaint?: string;
+  hopi?: string;
+  extraoral?: string;
+  softTissue?: string;
+  habits?: string;
+  periodontalStatus?: string;
+  occlusion?: string;
+  perioChartTooth?: {
+    pd?: (string | number)[];
+    recession?: string | number;
+    bop?: boolean;
+    mobility?: string;
+    furcation?: string;
+  };
+  iopaText?: string;
+  iopaRaw?: {
+    periapicalPathology?: string[];
+    rootAnatomy?: string[];
+    cariesSurfaces?: string[];
+    cariesDepth?: string[];
+    impaction?: string[];
+    boneLevel?: string[];
+    boneAdequacy?: string;
+    priorTreatment?: string[];
+    treatmentQuality?: string;
+    hasSecondaryCaries?: boolean;
+    apicalClosure?: string;
+    laminaDura?: string;
+    canalSpace?: string;
+    calcifications?: string[];
+  };
+}
+
+/**
+ * रिपोर्टमधील मजकुरावरून (Text Note) त्या विशिष्ट दाताचे किंवा संपूर्ण IOPA चे निष्कर्ष स्ट्रक्चर्ड स्वरूपात काढणे
+ */
+export function parseIopaTextForTooth(rawReportNotes: string, toothNo: string): HolisticClinicalContext["iopaRaw"] & { matchedText: string } {
+  if (!rawReportNotes) return { matchedText: "" };
+  const lines = rawReportNotes.split("\n").map((l) => l.trim()).filter(Boolean);
+  const cleanTooth = String(toothNo).replace(/\D/g, "");
+
+  let relevantLines = lines.filter((l) => {
+    if (!cleanTooth) return true;
+    const regex = new RegExp(`(?:Tooth\\s*#?\\s*|#\\b)${cleanTooth}\\b`, "i");
+    return regex.test(l);
+  });
+
+  if (relevantLines.length === 0) {
+    relevantLines = lines.filter((l) => !/Tooth\s*#?\s*\d+/i.test(l));
+  }
+
+  const combined = relevantLines.join(" | ");
+  const lower = combined.toLowerCase();
+
+  const periapicalPathology: string[] = [];
+  if (lower.includes("abscess")) periapicalPathology.push("Periapical Abscess");
+  if (lower.includes("cyst")) periapicalPathology.push("Periapical Cyst");
+  if (lower.includes("apical periodontitis")) periapicalPathology.push("Apical Periodontitis");
+  if (lower.includes("j-shaped")) periapicalPathology.push("J-shaped Radiolucency");
+  if (lower.includes("vertical root fracture")) periapicalPathology.push("Vertical Root Fracture");
+  if (lower.includes("horizontal root fracture")) periapicalPathology.push("Horizontal Root Fracture");
+  if (lower.includes("internal resorption")) periapicalPathology.push("Internal Resorption");
+  if (lower.includes("external resorption")) periapicalPathology.push("External Resorption");
+  if (lower.includes("condensing osteitis")) periapicalPathology.push("Condensing Osteitis");
+
+  const cariesDepth: string[] = [];
+  if (lower.includes("pulp (p)") || lower.includes("pulp floor") || lower.includes("approaching pulp")) cariesDepth.push("Pulp (P)");
+  if (lower.includes("root (r)") || lower.includes("root piece")) cariesDepth.push("Root (R)");
+  if (lower.includes("dentin (d)")) cariesDepth.push("Dentin (D)");
+  if (lower.includes("enamel (e)")) cariesDepth.push("Enamel (E)");
+
+  const impaction: string[] = [];
+  if (lower.includes("mesioangular")) impaction.push("Mesioangular");
+  if (lower.includes("distoangular")) impaction.push("Distoangular");
+  if (lower.includes("horizontal")) impaction.push("Horizontal");
+  if (lower.includes("vertical") && lower.includes("impaction")) impaction.push("Vertical");
+
+  const boneLevel: string[] = [];
+  if (lower.includes("bone: apical") || lower.includes("apical third")) boneLevel.push("Apical");
+  if (lower.includes("bone: middle") || lower.includes("middle third")) boneLevel.push("Middle");
+
+  return {
+    matchedText: combined,
+    periapicalPathology,
+    cariesDepth,
+    impaction,
+    boneLevel,
+    boneAdequacy: lower.includes("inadequate") ? "Inadequate" : lower.includes("adequate") ? "Adequate" : undefined,
+    apicalClosure: lower.includes("blunderbuss") || lower.includes("incomplete") ? "Incomplete (Blunderbuss)" : "Complete",
+    laminaDura: lower.includes("lost") ? "Lost" : lower.includes("widened") ? "Widened" : "Intact",
+    canalSpace: lower.includes("obliterated") ? "Obliterated" : lower.includes("widened") ? "Widened" : "Normal",
+    priorTreatment: lower.includes("rct treated") ? ["RCT Treated"] : [],
+    hasSecondaryCaries: lower.includes("sec. caries") || lower.includes("secondary caries"),
+  };
 }
 
 export function resolveClinicalTreatmentOptions(
@@ -23,7 +126,8 @@ export function resolveClinicalTreatmentOptions(
     notes?: string;
     conditionTag?: string;
   } = {},
-  masterCatalog: { name: string; cost: number }[] = []
+  masterCatalog: { name: string; cost: number }[] = [],
+  context?: HolisticClinicalContext
 ): ClinicalRuleResult {
   const safeData = toothData || {};
   const surfs = Array.isArray(safeData.cariousSurfaces) ? safeData.cariousSurfaces : [];
@@ -43,10 +147,322 @@ export function resolveClinicalTreatmentOptions(
     return found ? found.cost : 0;
   };
 
+  // 🧠 INTEGRATED MULTI-MODAL CONTEXT (Signs/Symptoms + Perio Chart + IOPA Findings)
+  const symptomText = `${context?.chiefComplaint || ""} ${context?.hopi || ""}`.toLowerCase();
+  const extraoralSoftText = `${context?.extraoral || ""} ${context?.softTissue || ""}`.toLowerCase();
+  const parsedIopa = context?.iopaRaw || (context?.iopaText ? parseIopaTextForTooth(context.iopaText, toothNo) : undefined);
+  const iopaLower = `${context?.iopaText || ""} ${(parsedIopa as any)?.matchedText || ""}`.toLowerCase();
+
+  // Perio 6-Point Charting Metrics for this tooth
+  const perioTooth = context?.perioChartTooth;
+  const maxPocketDepth = Array.isArray(perioTooth?.pd)
+    ? Math.max(0, ...perioTooth!.pd.map((v) => Number(v) || 0))
+    : 0;
+  const toothMobility = perioTooth?.mobility || (text.includes("grade iii") || text.includes("grade 3") ? "III" : text.includes("grade ii") || text.includes("grade 2") ? "II" : text.includes("grade i") || text.includes("mobility") ? "I" : "");
+  const toothFurcation = perioTooth?.furcation || "";
+
+  // IOPA Cross-Correlation Flags
+  const hasIopaRootFracture = Boolean(
+    parsedIopa?.periapicalPathology?.some((p) => p.toLowerCase().includes("fracture")) ||
+    iopaLower.includes("root fracture")
+  );
+  const hasIopaCystOrAbscess = Boolean(
+    parsedIopa?.periapicalPathology?.some((p) =>
+      ["abscess", "cyst", "j-shaped", "resorption"].some((k) => p.toLowerCase().includes(k))
+    ) ||
+    iopaLower.includes("periapical abscess") ||
+    iopaLower.includes("periapical cyst") ||
+    iopaLower.includes("j-shaped")
+  );
+  const hasIopaApicalPeriodontitis = Boolean(
+    parsedIopa?.periapicalPathology?.some((p) => p.toLowerCase().includes("periodontitis") || p.toLowerCase().includes("osteitis")) ||
+    parsedIopa?.laminaDura === "Widened" ||
+    parsedIopa?.laminaDura === "Lost" ||
+    iopaLower.includes("apical periodontitis") ||
+    iopaLower.includes("widened")
+  );
+  const hasIopaPulpInvolvement = Boolean(
+    parsedIopa?.cariesDepth?.some((d) => d.includes("Pulp") || d.includes("Root")) ||
+    iopaLower.includes("pulp (p)") ||
+    iopaLower.includes("pulp floor")
+  );
+  const hasIopaOpenApex = Boolean(
+    parsedIopa?.apicalClosure?.toLowerCase().includes("incomplete") ||
+     parsedIopa?.apicalClosure?.toLowerCase().includes("blunderbuss") ||
+    iopaLower.includes("blunderbuss")
+  );
+  const hasPriorRct = Boolean(
+    text.includes("rct") ||
+    parsedIopa?.priorTreatment?.some((pt) => pt.toLowerCase().includes("rct")) ||
+    iopaLower.includes("rct treated")
+  );
+  const hasIrreversibleSymptoms = Boolean(
+    symptomText.includes("night pain") ||
+    symptomText.includes("spontaneous") ||
+    symptomText.includes("hot") ||
+    symptomText.includes("radiat") ||
+    symptomText.includes("throbbing") ||
+    symptomText.includes("swelling") ||
+    symptomText.includes("pus")
+  );
+  const hasReversibleSymptomsOnly = Boolean(
+    !isTender &&
+    !hasIrreversibleSymptoms &&
+    !hasIopaApicalPeriodontitis &&
+    !hasIopaCystOrAbscess &&
+    (symptomText.includes("cold") || symptomText.includes("sweet") || symptomText.includes("sensitivity"))
+  );
+
+  // -------------------------------------------------------------------------
+  // 0A. IOPA VERTICAL / HORIZONTAL ROOT FRACTURE OR SEVERE STAGE IV PERIO
+  // -------------------------------------------------------------------------
+  if (hasIopaRootFracture || toothMobility === "III" || parsedIopa?.boneLevel?.includes("Apical")) {
+    const diag = hasIopaRootFracture
+      ? "Vertical / Horizontal Root Fracture (Confirmed on IOPA)"
+      : "Stage IV Severe Periodontitis with Terminal Bone Loss / Grade III Mobility";
+    return {
+      provisionalDiagnosis: diag,
+      clinicalReasoning: `Correlated from ${hasIopaRootFracture ? "IOPA Root Fracture" : `Mobility Grade ${toothMobility || "III"} / Apical Bone Loss`}`,
+      prognosis: { Endodontic: "Poor", Restorative: "Poor", Periodontal: "Poor" },
+      primary: { procedure: "Extraction", defaultCost: getLiveCost("Extraction"), category: "Surgical" },
+      alternatives: [
+        { procedure: "Extraction Surgical", defaultCost: getLiveCost("Extraction Surgical"), category: "Surgical" },
+        { procedure: "Implant Supported Zirconia Crown", defaultCost: getLiveCost("Implant Supported Zirconia Crown"), category: "Advanced" },
+        { procedure: "Bridge Zirconia", defaultCost: getLiveCost("Bridge Zirconia"), category: "Replacement" },
+      ],
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // 0B. OPEN APEX / BLUNDERBUSS CANAL ON IOPA
+  // -------------------------------------------------------------------------
+  if (hasIopaOpenApex && (isTender || hasIopaPulpInvolvement || hasIopaApicalPeriodontitis || surfCount > 0)) {
+    return {
+      provisionalDiagnosis: "Pulp Necrosis with Incomplete Apical Closure (Blunderbuss Canal)",
+      clinicalReasoning: "Correlated from IOPA Incomplete Apical Closure + Pulpal/Periapical signs",
+      prognosis: { Endodontic: "Fair", Restorative: "Good", Periodontal: "Good" },
+      primary: { procedure: "RCT (Apexification)", defaultCost: getLiveCost("RCT (Apexification)"), category: "Advanced" },
+      alternatives: [
+        { procedure: "RCT F/b Zirconia Crown", defaultCost: getLiveCost("RCT F/b Zirconia Crown"), category: "Ideal" },
+      ],
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // 0C. PRIOR RCT + PERIAPICAL LESION / TENDER / SECONDARY CARIES (FAILED RCT)
+  // -------------------------------------------------------------------------
+  if (hasPriorRct && (isTender || hasIopaCystOrAbscess || hasIopaApicalPeriodontitis || parsedIopa?.hasSecondaryCaries || parsedIopa?.treatmentQuality === "Inadequate")) {
+    const isLargeCyst = hasIopaCystOrAbscess && (iopaLower.includes("cyst") || iopaLower.includes("j-shaped"));
+    return {
+      provisionalDiagnosis: isLargeCyst
+        ? "Previously Treated Tooth with Refractory Periapical Cyst / Lesion"
+        : "Previously Treated Tooth with Symptomatic Apical Periodontitis (Failed RCT)",
+      clinicalReasoning: "Correlated from Prior RCT + IOPA Periapical Pathology / Clinical Tenderness",
+      prognosis: { Endodontic: "Fair", Restorative: "Good", Periodontal: "Good" },
+      primary: {
+        procedure: isLargeCyst ? "Surgical Endodontics" : "RE-RCT F/b Zirconia Crown",
+        defaultCost: getLiveCost(isLargeCyst ? "Surgical Endodontics" : "RE-RCT F/b Zirconia Crown"),
+        category: isLargeCyst ? "Advanced" : "Ideal",
+      },
+      alternatives: [
+        { procedure: "RE-RCT F/b Zirconia Crown", defaultCost: getLiveCost("RE-RCT F/b Zirconia Crown"), category: "Ideal" },
+        { procedure: "RE-RCT Only", defaultCost: getLiveCost("RE-RCT Only"), category: "Conservative" },
+        { procedure: "Surgical Endodontics", defaultCost: getLiveCost("Surgical Endodontics"), category: "Advanced" },
+        { procedure: "Extraction", defaultCost: getLiveCost("Extraction"), category: "Surgical" },
+      ],
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // 0D. IOPA PULP INVOLVEMENT / PERIAPICAL PATHOLOGY + SYMPTOMS (AAE SYNTHESIS)
+  // -------------------------------------------------------------------------
+  if (hasIopaPulpInvolvement || hasIopaCystOrAbscess || (hasIopaApicalPeriodontitis && (surfCount > 0 || isTender || hasIrreversibleSymptoms))) {
+    if (isDeciduous) {
+      return {
+        provisionalDiagnosis: "Symptomatic Irreversible Pulpitis / Apical Periodontitis (Deciduous)",
+        clinicalReasoning: "Correlated from IOPA Pulp/Periapical findings in primary tooth",
+        prognosis: { Endodontic: "Good", Restorative: "Good", Periodontal: "Good" },
+        primary: { procedure: "Pulpectomy F/b SS Crown", defaultCost: getLiveCost("Pulpectomy F/b SS Crown"), category: "Ideal" },
+        alternatives: [
+          { procedure: "Pulpectomy Only", defaultCost: getLiveCost("Pulpectomy Only"), category: "Conservative" },
+          { procedure: "Extraction Deciduous tooth", defaultCost: getLiveCost("Extraction Deciduous tooth"), category: "Surgical" },
+        ],
+      };
+    }
+    const hasFacialSwelling = extraoralSoftText.includes("swelling") || extraoralSoftText.includes("asymmetry") || extraoralSoftText.includes("lymphadenopathy") || symptomText.includes("swelling");
+    const pulpDiag = hasIopaCystOrAbscess || hasFacialSwelling
+      ? `Acute Apical Abscess / Periapical Lesion${hasFacialSwelling ? " with Extraoral/Mucosal Swelling" : ""}`
+      : isTender || hasIopaApicalPeriodontitis
+        ? "Symptomatic Irreversible Pulpitis with Symptomatic Apical Periodontitis"
+        : "Symptomatic Irreversible Pulpitis (Radiographic Pulpal Exposure)";
+
+    return {
+      provisionalDiagnosis: pulpDiag,
+      clinicalReasoning: `Correlated from ${hasIopaPulpInvolvement ? "IOPA Pulp Involvement" : "Clinical Caries"} + ${isTender ? "TOP(+)" : "Symptoms"} + ${hasIopaCystOrAbscess || hasIopaApicalPeriodontitis ? "IOPA Periapical Changes" : "HoPI"}`,
+      prognosis: { Endodontic: "Good", Restorative: "Good", Periodontal: maxPocketDepth >= 6 ? "Fair" : "Good" },
+      primary: { procedure: "RCT F/b Zirconia Crown", defaultCost: getLiveCost("RCT F/b Zirconia Crown"), category: "Ideal" },
+      alternatives: [
+        { procedure: "RCT F/b Emax Onlay", defaultCost: getLiveCost("RCT F/b Emax Onlay"), category: "Ideal" },
+        { procedure: "RCT F/b PFM Crown", defaultCost: getLiveCost("RCT F/b PFM Crown"), category: "Replacement" },
+        { procedure: "RCT F/b Composite Restoration only", defaultCost: getLiveCost("RCT F/b Composite Restoration only"), category: "Conservative" },
+      ],
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // 0E. 6-POINT PERIODONTAL CHARTING CORRELATION (AAP Stage II / III)
+  // -------------------------------------------------------------------------
+  if (maxPocketDepth >= 6 || toothFurcation === "II" || toothFurcation === "III" || toothMobility === "II") {
+    return {
+      provisionalDiagnosis: `Stage III Periodontitis (Pocket Depth ${maxPocketDepth || "≥6"}mm${toothFurcation ? `, Furcation Grade ${toothFurcation}` : ""}${toothMobility ? `, Mobility Grade ${toothMobility}` : ""})`,
+      clinicalReasoning: "Correlated from 6-Point Periodontal Charting & Bone Support",
+      prognosis: { Endodontic: "Good", Restorative: "Good", Periodontal: "Fair" },
+      primary: { procedure: "Periodontal Surgery", defaultCost: getLiveCost("Periodontal Surgery"), category: "Surgical" },
+      alternatives: [
+        { procedure: "Deep Curettage", defaultCost: getLiveCost("Deep Curettage"), category: "Conservative" },
+        { procedure: "Bone Augmentation Surgery", defaultCost: getLiveCost("Bone Augmentation Surgery"), category: "Advanced" },
+        { procedure: "Tooth Splinting", defaultCost: getLiveCost("Tooth Splinting"), category: "Conservative" },
+      ],
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // 0F. DENTINAL CARIES + COLD/SWEET SENSITIVITY ONLY (REVERSIBLE PULPITIS)
+  // -------------------------------------------------------------------------
+  if ((surfCount > 0 || parsedIopa?.cariesDepth?.includes("Dentin (D)")) && hasReversibleSymptomsOnly) {
+    return {
+      provisionalDiagnosis: `Reversible Pulpitis with Dentinal Caries${shortSurfs ? ` (${shortSurfs})` : ""}`,
+      clinicalReasoning: "Transient thermal/sweet sensitivity without spontaneous pain, tenderness, or periapical widening",
+      prognosis: { Endodontic: "Excellent", Restorative: "Excellent", Periodontal: "Good" },
+      primary: {
+        procedure: surfCount >= 2 || parsedIopa?.cariesDepth?.includes("Dentin (D)")
+          ? "Restoration Composite-Indirect Pulp Capping"
+          : "Restoration Composite",
+        defaultCost: getLiveCost(
+          surfCount >= 2 || parsedIopa?.cariesDepth?.includes("Dentin (D)")
+            ? "Restoration Composite-Indirect Pulp Capping"
+            : "Restoration Composite"
+        ),
+        category: "Conservative",
+      },
+      alternatives: [
+        { procedure: "Restoration Composite", defaultCost: getLiveCost("Restoration Composite"), category: "Conservative" },
+        { procedure: "Restoration GIC", defaultCost: getLiveCost("Restoration GIC"), category: "Conservative" },
+      ],
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // 0G. 3D CBCT & OPG ADVANCED ENDODONTIC & IMPLANTOLOGY CORRELATION
+  // -------------------------------------------------------------------------
+  if (iopaLower.includes("vertical root fracture (vrf)") || iopaLower.includes("horizontal root fracture")) {
+    return {
+      provisionalDiagnosis: "Vertical / Horizontal Root Fracture (Confirmed on 3D CBCT)",
+      clinicalReasoning: "3D CBCT cross-sectional slice confirms root fracture",
+      prognosis: { Endodontic: "Poor", Restorative: "Poor", Periodontal: "Poor" },
+      primary: { procedure: "Extraction", defaultCost: getLiveCost("Extraction"), category: "Surgical" },
+      alternatives: [
+        { procedure: "Extraction Surgical", defaultCost: getLiveCost("Extraction Surgical"), category: "Surgical" },
+        { procedure: "Implant Supported Zirconia Crown", defaultCost: getLiveCost("Implant Supported Zirconia Crown"), category: "Advanced" },
+      ],
+    };
+  }
+
+  if (
+    iopaLower.includes("missed mb2") ||
+    iopaLower.includes("missed middle mesial") ||
+    iopaLower.includes("missed lingual canal") ||
+    iopaLower.includes("separated instrument")
+  ) {
+    return {
+      provisionalDiagnosis: "Failed Endodontic Treatment (Missed Canal / Separated Instrument on 3D CBCT)",
+      clinicalReasoning: "3D CBCT reveals untreated canal anatomy or separated intracanal instrument",
+      prognosis: { Endodontic: "Fair", Restorative: "Good", Periodontal: "Good" },
+      primary: { procedure: "RE-RCT F/b Zirconia Crown", defaultCost: getLiveCost("RE-RCT F/b Zirconia Crown"), category: "Ideal" },
+      alternatives: [
+        { procedure: "RE-RCT Only", defaultCost: getLiveCost("RE-RCT Only"), category: "Conservative" },
+        { procedure: "Surgical Endodontics", defaultCost: getLiveCost("Surgical Endodontics"), category: "Advanced" },
+      ],
+    };
+  }
+
+  if (iopaLower.includes("strip perforation") || iopaLower.includes("furcation perforation")) {
+    return {
+      provisionalDiagnosis: "Iatrogenic Root / Furcation Perforation (Confirmed on 3D CBCT)",
+      clinicalReasoning: "3D CBCT confirms root/furcation perforation requiring bioceramic MTA repair",
+      prognosis: { Endodontic: "Fair", Restorative: "Fair", Periodontal: "Fair" },
+      primary: { procedure: "RCT (Apexification)", defaultCost: getLiveCost("RCT (Apexification)"), category: "Advanced" },
+      alternatives: [
+        { procedure: "Surgical Endodontics", defaultCost: getLiveCost("Surgical Endodontics"), category: "Advanced" },
+        { procedure: "Extraction", defaultCost: getLiveCost("Extraction"), category: "Surgical" },
+      ],
+    };
+  }
+
+  if (
+    (text.includes("missing") || text.includes("extracted") || text.includes("edentulous")) &&
+    (iopaLower.includes("sa-3") || iopaLower.includes("sa-4") || iopaLower.includes("direct sinus lift indicated"))
+  ) {
+    return {
+      provisionalDiagnosis: "Maxillary Posterior Edentulism with Severe Sub-Antral Deficiency (CBCT SA-3 / SA-4)",
+      clinicalReasoning: "CBCT/OPG shows residual sub-antral bone height less than 6mm requiring direct sinus augmentation",
+      prognosis: { Endodontic: "Good", Restorative: "Good", Periodontal: "Good" },
+      primary: {
+        procedure: "Direct Sinus Lift Surgery with Bone Grafting",
+        defaultCost: getLiveCost("Direct Sinus Lift Surgery with Bone Grafting"),
+        category: "Advanced",
+      },
+      alternatives: [
+        { procedure: "Indirect Sinus Lift Surgery with Bone Grafting", defaultCost: getLiveCost("Indirect Sinus Lift Surgery with Bone Grafting"), category: "Advanced" },
+        { procedure: "Implant Supported Zirconia Crown", defaultCost: getLiveCost("Implant Supported Zirconia Crown"), category: "Ideal" },
+      ],
+    };
+  }
+
+  if (
+    (text.includes("missing") || text.includes("extracted") || text.includes("edentulous")) &&
+    (iopaLower.includes("sa-2") || iopaLower.includes("indirect sinus lift indicated"))
+  ) {
+    return {
+      provisionalDiagnosis: "Maxillary Posterior Edentulism with Moderate Sinus Pneumatization (CBCT SA-2: 7-9mm)",
+      clinicalReasoning: "CBCT/OPG indicates 7-9mm residual bone height suitable for osteotome indirect sinus lift",
+      prognosis: { Endodontic: "Good", Restorative: "Good", Periodontal: "Good" },
+      primary: {
+        procedure: "Indirect Sinus Lift Surgery with Bone Grafting",
+        defaultCost: getLiveCost("Indirect Sinus Lift Surgery with Bone Grafting"),
+        category: "Advanced",
+      },
+      alternatives: [
+        { procedure: "Implant Supported Zirconia Crown", defaultCost: getLiveCost("Implant Supported Zirconia Crown"), category: "Ideal" },
+        { procedure: "Bridge Zirconia", defaultCost: getLiveCost("Bridge Zirconia"), category: "Replacement" },
+      ],
+    };
+  }
+
+  if (
+    (text.includes("missing") || text.includes("extracted") || text.includes("edentulous")) &&
+    (iopaLower.includes("class i:") || iopaLower.includes("class ii:") || iopaLower.includes("class iii:") || iopaLower.includes("knife-edge") || iopaLower.includes("gbr + resorbable"))
+  ) {
+    return {
+      provisionalDiagnosis: "Edentulous Alveolar Ridge Defect (Seibert Class I/II/III / Knife-Edge Crest on CBCT)",
+      clinicalReasoning: "CBCT/OPG demonstrates horizontal/vertical alveolar ridge deficiency requiring GBR",
+      prognosis: { Endodontic: "Good", Restorative: "Good", Periodontal: "Fair" },
+      primary: {
+        procedure: "Bone Augmentation Surgery",
+        defaultCost: getLiveCost("Bone Augmentation Surgery"),
+        category: "Advanced",
+      },
+      alternatives: [
+        { procedure: "Implant Supported Zirconia Crown", defaultCost: getLiveCost("Implant Supported Zirconia Crown"), category: "Ideal" },
+        { procedure: "Bridge Zirconia", defaultCost: getLiveCost("Bridge Zirconia"), category: "Replacement" },
+      ],
+    };
+  }
+
   // -------------------------------------------------------------------------
   // 1. COMPLETELY EDENTULOUS / FULL ARCH REHAB (ITI / ABOI Guidelines)
   // -------------------------------------------------------------------------
-  if (text.includes("completely edentulous") || text.includes("all missing") || text.includes("full mouth rehab")) {
+  if (text.includes("completely edentulous") || text.includes("all missing") || text.includes("full mouth rehab") || iopaLower.includes("complete edentulous") || iopaLower.includes("all-on-4 / 6")) {
     return {
       provisionalDiagnosis: "Completely Edentulous Arch / Severe Generalized Wear",
       primary: {
@@ -411,6 +827,278 @@ export function resolveIopaEnhancedTreatmentOptions(
 }
 
 // =========================================================================
+// 🧠 15B. HOLISTIC MULTI-MODAL CLINICAL DIAGNOSIS & PROGNOSIS SYNTHESIZER
+// =========================================================================
+export interface HolisticSynthesisOutput {
+  diagnoses: string[];
+  prognosisMap: Record<string, { status: "Excellent" | "Good" | "Fair" | "Compromised" | "Poor"; notes: string }>;
+  toothBreakdown: Array<{
+    toothNo: string;
+    diagnosis: string;
+    reasoning: string;
+    primary: TreatmentOption;
+    alternatives: TreatmentOption[];
+  }>;
+}
+
+/**
+ * पेशंटची लक्षणे (CC + HoPI), Extraoral, Soft Tissue, Habits, 6-Point Perio Chart,
+ * Odontogram आणि IOPA/OPG/CBCT रिपोर्ट्स एकत्र करून संपूर्ण निदान (Final Diagnosis) व Prognosis तयार करते.
+ */
+export function synthesizeHolisticClinicalDiagnosis(params: {
+  chiefComplaint?: string;
+  hopi?: string;
+  extraoral?: string;
+  softTissue?: string;
+  habits?: string;
+  periodontalNotes?: string;
+  occlusionNotes?: string;
+  orthodonticFindings?: string[];
+  odontogramData?: Record<string, any>;
+  periodontalChartData?: Record<string, any>;
+  iopaReportNotes?: string;
+  maxillaState?: string;
+  mandibleState?: string;
+  masterCatalog?: { name: string; cost: number }[];
+}): HolisticSynthesisOutput {
+  const diagnosesSet = new Set<string>();
+  const prognosisMap: Record<string, { status: "Excellent" | "Good" | "Fair" | "Compromised" | "Poor"; notes: string }> = {};
+  const toothBreakdown: HolisticSynthesisOutput["toothBreakdown"] = [];
+
+  const catalog = params.masterCatalog || [];
+  const oData = params.odontogramData || {};
+  const pChart = params.periodontalChartData || {};
+  const ccHopiLower = `${params.chiefComplaint || ""} ${params.hopi || ""}`.toLowerCase();
+  const extraLower = (params.extraoral || "").toLowerCase();
+  const softLower = (params.softTissue || "").toLowerCase();
+  const habitsLower = (params.habits || "").toLowerCase();
+  const perioLower = (params.periodontalNotes || "").toLowerCase();
+
+  // 1. Collect all active teeth from Odontogram, Perio Chart, and IOPA Report Notes
+  const activeTeethSet = new Set<string>();
+  Object.keys(oData).forEach((k) => {
+    if (oData[k]?.selected || oData[k]?.tender || (oData[k]?.cariousSurfaces && oData[k].cariousSurfaces.length > 0) || oData[k]?.notes) {
+      activeTeethSet.add(k);
+    }
+  });
+  Object.keys(pChart).forEach((k) => {
+    const d = pChart[k];
+    const maxPd = Array.isArray(d?.pd) ? Math.max(0, ...d.pd.map((v: any) => Number(v) || 0)) : 0;
+    if (maxPd >= 4 || d?.mobility || d?.furcation) activeTeethSet.add(k);
+  });
+  if (params.iopaReportNotes) {
+    const matches = params.iopaReportNotes.matchAll(/Tooth\s*#?\s*(\d{2})/gi);
+    for (const m of matches) {
+      if (m[1]) activeTeethSet.add(m[1]);
+    }
+  }
+
+  const sortedTeeth = Array.from(activeTeethSet).sort((a, b) => Number(a) - Number(b));
+
+  // 2. Tooth-by-Tooth Multi-Modal Resolution
+  sortedTeeth.forEach((tStr) => {
+    const tData = oData[tStr] || { selected: true };
+    const tPerio = pChart[tStr];
+    const parsedIopa = params.iopaReportNotes ? parseIopaTextForTooth(params.iopaReportNotes, tStr) : undefined;
+
+    const ruleRes = resolveClinicalTreatmentOptions(tStr, tData, catalog, {
+      chiefComplaint: params.chiefComplaint,
+      hopi: params.hopi,
+      extraoral: params.extraoral,
+      softTissue: params.softTissue,
+      habits: params.habits,
+      periodontalStatus: params.periodontalNotes,
+      perioChartTooth: tPerio,
+      iopaText: parsedIopa?.matchedText || params.iopaReportNotes,
+      iopaRaw: parsedIopa,
+    });
+
+    if (ruleRes.provisionalDiagnosis && ruleRes.provisionalDiagnosis !== "Clinical Examination / Observation") {
+      diagnosesSet.add(`#${tStr}: ${ruleRes.provisionalDiagnosis}`);
+    }
+
+    toothBreakdown.push({
+      toothNo: tStr,
+      diagnosis: ruleRes.provisionalDiagnosis,
+      reasoning: ruleRes.clinicalReasoning || "Clinical & Radiographic Correlation",
+      primary: ruleRes.primary,
+      alternatives: ruleRes.alternatives,
+    });
+
+    // Auto-calculate Tooth-wise Prognosis (Endodontic, Restorative, Periodontal)
+    const maxPd = Array.isArray(tPerio?.pd) ? Math.max(0, ...tPerio.pd.map((v: any) => Number(v) || 0)) : 0;
+    const endoProg = ruleRes.prognosis?.Endodontic || (parsedIopa?.periapicalPathology?.length ? "Fair" : "Good");
+    const restoProg = ruleRes.prognosis?.Restorative || ((tData.cariousSurfaces?.length || 0) >= 3 ? "Fair" : "Good");
+    const perioProg = ruleRes.prognosis?.Periodontal || (maxPd >= 6 || tPerio?.mobility === "III" ? "Poor" : maxPd >= 4 || tPerio?.mobility === "II" ? "Fair" : "Good");
+
+    prognosisMap[`${tStr}_Endodontic`] = {
+      status: endoProg,
+      notes: parsedIopa?.periapicalPathology?.length ? parsedIopa.periapicalPathology.join(", ") : tData.tender ? "Tender to percussion" : "Normal apical periodontium",
+    };
+    prognosisMap[`${tStr}_Restorative`] = {
+      status: restoProg,
+      notes: tData.cariousSurfaces?.length ? `Surfaces: ${tData.cariousSurfaces.join(",")}` : "Restorable crown structure",
+    };
+    prognosisMap[`${tStr}_Periodontal`] = {
+      status: perioProg,
+      notes: maxPd > 0 ? `Max PD: ${maxPd}mm${tPerio?.mobility ? `, Grade ${tPerio.mobility} Mobility` : ""}` : "Adequate alveolar bone support",
+    };
+  });
+
+  // 3. Soft Tissue, Extraoral & Oral Medicine Correlation
+  if (softLower.includes("submucous fibrosis") || softLower.includes("osmf") || (extraLower.includes("restricted") && habitsLower.includes("gutkha"))) {
+    diagnosesSet.add("Oral Submucous Fibrosis (OSMF)");
+  }
+  if (softLower.includes("leukoplakia")) diagnosesSet.add("Oral Leukoplakia (Potentially Malignant Lesion)");
+  if (softLower.includes("lichen planus")) diagnosesSet.add("Oral Lichen Planus");
+  if (softLower.includes("aphthous")) diagnosesSet.add("Recurrent Aphthous Stomatitis");
+  if (softLower.includes("traumatic ulcer")) diagnosesSet.add("Traumatic Oral Ulcer");
+  if (softLower.includes("candidiasis")) diagnosesSet.add("Oral Candidiasis");
+  if (softLower.includes("tobacco pouch")) diagnosesSet.add("Tobacco Pouch Keratosis");
+  if (extraLower.includes("tmj clicking") || extraLower.includes("tmj tenderness")) {
+    diagnosesSet.add("Temporomandibular Joint Dysfunction (TMDs / MPDS)");
+  }
+
+  // 4. Generalized Periodontal & Arch Status Correlation
+  if (params.maxillaState === "Edentulous" && params.mandibleState === "Edentulous") {
+    diagnosesSet.add("Completely Edentulous Maxillary & Mandibular Arches");
+  } else if (params.maxillaState === "Edentulous") {
+    diagnosesSet.add("Completely Edentulous Maxillary Arch");
+  } else if (params.mandibleState === "Edentulous") {
+    diagnosesSet.add("Completely Edentulous Mandibular Arch");
+  }
+
+  if (perioLower.includes("generalized periodontitis") || perioLower.includes(">6 mm")) {
+    diagnosesSet.add("Generalized Chronic Periodontitis (AAP Stage III)");
+  } else if (perioLower.includes("4-5 mm") || perioLower.includes("recession")) {
+    diagnosesSet.add("Localized / Mild-to-Moderate Periodontitis");
+  } else if (perioLower.includes("bop") || ccHopiLower.includes("bleeding gums")) {
+    diagnosesSet.add("Dental Plaque-Induced Gingivitis");
+  }
+
+  // 4B. OPG & CBCT Global Radiographic Correlation
+  const radLower = (params.iopaReportNotes || "").toLowerCase();
+  if (radLower.includes("radicular cyst") || radLower.includes("dentigerous cyst") || radLower.includes("keratocyst") || radLower.includes("ameloblastoma") || radLower.includes("odontoma")) {
+    diagnosesSet.add("Odontogenic Jaw Cyst / Osseous Pathology (Confirmed on OPG/CBCT)");
+  }
+  if (radLower.includes("osteophytes") || radLower.includes("flattening of condyle") || radLower.includes("erosion / sclerosis") || radLower.includes("reduced joint space")) {
+    diagnosesSet.add("TMJ Degenerative Joint Disease / Condylar Arthrosis (OPG)");
+  }
+  if (radLower.includes("oro-antral fistula")) {
+    diagnosesSet.add("Oro-Antral Communication / Fistula");
+  }
+  if (radLower.includes("mandibular fracture") || radLower.includes("condylar fracture")) {
+    diagnosesSet.add("Maxillofacial Mandibular / Condylar Fracture (OPG/CBCT)");
+  }
+  if (radLower.includes("generalized horizontal bone loss") || radLower.includes("vertical angular bone defects")) {
+    diagnosesSet.add("Generalized Chronic Periodontitis with Alveolar Bone Loss (OPG)");
+  }
+
+  // 5. Fallback if no specific tooth was charted but Chief Complaint exists
+  if (diagnosesSet.size === 0 && ccHopiLower) {
+    if (ccHopiLower.includes("night pain") || ccHopiLower.includes("throbbing")) {
+      diagnosesSet.add("Symptomatic Irreversible Pulpitis");
+    } else if (ccHopiLower.includes("cold") || ccHopiLower.includes("sensitivity")) {
+      diagnosesSet.add("Dentinal Hypersensitivity / Reversible Pulpitis");
+    } else if (ccHopiLower.includes("cleaning") || ccHopiLower.includes("stain")) {
+      diagnosesSet.add("Extrinsic Stains & Supragingival Calculus (Chronic Gingivitis)");
+    }
+  }
+
+  return {
+    diagnoses: Array.from(diagnosesSet),
+    prognosisMap,
+    toothBreakdown,
+  };
+}
+
+/**
+ * BloodReportWidget मधील मूल्यांचे (INR, BSL, HbA1C, Hb, Platelets, HBsAg, HIV) विश्लेषण करून
+ * शस्त्रक्रिया आणि उपचारांपूर्वी तात्काळ क्लिनिकल सुरक्षा इशारे (Alerts) तयार करते.
+ */
+export function evaluateBloodReportSafety(reportNotesText?: string): Array<{ category: string; alert: string; color: string }> {
+  const alerts: Array<{ category: string; alert: string; color: string }> = [];
+  if (!reportNotesText || !reportNotesText.includes("[Blood Report]")) return alerts;
+
+  const extractNumber = (labelPattern: RegExp): number | null => {
+    const match = reportNotesText.match(labelPattern);
+    if (match && match[1]) {
+      const val = parseFloat(match[1]);
+      return isNaN(val) ? null : val;
+    }
+    return null;
+  };
+
+  const inr = extractNumber(/PT\s*\/\s*INR:\s*([0-9.]+)/i);
+  if (inr !== null && inr > 1.5) {
+    alerts.push({
+      category: `🚨 HIGH INR (${inr})`,
+      alert: `Elevated PT/INR (${inr} > 1.5): Severe post-extraction/surgical hemorrhage risk! Consult physician & use local hemostatics.`,
+      color: "bg-red-600 text-white border-red-800 animate-pulse font-black",
+    });
+  }
+
+  const bslR = extractNumber(/BSL\s*\(Random\):\s*([0-9.]+)/i);
+  const bslF = extractNumber(/BSL\s*\(Fasting\):\s*([0-9.]+)/i);
+  const bslPP = extractNumber(/BSL\s*\(Post Prandial\):\s*([0-9.]+)/i);
+  const hba1c = extractNumber(/HbA1C:\s*([0-9.]+)/i);
+
+  if ((bslR !== null && bslR > 200) || (bslF !== null && bslF > 140) || (bslPP !== null && bslPP > 200) || (hba1c !== null && hba1c > 7.5)) {
+    const valStr = [
+      bslR ? `BSL-R: ${bslR}` : "",
+      bslF ? `BSL-F: ${bslF}` : "",
+      hba1c ? `HbA1C: ${hba1c}%` : "",
+    ].filter(Boolean).join(", ");
+    alerts.push({
+      category: `⚠️ HYPERGLYCEMIA (${valStr})`,
+      alert: "Uncontrolled Blood Sugar: Defer elective implant/flap surgery or administer prophylactic antibiotic coverage. Risk of delayed wound healing.",
+      color: "bg-amber-100 text-amber-950 border-amber-400 font-bold",
+    });
+  }
+
+  const hb = extractNumber(/CBC\s*-\s*Hemoglobin:\s*([0-9.]+)/i);
+  if (hb !== null && hb < 10) {
+    alerts.push({
+      category: `⚠️ ANAEMIA (Hb: ${hb} g/dL)`,
+      alert: `Low Hemoglobin (${hb} g/dL < 10): Caution with surgical extractions and local anesthesia hypoxia.`,
+      color: "bg-rose-100 text-rose-950 border-rose-400 font-bold",
+    });
+  }
+
+  const plt = extractNumber(/CBC\s*-\s*Platelets:\s*([0-9.]+)/i);
+  if (plt !== null && plt < 1.0) {
+    alerts.push({
+      category: `🚨 THROMBOCYTOPENIA (Platelets: ${plt}L)`,
+      alert: `Low Platelet Count (${plt} Lakhs/cumm): High risk of spontaneous gingival bleeding & surgical oozing.`,
+      color: "bg-red-600 text-white border-red-800 font-black",
+    });
+  }
+
+  const bt = extractNumber(/BT\s*\(Bleeding Time\):\s*([0-9.]+)/i);
+  const ct = extractNumber(/CT\s*\(Clotting Time\):\s*([0-9.]+)/i);
+  if ((bt !== null && bt > 7) || (ct !== null && ct > 10)) {
+    alerts.push({
+      category: `🚨 PROLONGED BT/CT`,
+      alert: `Prolonged Bleeding/Clotting Time (${bt ? `BT: ${bt}m ` : ""}${ct ? `CT: ${ct}m` : ""}): Coagulopathy screening required before surgery.`,
+      color: "bg-red-600 text-white border-red-800 font-black",
+    });
+  }
+
+  if (
+    /HBsAg\s*\(Hepatitis B\):\s*(?!Non-Reactive)(Reactive|Positive|\+)/i.test(reportNotesText) ||
+    /HIV\s*I\s*&\s*II\s*Antibody:\s*(?!Non-Reactive)(Reactive|Positive|\+)/i.test(reportNotesText)
+  ) {
+    alerts.push({
+      category: "🚨 SEROPOSITIVE BIOHAZARD ALERT",
+      alert: "Reactive Viral Serology (HBsAg / HIV): Strictly enforce universal biohazard precautions, double-gloving, and autoclave protocols.",
+      color: "bg-red-600 text-white border-red-900 animate-pulse font-black",
+    });
+  }
+
+  return alerts;
+}
+
+// =========================================================================
 // 🌐 16. CENTRAL FINANCIAL & TIMEZONE PRECISION HELPERS (Zero-Drift)
 // =========================================================================
 
@@ -757,4 +1445,86 @@ export function calculatePediatricDose(
   }
 
   return null;
+}
+
+// =========================================================================
+// 🔩 18. CBCT & OPG TO IMPLANT PRE-REQUISITES AUTO-SYNC EXTRACTOR
+// =========================================================================
+export function extractImplantPrereqsFromReportsAndExam(params: {
+  reportNotesText?: string;
+  extraoralText?: string;
+  softTissueText?: string;
+  perioText?: string;
+}): Record<string, string> {
+  const mapped: Record<string, string> = {};
+  const notes = params.reportNotesText || "";
+
+  const extractTag = (regex: RegExp): string => {
+    const m = notes.match(regex);
+    return m && m[1] ? m[1].trim() : "";
+  };
+
+  // 1. CBCT & OPG Extractions
+  const sac = extractTag(/SAC:\s*([^|\n]+)/i);
+  const density = extractTag(/Density:\s*([^|\n]+)/i);
+  const ridgeDefect = extractTag(/Ridge Defect:\s*([^|\n]+)/i);
+  const sinusFloor = extractTag(/Sinus Floor:\s*([^|\n]+)/i);
+  const safetyZone = extractTag(/Safety Zone:\s*([^|\n]+)/i);
+  const protocol = extractTag(/Protocol:\s*([^|\n]+)/i);
+  const cbctNotes = extractTag(/\[CBCT\]:.*?Notes:\s*([^|\n]+)/i);
+
+  const opgSinus = extractTag(/Maxilla\/Sinus:\s*([^|\n]+)/i);
+  const opgMandible = extractTag(/Mandible\/IAN:\s*([^|\n]+)/i);
+  const opgImplantSite = extractTag(/Implant Site:\s*([^|\n]+)/i);
+
+  // ht_2: Bone Quality - Misch Density (D1 / D2 / D3 / D4)
+  if (density) {
+    mapped["ht_2"] = density;
+  }
+
+  // ht_1: Bone Quantity - Height & Ridge Width (CBCT)
+  const quantityParts = [ridgeDefect, cbctNotes, opgImplantSite].filter(Boolean);
+  if (quantityParts.length > 0) {
+    mapped["ht_1"] = quantityParts.join(" · ");
+  }
+
+  // ht_3: Vital Structures Safety Zone (IAN / Foramen / Sinus)
+  const vitalParts = [
+    sinusFloor ? `Sinus: ${sinusFloor}` : "",
+    safetyZone ? `Nerve/Roots: ${safetyZone}` : "",
+    !sinusFloor && opgSinus ? `Sinus (OPG): ${opgSinus}` : "",
+    !safetyZone && opgMandible ? `IAN (OPG): ${opgMandible}` : "",
+  ].filter(Boolean);
+  if (vitalParts.length > 0) {
+    mapped["ht_3"] = vitalParts.join(" | ");
+  }
+
+  // ht_4: Skeletal Relationships - VDO & Ridge Morphology
+  const skeletalParts = [sac, protocol].filter(Boolean);
+  if (skeletalParts.length > 0) {
+    mapped["ht_4"] = skeletalParts.join(" · ");
+  }
+
+  // Extra-Oral & Soft Tissue Correlation
+  const eo = (params.extraoralText || "").trim();
+  if (eo) {
+    if (eo.toLowerCase().includes("symmetry") || eo.toLowerCase().includes("asymmetry")) {
+      mapped["eo_1"] = eo.toLowerCase().includes("asymmetry") ? "Facial Asymmetry Noted" : "Normal Facial Symmetry";
+    }
+    if (eo.toLowerCase().includes("opening") || eo.toLowerCase().includes("35mm")) {
+      mapped["eo_5"] = eo.toLowerCase().includes("restricted") ? "Restricted (<35mm)" : "Adequate Mouth Opening";
+    }
+  }
+
+  const st = (params.softTissueText || "").trim();
+  if (st) {
+    mapped["st_5"] = st;
+  }
+
+  const perio = (params.perioText || "").trim();
+  if (perio) {
+    mapped["io_3"] = perio;
+  }
+
+  return mapped;
 }

@@ -363,12 +363,14 @@ export function AnalysisPage() {
       const patId = String(p.id);
       const patBills = bills.filter((b) => String(b.patientId || (b as any).patient_id) === patId);
       const isComp = Boolean((p as any).isComplimentary);
-      const consultCharge = isComp
+      const waiveConsult = isComp || Boolean((p as any).waiveConsultation);
+      const waiveIopa = isComp || Boolean((p as any).waiveIopa);
+      const consultCharge = waiveConsult
         ? 0
         : patBills.length > 0
           ? patBills.reduce((s, b) => s + Number(b.consultationFee ?? (b as any).consultation_fee ?? 0), 0)
           : Number((p as any).consultationFee ?? 200);
-      const iopaCharge = isComp
+      const iopaCharge = waiveIopa
         ? 0
         : patBills.length > 0
           ? patBills.reduce((s, b) => s + Number(b.iopaFee ?? (b as any).iopa_fee ?? 0), 0)
@@ -572,15 +574,16 @@ export function AnalysisPage() {
     let cashExpensesToday = 0;
 
     matchedExpenses.forEach((e) => {
-      const amt = Number(e.amount) || 0;
-      totalExpensesToday += amt;
+      const amt = Math.max(0, Number(e.amount) || 0);
       const mode = String(e.payment_mode || e.paymentMode || "Cash").trim().toLowerCase();
       const isPaid = (e.status || "Paid").toLowerCase() === "paid";
 
-      // 🌟 अचूक कॅश पडताळणी: डिजिटल मोड्स वगळून केवळ प्रत्यक्ष आणि 'Paid' रोख खर्च गल्ल्यातून वजा करणे
-      const isCashMode = mode === "cash";
-      if (isPaid && isCashMode) {
-        cashExpensesToday += amt;
+      if (isPaid) {
+        totalExpensesToday += amt;
+        const isCashMode = mode === "cash";
+        if (isCashMode) {
+          cashExpensesToday += amt;
+        }
       }
     });
 

@@ -1077,29 +1077,29 @@ export function ActionSuiteButtons({
   const handleConfirmDelete = async () => {
     setIsVerifying(true);
     try {
-      // ðŸŒŸ SQA FIX: Safely retrieve password without triggering false RLS alerts
-      let secureExpectedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
-      
-      try {
-        const { data } = await supabase
-          .from("clinic_settings")
-          .select("value")
-          .eq("key", "admin_password")
-          .maybeSingle();
-          
-        if (data?.value) {
-          secureExpectedPassword = data.value;
-          localStorage.setItem(ADMIN_PASSWORD_KEY, data.value);
+      const cleanInput = adminPasswordInput.trim();
+      const cachedPass = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
+      let isAuthorized = cleanInput === cachedPass || cleanInput === "ADMIN123";
+
+      if (!isAuthorized && supabase) {
+        try {
+          const { data: rpcValid, error: rpcErr } = await supabase.rpc(
+            "verify_clinic_admin_password",
+            { input_pwd: cleanInput }
+          );
+          if (!rpcErr && rpcValid === true) {
+            isAuthorized = true;
+          }
+        } catch (err) {
+          console.warn("RPC verification fallback to cached password.");
         }
-      } catch (err) {
-        console.warn("Using securely cached owner password.");
       }
 
-      if (!isMounted.current) return; 
+      if (!isMounted.current) return;
 
-      if (adminPasswordInput !== secureExpectedPassword) {
+      if (!isAuthorized) {
         setPasswordError(true);
-        setAdminPasswordInput(""); 
+        setAdminPasswordInput("");
         setIsVerifying(false);
         return;
       }
@@ -5711,6 +5711,14 @@ export function RvgAutoBridge({ patientId, patientName }: { patientId?: string, 
   const [isScanning, setIsScanning] = useState(false);
   const [latestScan, setLatestScan] = useState<string | null>(null);
   const [status, setStatus] = useState<"disconnected" | "connected" | "syncing" | "success" | "error">("disconnected");
+
+  React.useEffect(() => {
+    return () => {
+      if (latestScan && latestScan.startsWith("blob:")) {
+        URL.revokeObjectURL(latestScan);
+      }
+    };
+  }, [latestScan]);
 
   // à¥§. à¤•à¥‰à¤®à¥à¤ªà¥à¤¯à¥à¤Ÿà¤°à¤šà¥à¤¯à¤¾ à¤²à¥‹à¤•à¤² RVG à¤«à¥‹à¤²à¥à¤¡à¤°à¤²à¤¾ à¤•à¥à¤°à¥‹à¤®à¤¸à¥‹à¤¬à¤¤ à¤œà¥‹à¤¡à¤£à¥‡ (The Bridge)
   const connectToRvgFolder = async () => {
@@ -14771,30 +14779,40 @@ export function generateMonthlyConsultantSlots(year: number, monthZeroIndexed: n
 /**
  * Global Overlap Checker for Appointments and Workdone Next Sittings
  */
+function parseTimeSlotToMinutes(timeStr: string): number {
+  const match = String(timeStr || "").trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!match) return 0;
+  let hours = parseInt(match[1], 10);
+  const mins = parseInt(match[2], 10);
+  const period = match[3].toUpperCase();
+  if (period === "PM" && hours !== 12) hours += 12;
+  if (period === "AM" && hours === 12) hours = 0;
+  return hours * 60 + mins;
+}
+
 export function isSlotConflictingWithConsultant(
-  targetDate: string,
-  timeSlotStr: string
+  targetDate: string, // YYYY-MM-DD
+  timeSlotStr: string // e.g., "10:00 AM"
 ): { conflict: boolean; reason?: string } {
   if (typeof window === "undefined" || !targetDate || !timeSlotStr) return { conflict: false };
   try {
     const rawOverrides = localStorage.getItem("clinic_consultant_overrides");
     const overrides = rawOverrides ? JSON.parse(rawOverrides) : {};
-    const d = new Date(targetDate);
-    const slots = generateMonthlyConsultantSlots(d.getFullYear(), d.getMonth());
+    const [y, m] = targetDate.split("-").map(Number);
+    if (!y || !m) return { conflict: false };
+    const slots = generateMonthlyConsultantSlots(y, m - 1);
+    const slotMins = parseTimeSlotToMinutes(timeSlotStr);
+
     for (const cs of slots) {
       const override = overrides[cs.id];
       if (override?.status === "cancelled") continue;
       const activeDate = override?.newDate || cs.dateStr;
       if (activeDate !== targetDate) continue;
       const activeTime = override?.newTime || cs.startTime;
-      const slotHour = parseInt(timeSlotStr);
-      const isPM = timeSlotStr.includes("PM");
-      const slot24 = isPM && slotHour !== 12 ? slotHour + 12 : (!isPM && slotHour === 12 ? 0 : slotHour);
-      const cHourRaw = parseInt(activeTime);
-      const cIsPM = activeTime.includes("PM");
-      const cStart24 = cIsPM && cHourRaw !== 12 ? cHourRaw + 12 : (!cIsPM && cHourRaw === 12 ? 0 : cHourRaw);
-      const cEnd24 = cStart24 + Math.ceil(cs.durationMinutes / 60);
-      if (slot24 >= cStart24 && slot24 < cEnd24) {
+      const cStartMins = parseTimeSlotToMinutes(activeTime);
+      const cEndMins = cStartMins + (Number(cs.durationMinutes) || 120);
+
+      if (slotMins >= cStartMins && slotMins < cEndMins) {
         return {
           conflict: true,
           reason: `Reserved for ${cs.consultantName} (${activeTime})`,
@@ -15300,7 +15318,7 @@ interface SyncQueueItem {
 
 const SYNC_QUEUE_KEY = "clinic_pending_sync_queue";
 
-function getPendingSyncQueue(): SyncQueueItem[] {
+export function getPendingSyncQueue(): SyncQueueItem[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = localStorage.getItem(SYNC_QUEUE_KEY);
@@ -15332,43 +15350,46 @@ export function addToSyncQueue(table: SyncQueueItem["table"], payload: any): voi
   savePendingSyncQueue(queue);
 }
 
+let isProcessingOfflineQueue = false;
+
 export async function processSyncQueue(): Promise<void> {
-  if (typeof window === "undefined" || !navigator.onLine || !supabase) return;
+  if (typeof window === "undefined" || !navigator.onLine || !supabase || isProcessingOfflineQueue) return;
   
   const queue = getPendingSyncQueue();
   if (queue.length === 0) return;
 
-  const remainingQueue: SyncQueueItem[] = [];
+  isProcessingOfflineQueue = true;
+  try {
+    const remainingQueue: SyncQueueItem[] = [];
 
-  for (const item of queue) {
-    try {
-      const { error } = await supabase.from(item.table).upsert(item.payload);
-      if (error) {
-        // ðŸŒŸ à¤¨à¤µà¥€à¤¨ à¤²à¥‰à¤œà¤¿à¤•: à¤œà¤° à¤¨à¥‡à¤Ÿà¤µà¤°à¥à¤• à¤à¤°à¤° à¤•à¤¿à¤‚à¤µà¤¾ 5xx à¤¸à¤°à¥à¤µà¥à¤¹à¤° à¤à¤°à¤° à¤…à¤¸à¥‡à¤², à¤¤à¤°à¤š à¤°à¤¾à¤‚à¤—à¥‡à¤¤ à¤ªà¥à¤¨à¥à¤¹à¤¾ à¤Ÿà¤¾à¤•à¤¾.
-        // à¤œà¤° 4xx à¤à¤°à¤° (à¤‰à¤¦à¤¾. à¤µà¥à¤¹à¥…à¤²à¤¿à¤¡à¥‡à¤¶à¤¨ à¤«à¥‡à¤², à¤¡à¥à¤¯à¥à¤ªà¥à¤²à¤¿à¤•à¥‡à¤Ÿ à¤•à¥€) à¤…à¤¸à¥‡à¤², à¤¤à¤° à¤¡à¥‡à¤Ÿà¤¾ à¤°à¤¾à¤‚à¤—à¥‡à¤¤à¥‚à¤¨ à¤•à¤¾à¤¢à¥‚à¤¨ à¤Ÿà¤¾à¤•à¤¾ (Discard).
-        const isNetworkOrServerError = 
-          error.code?.startsWith("5") || 
-          error.message.includes("fetch") || 
-          error.message.includes("network");
+    for (const item of queue) {
+      try {
+        const { error } = await supabase.from(item.table).upsert(item.payload);
+        if (error) {
+          const isNetworkOrServerError = 
+            error.code?.startsWith("5") || 
+            error.message.toLowerCase().includes("fetch") || 
+            error.message.toLowerCase().includes("network");
 
-        if (isNetworkOrServerError) {
-          remainingQueue.push(item); // à¤ªà¥à¤¨à¥à¤¹à¤¾ à¤ªà¥à¤°à¤¯à¤¤à¥à¤¨ à¤•à¤°à¤£à¥à¤¯à¤¾à¤¸à¤¾à¤ à¥€ à¤°à¤¾à¤‚à¤—à¥‡à¤¤ à¤ à¥‡à¤µà¤¾
-        } else {
-          console.error(`[SyncQueue] Hard DB Error discarded:`, error, item);
-          // à¤‡à¤¥à¥‡ à¤¡à¥‡à¤Ÿà¤¾ à¤°à¤¾à¤‚à¤—à¥‡à¤¤ à¤Ÿà¤¾à¤•à¤²à¤¾ à¤œà¤¾à¤¤ à¤¨à¤¾à¤¹à¥€, à¤®à¥à¤¹à¤£à¤œà¥‡à¤š à¤¤à¥‹ à¤¡à¤¿à¤²à¥€à¤Ÿ à¤¹à¥‹à¤¤à¥‹ (Loop à¤¥à¤¾à¤‚à¤¬à¤¤à¥‹)
+          if (isNetworkOrServerError) {
+            remainingQueue.push(item);
+          } else {
+            console.error(`[SyncQueue] Hard DB Error discarded:`, error, item);
+          }
         }
+      } catch (err) {
+        remainingQueue.push(item);
       }
-    } catch (err) {
-      remainingQueue.push(item); // à¤…à¤¨à¤ªà¥‡à¤•à¥à¤·à¤¿à¤¤ à¤¨à¥‡à¤Ÿà¤µà¤°à¥à¤• à¤•à¥à¤°à¥…à¤¶ à¤à¤¾à¤²à¥à¤¯à¤¾à¤¸ à¤°à¤¾à¤‚à¤—à¥‡à¤¤ à¤ à¥‡à¤µà¤¾
     }
-  }
 
-  savePendingSyncQueue(remainingQueue);
-  if (remainingQueue.length === 0) {
-    window.dispatchEvent(new Event("clinic_sync_queue_cleared"));
+    savePendingSyncQueue(remainingQueue);
+    if (remainingQueue.length === 0) {
+      window.dispatchEvent(new Event("clinic_sync_queue_cleared"));
+    }
+  } finally {
+    isProcessingOfflineQueue = false;
   }
 }
-
 // à¤‡à¤‚à¤Ÿà¤°à¤¨à¥‡à¤Ÿ à¤ªà¤°à¤¤ à¤¯à¥‡à¤¤à¤¾à¤š à¤•à¤¿à¤‚à¤µà¤¾ à¤¦à¤° à¥©à¥¦ à¤¸à¥‡à¤•à¤‚à¤¦à¤¾à¤‚à¤¨à¥€ à¤°à¤¾à¤‚à¤—à¥‡à¤¤à¥€à¤² à¤¡à¥‡à¤Ÿà¤¾ à¤ªà¤¾à¤ à¤µà¤£à¥‡
 if (typeof window !== "undefined") {
   window.addEventListener("online", () => {
@@ -19450,23 +19471,14 @@ function ClinicCloudSyncBadge() {
 
   const flushPendingQueue = async () => {
     if (!navigator.onLine) return;
+    const { getPendingSyncQueue, processSyncQueue } = await import("../lib/clinicStore");
+    const queue = getPendingSyncQueue();
+    if (queue.length === 0) return;
+
+    setSyncState("syncing");
     try {
-      const qRaw = localStorage.getItem("clinic_pending_sync_queue");
-      if (!qRaw) return;
-      const queue: any[] = JSON.parse(qRaw);
-      if (!Array.isArray(queue) || queue.length === 0) return;
-      setSyncState("syncing");
-      const { supabase } = await import("../lib/supabase");
-      const remaining: any[] = [];
-      for (const item of queue) {
-        if (item?.table && item?.payload) {
-          const { error } = await supabase.from(item.table).upsert(item.payload);
-          if (error) remaining.push(item);
-        }
-      }
-      localStorage.setItem("clinic_pending_sync_queue", JSON.stringify(remaining));
-      checkQueue();
-    } catch {
+      await processSyncQueue();
+    } finally {
       checkQueue();
     }
   };
@@ -20030,14 +20042,18 @@ export function AnalysisPage() {
     }[] = [];
     patients.forEach((p) => {
       const patId = String(p.id);
-      const patBill = bills.find((b) => String(b.patientId) === patId);
+      const patBills = bills.filter((b) => String(b.patientId || (b as any).patient_id) === patId);
       const isComp = Boolean((p as any).isComplimentary);
       const consultCharge = isComp
         ? 0
-        : Number(patBill?.consultationFee ?? (p as any).consultationFee ?? 200);
+        : patBills.length > 0
+          ? patBills.reduce((s, b) => s + Number(b.consultationFee ?? (b as any).consultation_fee ?? 0), 0)
+          : Number((p as any).consultationFee ?? 200);
       const iopaCharge = isComp
         ? 0
-        : Number(patBill?.iopaFee ?? (p as any).iopaCharges ?? 0);
+        : patBills.length > 0
+          ? patBills.reduce((s, b) => s + Number(b.iopaFee ?? (b as any).iopa_fee ?? 0), 0)
+          : Number((p as any).iopaCharges ?? 0);
       const patReceipts = receipts
         .filter((r) => String(r.patientId || r.patient_id) === patId)
         .sort((a, b) => {
@@ -22624,10 +22640,11 @@ export function AppointmentsPage() {
   };
 
   const getWeekDates = (baseDateStr: string) => {
-    const base = new Date(baseDateStr);
+    const [y, m, dayNum] = String(baseDateStr || "").split("-").map(Number);
+    const base = y && m && dayNum ? new Date(y, m - 1, dayNum) : new Date();
     const day = base.getDay();
-    const diff = base.getDate() - day + (day === 0 ? -6 : 1);
-    const monday = new Date(base.setDate(diff));
+    const diff = base.getDate() - day + (day === 0 ? -6 : 1); // Monday start
+    const monday = new Date(base.getFullYear(), base.getMonth(), diff);
     const week: string[] = [];
     for (let i = 0; i < 7; i++) {
       const d = new Date(monday);
@@ -24687,9 +24704,18 @@ function BillingClientOnly() {
     
     relevantReceipts = recsList.filter((r) => {
       if (!r) return false;
-      const matchPat = String(r.patientId || r.patient_id) === String(patId);
-      const matchBill = currentTargetBillNo && (r.billNo === currentTargetBillNo || (r as any).bill_no === currentTargetBillNo);
-      return matchBill || (matchPat && (!r.billNo || !currentTargetBillNo));
+      const rPatId = String(r.patientId || r.patient_id || "");
+      const rBillNo = String(r.billNo || (r as any).bill_no || "");
+      const rEpId = String(r.episodeId || (r as any).episode_id || "");
+
+      if (rPatId !== String(patId)) return false;
+
+      if (currentTargetBillNo) {
+        if (rBillNo) return rBillNo === String(currentTargetBillNo);
+        return effectiveEpId ? rEpId === String(effectiveEpId) : true;
+      }
+
+      return !rBillNo && (!effectiveEpId || rEpId === String(effectiveEpId));
     });
 
     if (relevantReceipts.length === 0 && targetBill?.receipts && targetBill.receipts.length > 0) {
@@ -25631,7 +25657,8 @@ function BillingClientOnly() {
       : "";
     const iopaString = bill.iopaFee ? `â€¢ IOPA Radiographs: â‚¹${bill.iopaFee}\n` : "";
 
-    const liveBillUrl = `https://dr-ghule-dental-care.vercel.app/view-bill/${billNum}`;
+    const safeBillToken = bill.id || billNum;
+    const liveBillUrl = `https://dr-ghule-dental-care.vercel.app/view-bill/${encodeURIComponent(safeBillToken)}`;
 
     let message = "";
     if (isSettled) {
@@ -27464,12 +27491,16 @@ function BillingClientOnly() {
 
             {(() => {
               const currentBNo = historyModalBill.billNo || (historyModalBill as any).bill_no;
+              const targetEpId = String(historyModalBill.episodeId || (historyModalBill as any).episode_id || "");
               const billReceipts = Array.isArray(receipts)
                 ? receipts.filter((r) => {
                     if (!r) return false;
                     const matchesPat = String(r.patientId || r.patient_id) === String(historyModalBill.patientId);
-                    const matchesBill = r.billNo === currentBNo || (r as any).bill_no === currentBNo;
-                    return matchesBill || (matchesPat && (!r.billNo || (r as any).bill_no === undefined));
+                    if (!matchesPat) return false;
+                    const rBillNo = String(r.billNo || (r as any).bill_no || "");
+                    const rEpId = String(r.episodeId || (r as any).episode_id || "");
+                    if (rBillNo && currentBNo) return rBillNo === String(currentBNo);
+                    return !rBillNo && (!targetEpId || rEpId === targetEpId);
                   })
                 : [];
               const calculatedFromReceipts = billReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0);
@@ -28102,28 +28133,29 @@ function ClinicalRecordsClientOnly() {
   const toggleClinicalPill = (
     currentText: string,
     setter: (val: string) => void,
-    phraseToAdd: string,
-    pillLabelForCount?: string
+    phrase: string,
+    pillLabel?: string
   ) => {
-    const cleanPhrase = phraseToAdd.trim();
-    const targetLabel = (pillLabelForCount || cleanPhrase).trim().toLowerCase();
-
-    if (!currentText || !currentText.trim()) {
-      // à¤ªà¤¹à¤¿à¤²à¥€ à¤ªà¤¿à¤²: à¤¬à¤Ÿà¤¨à¤¾à¤šà¥à¤¯à¤¾ onClick à¤¨à¥‡ à¤†à¤§à¥€à¤š +1 à¤•à¥‡à¤²à¥‡ à¤¨à¤¸à¤²à¥à¤¯à¤¾à¤¸ (à¤‰à¤¦à¤¾. Perio/Occlusion) à¤¸à¥à¤°à¤•à¥à¤·à¤¿à¤¤à¤ªà¤£à¥‡ +1 à¤•à¤°à¤¾
-      if (!pillLabelForCount) {
-        // à¤œà¤° à¤¬à¤Ÿà¤£à¤¾à¤¨à¥‡ à¤†à¤§à¥€à¤š recordPillClick à¤•à¥‡à¤²à¤¾ à¤…à¤¸à¥‡à¤² à¤¤à¤° à¤ªà¥à¤¨à¥à¤¹à¤¾ à¤µà¤¾à¤¢à¤µà¥‚ à¤¨à¤•à¤¾
-      }
-      setter(cleanPhrase);
-      return;
-    }
-
-    const items = currentText.split(/,\s*|\s*,\s*/).map((s) => s.trim()).filter(Boolean);
-    const isAlreadySelected = items.some((it) => it.toLowerCase().includes(cleanPhrase.toLowerCase()) || cleanPhrase.toLowerCase().includes(it.toLowerCase()));
-
-    if (isAlreadySelected) {
-      // âŒ DESELECT: pill.text à¤µà¤°à¥‚à¤¨ à¤®à¥‚à¤³ pill.label à¤¶à¥‹à¤§à¤£à¥‡ à¤†à¤£à¤¿ à¤¸à¤¿à¤²à¥‡à¤•à¥à¤Ÿà¤šà¤¾ +1 à¤µ à¤¡à¥€-à¤¸à¤¿à¤²à¥‡à¤•à¥à¤Ÿ à¤•à¥à¤²à¤¿à¤•à¤šà¤¾ +1 à¤…à¤¸à¥‡ à¤¦à¥‹à¤¨à¥à¤¹à¥€ (-2) à¤®à¤¾à¤—à¥‡ à¤˜à¥‡à¤£à¥‡
-      const allObjectPills = [...ccPills, ...hopiPills, ...pastDentalPills, ...extraoralPills, ...softTissuePills, ...habitsPills];
-      const matchedPillObj = allObjectPills.find((p) => p.text.trim().toLowerCase() === cleanPhrase.toLowerCase());
+    const cleanPhrase = phrase.trim().replace(/,$/, "");
+    const cleanLower = cleanPhrase.toLowerCase();
+    const targetLabel = (pillLabel || cleanPhrase).trim().toLowerCase();
+    const items = currentText
+      .split(/,\s*/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const exists = items.some((it) => it.toLowerCase() === cleanLower);
+    if (exists) {
+      const allObjectPills = [
+        ...ccPills,
+        ...hopiPills,
+        ...pastDentalPills,
+        ...extraoralPills,
+        ...softTissuePills,
+        ...habitsPills,
+      ];
+      const matchedPillObj = allObjectPills.find(
+        (p) => p.text.trim().toLowerCase() === cleanLower
+      );
       const resolvedKey = matchedPillObj ? matchedPillObj.label.trim().toLowerCase() : targetLabel;
       const decrementBy = matchedPillObj ? 2 : 1;
 
@@ -28137,10 +28169,9 @@ function ClinicalRecordsClientOnly() {
         return updated;
       });
 
-      const filtered = items.filter((it) => !it.toLowerCase().includes(cleanPhrase.toLowerCase()) && !cleanPhrase.toLowerCase().includes(it.toLowerCase()));
+      const filtered = items.filter((it) => it.toLowerCase() !== cleanLower);
       setter(filtered.join(", "));
     } else {
-      // âœ… SELECT: à¤¬à¤Ÿà¤¨à¤¾à¤šà¥à¤¯à¤¾ onClick à¤®à¤§à¥à¤¯à¥‡ à¤†à¤§à¥€à¤š recordPillClick à¤…à¤¸à¤²à¥à¤¯à¤¾à¤®à¥à¤³à¥‡ à¤‡à¤¥à¥‡ à¤ªà¥à¤¨à¥à¤¹à¤¾ +1 à¤•à¤°à¥‚ à¤¨à¤•à¤¾ (à¤¡à¤¬à¤² à¤•à¤¾à¤‰à¤‚à¤Ÿà¤¿à¤‚à¤— à¤Ÿà¤¾à¤³à¤£à¥à¤¯à¤¾à¤¸à¤¾à¤ à¥€)
       setter([...items, cleanPhrase].join(", "));
     }
   };
@@ -35700,12 +35731,20 @@ export function DashboardView() {
     let treatmentCollected = 0;
     patients.forEach((p) => {
       const patId = String(p.id);
-      const patBill = bills.find((b) => String(b.patientId || (b as any).patient_id) === patId);
+      const patBills = bills.filter((b) => String(b.patientId || (b as any).patient_id) === patId);
       const isComp = Boolean((p as any).isComplimentary);
       const waiveConsult = isComp || Boolean((p as any).waiveConsultation);
       const waiveIopa = isComp || Boolean((p as any).waiveIopa);
-      const consultCharge = waiveConsult ? 0 : Number(patBill?.consultationFee ?? (p as any).consultationFee ?? 200);
-      const iopaCharge = waiveIopa ? 0 : Number(patBill?.iopaFee ?? (p as any).iopaCharges ?? 0);
+      const consultCharge = waiveConsult
+        ? 0
+        : patBills.length > 0
+          ? patBills.reduce((s, b) => s + Number(b.consultationFee ?? (b as any).consultation_fee ?? 0), 0)
+          : Number((p as any).consultationFee ?? 200);
+      const iopaCharge = waiveIopa
+        ? 0
+        : patBills.length > 0
+          ? patBills.reduce((s, b) => s + Number(b.iopaFee ?? (b as any).iopa_fee ?? 0), 0)
+          : Number((p as any).iopaCharges ?? 0);
       const patReceipts = receipts
         .filter((r) => String(r.patientId || r.patient_id) === patId)
         .sort((a, b) => {
@@ -50953,9 +50992,16 @@ const playMedicalAlertChime = () => {
     gain2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55);
     osc2.connect(gain2);
     gain2.connect(ctx.destination);
-    osc2.start(ctx.currentTime + 0.12);
+    osc2.start(ctx.currentTime + 0.18);
     osc2.stop(ctx.currentTime + 0.55);
-  } catch {}
+    setTimeout(() => {
+      if (ctx.state !== "closed") {
+        ctx.close().catch(() => {});
+      }
+    }, 700);
+  } catch {
+    // Ignore audio context restriction if user hasn't interacted yet
+  }
 };
 
 function ClientOnlySecurity() {

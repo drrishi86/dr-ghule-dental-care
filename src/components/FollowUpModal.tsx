@@ -199,21 +199,30 @@ export function FollowUpModal({
       // 🛡️ ATOMIC UPDATE FIX: Prevent Race Conditions & Data Loss.
       // Do NOT fetch and upsert the entire patient object. Update ONLY the required fields directly in Supabase.
       try {
+        const localPts = getLocalPatients();
+        const updatedPts = localPts.map((p) =>
+          String(p.id) === String(lockedPatient.id)
+            ? { ...p, followUpDate, followUpNotes: followUpNotes.trim(), followUpStatus: "Scheduled" }
+            : p
+        );
+        localStorage.setItem("clinic_patients_data", JSON.stringify(updatedPts));
+      } catch {}
+
+      try {
         const { error: updateError } = await supabase
-          .from('patients')
+          .from("patients")
           .update({
             follow_up_date: followUpDate,
             follow_up_notes: followUpNotes.trim(),
             follow_up_status: "Scheduled",
           })
-          .eq('id', lockedPatient.id);
+          .eq("id", lockedPatient.id);
 
         if (updateError) throw updateError;
+        await syncPatientsFromCloud();
       } catch (atomicErr) {
-        console.error("Atomic patient update failed:", atomicErr);
-        throw atomicErr;
+        console.warn("Offline follow-up patient sync queued locally:", atomicErr);
       }
-      await syncPatientsFromCloud(); // Let the master pull fresh data into cache instead of risky local merges
 
       if (onSaved) onSaved(newFollowUpAppt);
       alert(`Follow-up scheduled for ${lockedPatient.name} on ${followUpDate} (${followUpTimeSlot})!`);

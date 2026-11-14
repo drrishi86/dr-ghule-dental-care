@@ -914,8 +914,9 @@ export function MasterEntriesPage() {
     await saveProceduresList(updated);
   };
 
-  const handleDeleteProcedure = async (idx: number) => {
-    const updated = procedures.filter((_, i) => i !== idx);
+  const handleDeleteProcedure = async (targetName: string) => {
+    if (!confirm(`Delete "${targetName}" from Master Procedures?`)) return;
+    const updated = procedures.filter((p) => p.name !== targetName);
     await saveProceduresList(updated);
   };
 
@@ -3174,7 +3175,7 @@ export function MasterEntriesPage() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => handleDeleteProcedure(idx)}
+                                  onClick={() => handleDeleteProcedure(p.name)}
                                   className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer"
                                 >
                                   <Trash2 className="size-3.5" />
@@ -3346,33 +3347,37 @@ export function MasterEntriesPage() {
                 <tbody className="divide-y divide-slate-100 text-slate-700">
                   {medicines
                     .filter((m) => m.name.toLowerCase().includes(medSearch.toLowerCase()))
-                    .map((m, idx) => (
-                      <tr key={m.id || idx} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="px-4 py-2.5 font-bold text-slate-900">{m.name}</td>
-                        <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100 font-bold">{m.type}</span></td>
-                        <td className="px-4 py-2.5 font-mono text-slate-600">{m.freq || m.frequency}</td>
-                        <td className="px-4 py-2.5 text-slate-600">{m.duration}</td>
-                        <td className="px-4 py-2.5 text-slate-600">{m.timing}</td>
-                        <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => handleStartEditMedicine(idx)}
-                              className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 cursor-pointer"
-                            >
-                              <Edit2 className="size-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteMedicine(idx)}
-                              className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                    .map((m, idx) => {
+                      const realIdx = medicines.findIndex((orig) => orig.id === m.id && orig.name === m.name);
+                      const targetIdx = realIdx >= 0 ? realIdx : idx;
+                      return (
+                        <tr key={m.id || idx} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="px-4 py-2.5 font-bold text-slate-900">{m.name}</td>
+                          <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100 font-bold">{m.type}</span></td>
+                          <td className="px-4 py-2.5 font-mono text-slate-600">{m.freq || m.frequency}</td>
+                          <td className="px-4 py-2.5 text-slate-600">{m.duration}</td>
+                          <td className="px-4 py-2.5 text-slate-600">{m.timing}</td>
+                          <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditMedicine(targetIdx)}
+                                className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 cursor-pointer"
+                              >
+                                <Edit2 className="size-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteMedicine(targetIdx)}
+                                className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                 </tbody>
               </table>
             </div>

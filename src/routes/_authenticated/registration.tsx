@@ -92,6 +92,7 @@ export function RegistrationPage() {
   const [selfCheckins, setSelfCheckins] = useState<any[]>([]);
   const [loadingCheckins, setLoadingCheckins] = useState(false);
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
+  const [admittingCheckinId, setAdmittingCheckinId] = useState<string | null>(null);
 
   const [patientWeights, setPatientWeights] = useState<Record<string, string>>(() => {
     if (typeof window === "undefined") return {};
@@ -241,12 +242,8 @@ export function RegistrationPage() {
       } catch {}
     }
 
+    setAdmittingCheckinId(sc.id);
     setIsRegisterModalOpen(true);
-    supabase
-      .from("patient_self_checkins")
-      .update({ status: "admitted" })
-      .eq("id", sc.id)
-      .then(() => fetchSelfCheckins());
   };
 
   const handleDismissSelfCheckin = async (id: string) => {
@@ -336,6 +333,7 @@ export function RegistrationPage() {
 
   const openNewRegistration = () => {
     setEditingPatient(null);
+    setAdmittingCheckinId(null);
     setFirstName("");
     setLastName("");
     setMobile("");
@@ -413,16 +411,7 @@ export function RegistrationPage() {
   };
 
   const handleCreateEpisode = async () => {
-    const handleCreateEpisode = async (e: React.FormEvent) => {
-  e.preventDefault();
-  if (isSaving) return; // 🛡️ Prevents duplicate episode & double billing on rapid double-tap
-  setIsSaving(true);
-  try {
-    // ... तुमचा मूळ कोड ...
-  } finally {
-    setIsSaving(false);
-  }
-};
+    if (isSaving) return;
     if (!newEpisodePatient) {
       alert("कृपया रुग्ण निवडा.");
       return;
@@ -442,6 +431,7 @@ export function RegistrationPage() {
       if (!confirm(confirmMsg)) return;
     }
 
+    setIsSaving(true);
     const finalComplaint = newEpisodeComplaint.trim() || "Routine Visit / Follow-up";
     const epId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `00000000-0000-4000-8000-${Date.now().toString().slice(-12)}`;
     const treatCharge = epWaiveTreatment ? 0 : (Number(epTreatmentCharges) || 0);
@@ -588,6 +578,7 @@ export function RegistrationPage() {
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
 
     setIsNewEpisodeModalOpen(false);
+    setIsSaving(false);
     localStorage.setItem("clinic_auto_open_exam", "true");
     navigate({ to: "/clinical-records" });
     setTimeout(() => {
@@ -666,7 +657,7 @@ export function RegistrationPage() {
       const billNo = existingBillIdx >= 0 ? (billsList[existingBillIdx].billNo || generateBillNo()) : generateBillNo();
       const allPatientReceipts = updatedReceipts.filter((r) => r.patientId === patient.id);
       const totalPaid = allPatientReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
-      const totalCharges = Number((patient as any).totalCharges) || 200;
+      const totalCharges = Number((patient as any).totalCharges ?? 200);
       const outstanding = Math.max(0, totalCharges - totalPaid);
       const updatedBill: any = {
         billNo,
@@ -674,7 +665,7 @@ export function RegistrationPage() {
         patientName: patient.name,
         registrationId: (patient as any).reg_number || patient.registrationId,
         date: getClinicLocalDate(),
-        consultationFee: (patient as any).consultationFee || 200,
+        consultationFee: Number((patient as any).consultationFee ?? 200),
         iopaFee: (patient as any).iopaCharges || 0,
         treatmentsTotal: (patient as any).treatmentCharges || 0,
         discount: 0,
@@ -698,6 +689,7 @@ export function RegistrationPage() {
 
   // SAVE & LOCK SEQUENTIAL PATIENT
   const handleSavePatient = async (targetRoute: "exam" | "treatment_plan" | "none" = "none") => {
+    if (isSaving) return;
     if (!firstName.trim() || !lastName.trim()) {
       alert("कृपया रुग्णाचे पहिले नाव आणि आडनाव दोन्ही भरणे आवश्यक आहे.");
       return;
@@ -724,6 +716,22 @@ export function RegistrationPage() {
 
     const consultFee = waiveConsultation ? 0 : (Number(consultationFee) || 0);
     const iopaTotal = waiveIopa ? 0 : (Number(iopaCount) || 0) * getMasterIopaFee();
+
+    // 🚨 Duplicate Patient Guard: समान नाव आणि मोबाईल नंबर असलेला पेशंट आधीच असल्यास पूर्वसूचना देणे
+    if (!editingPatient) {
+      const fullNameClean = `${firstName.trim()} ${lastName.trim()}`.toLowerCase();
+      const duplicateMatch = patients.find(
+        (p) =>
+          (p.mobile || "").replace(/\D/g, "").slice(-10) === cleanMobile &&
+          (p.name || "").trim().toLowerCase() === fullNameClean
+      );
+      if (duplicateMatch) {
+        const proceedDup = confirm(
+          `लक्ष द्या! "${duplicateMatch.name}" (${duplicateMatch.registrationId}) या नावाचा आणि मोबाईल नंबरचा रुग्ण आधीच रजिस्टर आहे.\n\nजुनाच रुग्ण असल्यास 'Cancel' करून 'Returning Case / New Episode' वापरा.\nतरीही नवीन प्रोफाइल बनवायचे असल्यास 'OK' दाबा.`
+        );
+        if (!proceedDup) return;
+      }
+    }
 
     // 🚨 SafeGuard Warning: जर फी लागू असताना Collect Now अनचेक असेल
     if (!editingPatient && ((consultFee > 0 && !collectConsultationNow) || (iopaTotal > 0 && !collectIopaNow))) {
@@ -898,7 +906,7 @@ export function RegistrationPage() {
           totalAmount: totalCharges,
           paidAmount: initialPaidAmt,
           balanceDue: initialDueAmt,
-          status: initialDueAmt === 0 && totalCharges > 0 ? "Paid" : initialPaidAmt > 0 ? "Partial" : "Unpaid",
+          status: initialDueAmt === 0 ? "Paid" : initialPaidAmt > 0 ? "Partial" : "Unpaid",
           receipts: initialReceiptObj ? [initialReceiptObj] : [],
         };
 
@@ -974,6 +982,15 @@ export function RegistrationPage() {
     if (assignedEpId) {
       localStorage.setItem("clinic_active_episode_id", assignedEpId);
     }
+    if (admittingCheckinId) {
+      supabase
+        .from("patient_self_checkins")
+        .update({ status: "admitted" })
+        .eq("id", admittingCheckinId)
+        .then(() => fetchSelfCheckins());
+      setAdmittingCheckinId(null);
+    }
+
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
     window.dispatchEvent(new Event("clinic_patients_data_updated"));
     setIsRegisterModalOpen(false);
@@ -1306,13 +1323,13 @@ export function RegistrationPage() {
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loadingPatients ? (
                 <tr>
-                  <td colSpan={4} className="px-4 py-12 text-center text-slate-400 font-medium">
+                  <td colSpan={5} className="px-4 py-12 text-center text-slate-400 font-medium">
                     Syncing patient directory from cloud...
                   </td>
                 </tr>
               ) : filteredPatients.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-4 py-12 text-center text-slate-400 font-medium">
+                  <td colSpan={5} className="px-4 py-12 text-center text-slate-400 font-medium">
                     No registered patients found. Click &quot;Register New Patient&quot; above to create one.
                   </td>
                 </tr>
@@ -1325,9 +1342,9 @@ export function RegistrationPage() {
                       year: "numeric",
                     })
                     : "—";
-                  const totalChargesNum = Number((p as any).totalCharges || 200);
-                  const totalPaidNum = Number((p as any).totalPaid || 0);
-                  const outstandingNum = Number((p as any).outstandingBalance || 0);
+                  const totalChargesNum = Number((p as any).totalCharges ?? 200);
+                  const totalPaidNum = Number((p as any).totalPaid ?? 0);
+                  const outstandingNum = Number((p as any).outstandingBalance ?? 0);
                   const rawDocName = (p as any).doctorName || "";
                   const hasReferrer = Boolean(rawDocName.trim());
                   const refRole = (p as any).referredBy || "Referrer";
@@ -2220,24 +2237,39 @@ export function RegistrationPage() {
               >
                 Cancel
               </button>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 {(() => {
                   const isRegBlocked = !editingPatient && (Number(consultationFee) || 0) > 0 && !collectConsultationNow && !waiveConsultation;
                   return (
-                    <button
-                      type="button"
-                      onClick={() => handleSavePatient("exam")}
-                      disabled={isRegBlocked || isSaving}
-                      className={`rounded-xl px-5 py-2.5 text-xs font-extrabold text-white shadow-md transition flex items-center gap-2 ${
-                        isRegBlocked || isSaving
-                          ? "bg-slate-300 text-slate-500 cursor-not-allowed shadow-none"
-                          : "bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-blue-500/20 cursor-pointer"
-                      }`}
-                      title={isRegBlocked ? "पुढे जाण्यासाठी Consult Fee चे 'Collect Now' किंवा 'Waive' निवडा" : "Save & Proceed"}
-                    >
-                      {isSaving ? <Loader2 className="size-4 animate-spin" /> : <Stethoscope className="size-4" />}
-                      <span>{isSaving ? "Saving Patient..." : "Save & Proceed to Clinical Exam →"}</span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleSavePatient("none")}
+                        disabled={isRegBlocked || isSaving}
+                        className={`rounded-xl px-4 py-2.5 text-xs font-extrabold border transition flex items-center gap-1.5 ${
+                          isRegBlocked || isSaving
+                            ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed"
+                            : "bg-slate-800 hover:bg-slate-900 text-white border-slate-900 shadow-xs cursor-pointer"
+                        }`}
+                        title={isRegBlocked ? "सेव्ह करण्यासाठी Consult Fee चे 'Collect Now' किंवा 'Waive' निवडा" : "Save Patient Profile Only"}
+                      >
+                        <span>{isSaving ? "Saving..." : editingPatient ? "Update Profile ✓" : "Save Only"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSavePatient("exam")}
+                        disabled={isRegBlocked || isSaving}
+                        className={`rounded-xl px-5 py-2.5 text-xs font-extrabold text-white shadow-md transition flex items-center gap-2 ${
+                          isRegBlocked || isSaving
+                            ? "bg-slate-300 text-slate-500 cursor-not-allowed shadow-none"
+                            : "bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-blue-500/20 cursor-pointer"
+                        }`}
+                        title={isRegBlocked ? "पुढे जाण्यासाठी Consult Fee चे 'Collect Now' किंवा 'Waive' निवडा" : "Save & Proceed"}
+                      >
+                        {isSaving ? <Loader2 className="size-4 animate-spin" /> : <Stethoscope className="size-4" />}
+                        <span>{isSaving ? "Saving Patient..." : "Save & Proceed to Clinical Exam →"}</span>
+                      </button>
+                    </>
                   );
                 })()}
               </div>
@@ -2347,12 +2379,12 @@ export function RegistrationPage() {
                 </div>
               )}
               <div className="border-t border-slate-200 pt-3 space-y-1.5 bg-slate-50 p-3 rounded-xl">
-                <p><span className="text-slate-500">Consultation Fee:</span> ₹{(viewingPatient as any).consultationFee || 200}</p>
-                <p><span className="text-slate-500">IOPA Charges ({(viewingPatient as any).iopaCount || 0} units):</span> ₹{(viewingPatient as any).iopaCharges || 0}</p>
-                <p><span className="text-slate-500">Final Treatment Charges:</span> <strong className="text-emerald-600 font-mono">₹{(viewingPatient as any).treatmentCharges || 0}</strong></p>
-                <p className="font-bold pt-1 border-t border-slate-200"><span className="text-slate-500">Total Bill:</span> <span className="font-mono">₹{(viewingPatient as any).totalCharges || 200}</span></p>
-                <p className="font-bold text-emerald-600"><span className="text-slate-500">Amount Paid:</span> <span className="font-mono">₹{(viewingPatient as any).totalPaid || 0}</span></p>
-                <p className="font-bold text-red-600"><span className="text-slate-500">Outstanding Due:</span> <span className="font-mono">₹{viewingPatient.outstandingBalance || 0}</span></p>
+                <p><span className="text-slate-500">Consultation Fee:</span> ₹{Number((viewingPatient as any).consultationFee ?? 200)}</p>
+                <p><span className="text-slate-500">IOPA Charges ({(viewingPatient as any).iopaCount || 0} units):</span> ₹{Number((viewingPatient as any).iopaCharges ?? 0)}</p>
+                <p><span className="text-slate-500">Final Treatment Charges:</span> <strong className="text-emerald-600 font-mono">₹{Number((viewingPatient as any).treatmentCharges ?? 0)}</strong></p>
+                <p className="font-bold pt-1 border-t border-slate-200"><span className="text-slate-500">Total Bill:</span> <span className="font-mono">₹{Number((viewingPatient as any).totalCharges ?? 200)}</span></p>
+                <p className="font-bold text-emerald-600"><span className="text-slate-500">Amount Paid:</span> <span className="font-mono">₹{Number((viewingPatient as any).totalPaid ?? 0)}</span></p>
+                <p className="font-bold text-red-600"><span className="text-slate-500">Outstanding Due:</span> <span className="font-mono">₹{Number(viewingPatient.outstandingBalance ?? 0)}</span></p>
               </div>
             </div>
             <div className="flex justify-end pt-2">
@@ -2403,11 +2435,11 @@ export function RegistrationPage() {
               <div className="grid grid-cols-2 gap-2 pt-2 border-t border-blue-200/60 font-mono text-[11px]">
                 <div>
                   <span className="text-slate-500 text-[10px] block">Total Bill:</span>
-                  <span className="font-bold text-slate-800">₹{Number((passbookPatientPreview as any).totalCharges || 200)}</span>
+                  <span className="font-bold text-slate-800">₹{Number((passbookPatientPreview as any).totalCharges ?? 200)}</span>
                 </div>
                 <div>
                   <span className="text-slate-500 text-[10px] block">Paid:</span>
-                  <span className="font-bold text-emerald-600">₹{Number((passbookPatientPreview as any).totalPaid || 0)}</span>
+                  <span className="font-bold text-emerald-600">₹{Number((passbookPatientPreview as any).totalPaid ?? 0)}</span>
                 </div>
               </div>
               <div className="pt-1 text-[10.5px] text-slate-600">
@@ -2508,9 +2540,9 @@ export function RegistrationPage() {
                   <div className="border border-slate-200 p-3 rounded-xl space-y-1">
                     <span className="font-bold text-slate-700 block text-[10.5px]">Admission Financials:</span>
                     <div className="flex justify-between items-center text-[11px]">
-                      <span>Consultation Fee: ₹{(activePatientForRegSlip as any).consultationFee || 200}</span>
-                      <span>Paid: ₹{(activePatientForRegSlip as any).totalPaid || 0}</span>
-                      <span className="font-bold text-rose-600">Due: ₹{activePatientForRegSlip.outstandingBalance || 0}</span>
+                      <span>Consultation Fee: ₹{Number((activePatientForRegSlip as any).consultationFee ?? 200)}</span>
+                      <span>Paid: ₹{Number((activePatientForRegSlip as any).totalPaid ?? 0)}</span>
+                      <span className="font-bold text-rose-600">Due: ₹{Number(activePatientForRegSlip.outstandingBalance ?? 0)}</span>
                     </div>
                   </div>
 

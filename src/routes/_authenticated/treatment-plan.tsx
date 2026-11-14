@@ -130,6 +130,8 @@ export interface LocalProcedureRow {
   procedure: string;
   cost: number;
   findingSummary?: string;
+  provisionalDiagnosis?: string;
+  alternatives?: { procedure: string; defaultCost: number; category: string }[];
 }
 
 export interface LocalTreatmentPlanRecord {
@@ -497,48 +499,88 @@ function TreatmentPlanClientOnly() {
 
   const populateRowsFromOdontogram = (patientId: string) => {
     let activeOdontData: Record<string, any> = {};
+    let holisticCtx: any = {};
 
     try {
       const draftRaw = localStorage.getItem("clinic_pending_odontogram_treatment_draft");
       if (draftRaw) {
         const draft = JSON.parse(draftRaw);
-        if (String(draft.patientId) === String(patientId) && draft.teethData) {
-          activeOdontData = draft.teethData;
+        if (String(draft.patientId) === String(patientId)) {
+          if (draft.teethData) activeOdontData = draft.teethData;
+          holisticCtx = draft;
         }
       }
     } catch (e) {
       console.error("Draft read error:", e);
     }
 
-    if (Object.keys(activeOdontData).length === 0) {
-      try {
-        const rawRecs = localStorage.getItem("clinic_clinical_records_data");
-        if (rawRecs) {
-          const recs = JSON.parse(rawRecs);
-          const pRec = recs.find((r: any) => String(r.patientId) === String(patientId));
-          if (pRec && pRec.odontogramData) {
+    try {
+      const rawRecs = localStorage.getItem("clinic_clinical_records_data");
+      if (rawRecs) {
+        const recs = JSON.parse(rawRecs);
+        const pRec = recs.find((r: any) => String(r.patientId) === String(patientId));
+        if (pRec) {
+          if (Object.keys(activeOdontData).length === 0 && pRec.odontogramData) {
             activeOdontData = pRec.odontogramData;
           }
+          holisticCtx = {
+            chiefComplaint: holisticCtx.chiefComplaint || pRec.chiefComplaint || "",
+            hopi: holisticCtx.hopi || pRec.historyOfPresentIllness || "",
+            extraoral: holisticCtx.extraoral || pRec.extraoralExamination || "",
+            softTissue: holisticCtx.softTissue || pRec.softTissueExamination || "",
+            periodontalNotes: holisticCtx.periodontalNotes || pRec.periodontalStatus || "",
+            periodontalChartData: holisticCtx.periodontalChartData || pRec.periodontalChartData || {},
+          };
         }
-      } catch (e) {
-        console.error("Clinical record read error:", e);
       }
+    } catch (e) {
+      console.error("Clinical record read error:", e);
     }
 
-    const chartedKeys = Object.keys(activeOdontData)
-      .filter((k) => activeOdontData[k]?.selected)
-      .sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
+    let latestIopaText = "";
+    try {
+      const rawReps = localStorage.getItem("clinic_reports_data");
+      if (rawReps) {
+        const reps = JSON.parse(rawReps);
+        if (Array.isArray(reps)) {
+          latestIopaText = reps
+            .filter((r: any) => String(r.patientId) === String(patientId))
+            .map((r: any) => r.notes || "")
+            .join("\n");
+        }
+      }
+    } catch {}
+
+    const perioChartMap = holisticCtx.periodontalChartData || {};
+    const allToothKeys = new Set<string>([
+      ...Object.keys(activeOdontData).filter((k) => activeOdontData[k]?.selected),
+      ...Object.keys(perioChartMap).filter((k) => {
+        const d = perioChartMap[k];
+        const maxPd = Array.isArray(d?.pd) ? Math.max(0, ...d.pd.map((v: any) => Number(v) || 0)) : 0;
+        return maxPd >= 4 || d?.mobility || d?.furcation;
+      }),
+    ]);
+
+    const chartedKeys = Array.from(allToothKeys).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
 
     if (chartedKeys.length > 0) {
       const generatedRows: LocalProcedureRow[] = [];
 
       chartedKeys.forEach((toothStr, idx) => {
-        const toothFinding = activeOdontData[toothStr] || {};
-        // 🧠 कॉल क्लिनिकल डिसिजन इंजिन
-        const resolved = resolveClinicalTreatmentOptions(toothStr, toothFinding, proceduresMaster);
+        const toothFinding = activeOdontData[toothStr] || { selected: true };
+        const resolved = resolveClinicalTreatmentOptions(toothStr, toothFinding, proceduresMaster, {
+          chiefComplaint: holisticCtx.chiefComplaint,
+          hopi: holisticCtx.hopi,
+          extraoral: holisticCtx.extraoral,
+          softTissue: holisticCtx.softTissue,
+          periodontalStatus: holisticCtx.periodontalNotes,
+          perioChartTooth: perioChartMap[toothStr],
+          iopaText: latestIopaText,
+        });
 
-        // 🌟 SQA FIX: 100% Strict Live Master Matching for Exact Procedure Cost
-        const matchedProc = proceduresMaster.find(m => (m.name || "").trim().toLowerCase() === (resolved.primary.procedure || "").trim().toLowerCase());
+        const matchedProc = proceduresMaster.find(
+          (m) => (m.name || "").trim().toLowerCase() === (resolved.primary.procedure || "").trim().toLowerCase()
+        );
         const liveCost = matchedProc ? matchedProc.cost : resolved.primary.defaultCost;
 
         const summaryText = `${toothFinding.notes || ""} ${Array.isArray(toothFinding.cariousSurfaces) ? toothFinding.cariousSurfaces.join(",") : ""} ${toothFinding.tender ? "Tender" : ""}`.trim();
@@ -549,6 +591,8 @@ function TreatmentPlanClientOnly() {
           procedure: resolved.primary.procedure,
           cost: liveCost,
           findingSummary: summaryText || resolved.primary.procedure,
+          provisionalDiagnosis: resolved.provisionalDiagnosis,
+          alternatives: resolved.alternatives,
         });
       });
 
@@ -1151,8 +1195,8 @@ function TreatmentPlanClientOnly() {
       
       const updatedPatients = patients.map((p) => {
         if (String(p.id) === String(patId)) {
-          const consult = (p as any).isComplimentary || (p as any).waiveConsultation ? 0 : (Number((p as any).consultationFee) || 200);
-          const iopa = (p as any).waiveIopa ? 0 : (Number((p as any).iopaCharges) || 0);
+          const consult = (p as any).isComplimentary || (p as any).waiveConsultation ? 0 : Number((p as any).consultationFee ?? 200);
+          const iopa = (p as any).waiveIopa ? 0 : Number((p as any).iopaCharges ?? 0);
           // 🛡️ SQA FINANCIAL LEDGER SYNC FIX: Sum other episodes' treatment plans so multi-episode historical charges are never wiped out
           const otherPlansCost = treatmentPlans
             .filter((tp) => String(tp.patientId) === String(patId) && tp.id !== planId && (currentEpisodeId ? tp.episodeId !== currentEpisodeId : true))
@@ -1761,6 +1805,33 @@ function TreatmentPlanClientOnly() {
                                   </span>
                                 )}
                               </div>
+                              {(row.provisionalDiagnosis || (row.alternatives && row.alternatives.length > 0)) && (
+                                <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[10px]">
+                                  {row.provisionalDiagnosis && (
+                                    <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-900 border border-indigo-200 font-bold">
+                                      🩺 {row.provisionalDiagnosis}
+                                    </span>
+                                  )}
+                                  {row.alternatives &&
+                                    row.alternatives.map((alt) => {
+                                      const matchedAlt = proceduresMaster.find(
+                                        (m) => m.name.trim().toLowerCase() === alt.procedure.trim().toLowerCase()
+                                      );
+                                      const altCost = matchedAlt ? matchedAlt.cost : alt.defaultCost;
+                                      return (
+                                        <button
+                                          key={alt.procedure}
+                                          type="button"
+                                          onClick={() => handleProcedureSelect(row.id, { name: alt.procedure, cost: altCost })}
+                                          className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-blue-900 border border-slate-200 font-semibold cursor-pointer transition"
+                                          title="Click to switch to this alternative option"
+                                        >
+                                          ⇄ {alt.procedure} (₹{altCost})
+                                        </button>
+                                      );
+                                    })}
+                                </div>
+                              )}
 
                               {/* Predictive Multi-Word Search Dropdown */}
                               {activeDropdownRowId === row.id && (
@@ -2372,6 +2443,7 @@ function TreatmentPlanClientOnly() {
                 handleToothNoChange(toothModalTargetRowId, teethStr);
               }
             }
+            setToothModalTargetRowId(null);
           }}
         />
       )}

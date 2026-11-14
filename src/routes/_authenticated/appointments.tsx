@@ -758,6 +758,16 @@ export function AppointmentsPage() {
 
   const todayStrIso = getClinicLocalDate();
 
+  const [completedRecallIds, setCompletedRecallIds] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem("clinic_completed_recalls");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
   const harvestedRecalls: AutomatedRecallRecord[] = useMemo(() => {
     const list: AutomatedRecallRecord[] = [];
     const seen = new Set<string>();
@@ -852,8 +862,13 @@ export function AppointmentsPage() {
       console.error(e);
     }
 
-    return list.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-  }, [appointments, patients, todayStrIso]);
+    return list
+      .map((item) => ({
+        ...item,
+        status: (completedRecallIds.includes(item.id) ? "Completed" : "Pending") as "Completed" | "Pending",
+      }))
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  }, [appointments, patients, todayStrIso, completedRecallIds]);
 
   const dueTodayRecalls = useMemo(() => {
     return harvestedRecalls.filter((r) => r.dueDate === todayStrIso && r.status === "Pending");
@@ -890,16 +905,27 @@ export function AppointmentsPage() {
   };
 
   const handleToggleRecallStatus = async (r: AutomatedRecallRecord) => {
-    const newStatus = r.status === "Completed" ? "Pending" : "Completed";
+    const isMarkingCompleted = r.status !== "Completed";
+    const updatedCompletedIds = isMarkingCompleted
+      ? Array.from(new Set([...completedRecallIds, r.id]))
+      : completedRecallIds.filter((id) => id !== r.id);
+    setCompletedRecallIds(updatedCompletedIds);
+    try {
+      localStorage.setItem("clinic_completed_recalls", JSON.stringify(updatedCompletedIds));
+    } catch {}
+
     const appTarget = appointments.find((a) => a.id === r.id);
     if (appTarget) {
-      const updated: any = { ...appTarget, status: newStatus };
+      const updated: AppointmentItem = {
+        ...appTarget,
+        status: isMarkingCompleted ? "Completed" : "Scheduled",
+      };
       const updatedApps = appointments.map((a) => (a.id === r.id ? updated : a));
       setAppointments(updatedApps);
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("clinic_appointments_changed"));
       }
-      upsertAppointmentToCloud(updated).catch((e) => console.error(e));
+      upsertAppointmentToCloud(updated as any).catch((e) => console.error(e));
     }
   };
 
@@ -1321,7 +1347,7 @@ export function AppointmentsPage() {
                                   </span>
                                 </div>
                                 <div className="text-[9px] font-mono font-bold text-purple-700">
-                                  {cs.startTime} ({cs.durationMinutes} mins)
+                                  {(consultantOverrides[cs.id] as any)?.newTime || cs.startTime} ({cs.durationMinutes} mins)
                                 </div>
                                 <div className="text-[8px] text-purple-800 font-semibold truncate">
                                   {cs.specialty}

@@ -543,28 +543,29 @@ function ClinicalRecordsClientOnly() {
   const toggleClinicalPill = (
     currentText: string,
     setter: (val: string) => void,
-    phraseToAdd: string,
-    pillLabelForCount?: string
+    phrase: string,
+    pillLabel?: string
   ) => {
-    const cleanPhrase = phraseToAdd.trim();
-    const targetLabel = (pillLabelForCount || cleanPhrase).trim().toLowerCase();
-
-    if (!currentText || !currentText.trim()) {
-      // à¤ªà¤¹à¤¿à¤²à¥€ à¤ªà¤¿à¤²: à¤¬à¤Ÿà¤¨à¤¾à¤šà¥à¤¯à¤¾ onClick à¤¨à¥‡ à¤†à¤§à¥€à¤š +1 à¤•à¥‡à¤²à¥‡ à¤¨à¤¸à¤²à¥à¤¯à¤¾à¤¸ (à¤‰à¤¦à¤¾. Perio/Occlusion) à¤¸à¥à¤°à¤•à¥à¤·à¤¿à¤¤à¤ªà¤£à¥‡ +1 à¤•à¤°à¤¾
-      if (!pillLabelForCount) {
-        // à¤œà¤° à¤¬à¤Ÿà¤£à¤¾à¤¨à¥‡ à¤†à¤§à¥€à¤š recordPillClick à¤•à¥‡à¤²à¤¾ à¤…à¤¸à¥‡à¤² à¤¤à¤° à¤ªà¥à¤¨à¥à¤¹à¤¾ à¤µà¤¾à¤¢à¤µà¥‚ à¤¨à¤•à¤¾
-      }
-      setter(cleanPhrase);
-      return;
-    }
-
-    const items = currentText.split(/,\s*|\s*,\s*/).map((s) => s.trim()).filter(Boolean);
-    const isAlreadySelected = items.some((it) => it.toLowerCase().includes(cleanPhrase.toLowerCase()) || cleanPhrase.toLowerCase().includes(it.toLowerCase()));
-
-    if (isAlreadySelected) {
-      // âŒ DESELECT: pill.text à¤µà¤°à¥‚à¤¨ à¤®à¥‚à¤³ pill.label à¤¶à¥‹à¤§à¤£à¥‡ à¤†à¤£à¤¿ à¤¸à¤¿à¤²à¥‡à¤•à¥à¤Ÿà¤šà¤¾ +1 à¤µ à¤¡à¥€-à¤¸à¤¿à¤²à¥‡à¤•à¥à¤Ÿ à¤•à¥à¤²à¤¿à¤•à¤šà¤¾ +1 à¤…à¤¸à¥‡ à¤¦à¥‹à¤¨à¥à¤¹à¥€ (-2) à¤®à¤¾à¤—à¥‡ à¤˜à¥‡à¤£à¥‡
-      const allObjectPills = [...ccPills, ...hopiPills, ...pastDentalPills, ...extraoralPills, ...softTissuePills, ...habitsPills];
-      const matchedPillObj = allObjectPills.find((p) => p.text.trim().toLowerCase() === cleanPhrase.toLowerCase());
+    const cleanPhrase = phrase.trim().replace(/,$/, "");
+    const cleanLower = cleanPhrase.toLowerCase();
+    const targetLabel = (pillLabel || cleanPhrase).trim().toLowerCase();
+    const items = currentText
+      .split(/,\s*/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const exists = items.some((it) => it.toLowerCase() === cleanLower);
+    if (exists) {
+      const allObjectPills = [
+        ...ccPills,
+        ...hopiPills,
+        ...pastDentalPills,
+        ...extraoralPills,
+        ...softTissuePills,
+        ...habitsPills,
+      ];
+      const matchedPillObj = allObjectPills.find(
+        (p) => p.text.trim().toLowerCase() === cleanLower
+      );
       const resolvedKey = matchedPillObj ? matchedPillObj.label.trim().toLowerCase() : targetLabel;
       const decrementBy = matchedPillObj ? 2 : 1;
 
@@ -578,10 +579,9 @@ function ClinicalRecordsClientOnly() {
         return updated;
       });
 
-      const filtered = items.filter((it) => !it.toLowerCase().includes(cleanPhrase.toLowerCase()) && !cleanPhrase.toLowerCase().includes(it.toLowerCase()));
+      const filtered = items.filter((it) => it.toLowerCase() !== cleanLower);
       setter(filtered.join(", "));
     } else {
-      // âœ… SELECT: à¤¬à¤Ÿà¤¨à¤¾à¤šà¥à¤¯à¤¾ onClick à¤®à¤§à¥à¤¯à¥‡ à¤†à¤§à¥€à¤š recordPillClick à¤…à¤¸à¤²à¥à¤¯à¤¾à¤®à¥à¤³à¥‡ à¤‡à¤¥à¥‡ à¤ªà¥à¤¨à¥à¤¹à¤¾ +1 à¤•à¤°à¥‚ à¤¨à¤•à¤¾ (à¤¡à¤¬à¤² à¤•à¤¾à¤‰à¤‚à¤Ÿà¤¿à¤‚à¤— à¤Ÿà¤¾à¤³à¤£à¥à¤¯à¤¾à¤¸à¤¾à¤ à¥€)
       setter([...items, cleanPhrase].join(", "));
     }
   };
@@ -8141,12 +8141,20 @@ export function DashboardView() {
     let treatmentCollected = 0;
     patients.forEach((p) => {
       const patId = String(p.id);
-      const patBill = bills.find((b) => String(b.patientId || (b as any).patient_id) === patId);
+      const patBills = bills.filter((b) => String(b.patientId || (b as any).patient_id) === patId);
       const isComp = Boolean((p as any).isComplimentary);
       const waiveConsult = isComp || Boolean((p as any).waiveConsultation);
       const waiveIopa = isComp || Boolean((p as any).waiveIopa);
-      const consultCharge = waiveConsult ? 0 : Number(patBill?.consultationFee ?? (p as any).consultationFee ?? 200);
-      const iopaCharge = waiveIopa ? 0 : Number(patBill?.iopaFee ?? (p as any).iopaCharges ?? 0);
+      const consultCharge = waiveConsult
+        ? 0
+        : patBills.length > 0
+          ? patBills.reduce((s, b) => s + Number(b.consultationFee ?? (b as any).consultation_fee ?? 0), 0)
+          : Number((p as any).consultationFee ?? 200);
+      const iopaCharge = waiveIopa
+        ? 0
+        : patBills.length > 0
+          ? patBills.reduce((s, b) => s + Number(b.iopaFee ?? (b as any).iopa_fee ?? 0), 0)
+          : Number((p as any).iopaCharges ?? 0);
       const patReceipts = receipts
         .filter((r) => String(r.patientId || r.patient_id) === patId)
         .sort((a, b) => {
@@ -17981,9 +17989,16 @@ const playMedicalAlertChime = () => {
     gain2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55);
     osc2.connect(gain2);
     gain2.connect(ctx.destination);
-    osc2.start(ctx.currentTime + 0.12);
+    osc2.start(ctx.currentTime + 0.18);
     osc2.stop(ctx.currentTime + 0.55);
-  } catch {}
+    setTimeout(() => {
+      if (ctx.state !== "closed") {
+        ctx.close().catch(() => {});
+      }
+    }, 700);
+  } catch {
+    // Ignore audio context restriction if user hasn't interacted yet
+  }
 };
 
 function ClientOnlySecurity() {

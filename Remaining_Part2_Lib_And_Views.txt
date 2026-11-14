@@ -1781,23 +1781,14 @@ function ClinicCloudSyncBadge() {
 
   const flushPendingQueue = async () => {
     if (!navigator.onLine) return;
+    const { getPendingSyncQueue, processSyncQueue } = await import("../lib/clinicStore");
+    const queue = getPendingSyncQueue();
+    if (queue.length === 0) return;
+
+    setSyncState("syncing");
     try {
-      const qRaw = localStorage.getItem("clinic_pending_sync_queue");
-      if (!qRaw) return;
-      const queue: any[] = JSON.parse(qRaw);
-      if (!Array.isArray(queue) || queue.length === 0) return;
-      setSyncState("syncing");
-      const { supabase } = await import("../lib/supabase");
-      const remaining: any[] = [];
-      for (const item of queue) {
-        if (item?.table && item?.payload) {
-          const { error } = await supabase.from(item.table).upsert(item.payload);
-          if (error) remaining.push(item);
-        }
-      }
-      localStorage.setItem("clinic_pending_sync_queue", JSON.stringify(remaining));
-      checkQueue();
-    } catch {
+      await processSyncQueue();
+    } finally {
       checkQueue();
     }
   };

@@ -4,13 +4,14 @@ import { Activity, AlertTriangle, Droplet, ChevronDown, ChevronUp, Sparkles, Rot
 interface PerioChartProps {
   chartData: Record<string, any>;
   setChartData: (data: Record<string, any>) => void;
+  onSyncNotes?: (compiledPerioSummary: string) => void;
 }
 
 const MAXILLARY_TEETH = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28];
 const MANDIBULAR_TEETH = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
 const MOLAR_TEETH = [18, 17, 16, 26, 27, 28, 48, 47, 46, 36, 37, 38];
 
-export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartProps) {
+export function PeriodontalChartWidget({ chartData, setChartData, onSyncNotes }: PerioChartProps) {
   const [activeArch, setActiveArch] = useState<"none" | "maxillary" | "mandibular">("none");
 
   // AAP / EFP Clinical Summary Statistics
@@ -19,19 +20,41 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
     let bopCount = 0;
     let stage1_2Count = 0; // 4-5mm (Mild-Moderate)
     let stage3_4Count = 0; // >=6mm (Severe)
+    const severeTeeth: string[] = [];
+    const moderateTeeth: string[] = [];
+    const bopTeeth: string[] = [];
+    const mobileTeeth: string[] = [];
+    const furcationTeeth: string[] = [];
 
-    Object.entries(chartData || {}).forEach(([_, data]: [string, any]) => {
+    Object.entries(chartData || {}).forEach(([toothNo, data]: [string, any]) => {
       if (!data) return;
       const pds = Array.isArray(data.pd) ? data.pd.map((v: any) => Number(v) || 0) : [];
       const maxPd = Math.max(0, ...pds);
       const hasData = maxPd > 0 || data.bop || data.mobility || data.furcation || Number(data.recession) > 0;
       if (hasData) chartedCount++;
-      if (data.bop) bopCount++;
-      if (maxPd >= 6) stage3_4Count++;
-      else if (maxPd >= 4) stage1_2Count++;
+      if (data.bop) {
+        bopCount++;
+        bopTeeth.push(`#${toothNo}`);
+      }
+      if (maxPd >= 6) {
+        stage3_4Count++;
+        severeTeeth.push(`#${toothNo} (${maxPd}mm)`);
+      } else if (maxPd >= 4) {
+        stage1_2Count++;
+        moderateTeeth.push(`#${toothNo} (${maxPd}mm)`);
+      }
+      if (data.mobility) mobileTeeth.push(`#${toothNo} (Gr ${data.mobility})`);
+      if (data.furcation) furcationTeeth.push(`#${toothNo} (Cl ${data.furcation})`);
     });
 
-    return { chartedCount, bopCount, stage1_2Count, stage3_4Count };
+    const parts: string[] = [];
+    if (severeTeeth.length > 0) parts.push(`AAP Stage III/IV Severe Pockets: ${severeTeeth.join(", ")}`);
+    if (moderateTeeth.length > 0) parts.push(`AAP Stage I/II Moderate Pockets: ${moderateTeeth.join(", ")}`);
+    if (bopTeeth.length > 0) parts.push(`BOP(+): ${bopTeeth.join(", ")}`);
+    if (mobileTeeth.length > 0) parts.push(`Mobility: ${mobileTeeth.join(", ")}`);
+    if (furcationTeeth.length > 0) parts.push(`Furcation: ${furcationTeeth.join(", ")}`);
+
+    return { chartedCount, bopCount, stage1_2Count, stage3_4Count, compiledText: parts.join(" | ") };
   }, [chartData]);
 
   const handleUpdate = (tooth: number, field: string, value: any) => {
@@ -402,23 +425,35 @@ export function PeriodontalChartWidget({ chartData, setChartData }: PerioChartPr
 
       {/* Live AAP Diagnostic Summary Strip */}
       {summaryStats.chartedCount > 0 && (
-        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 text-[11px]">
-          <span className="font-bold text-slate-500 uppercase text-[10px]">AAP / EFP Summary:</span>
-          {summaryStats.stage3_4Count > 0 && (
-            <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 font-bold flex items-center gap-1">
-              <AlertTriangle className="size-3 text-rose-600" />
-              Severe Pockets (≥6mm): {summaryStats.stage3_4Count} Teeth
-            </span>
-          )}
-          {summaryStats.stage1_2Count > 0 && (
-            <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-bold">
-              Moderate Pockets (4-5mm): {summaryStats.stage1_2Count} Teeth
-            </span>
-          )}
-          {summaryStats.bopCount > 0 && (
-            <span className="px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200 font-bold">
-              BOP Positive: {summaryStats.bopCount} Teeth
-            </span>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-100 text-[11px]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-bold text-slate-500 uppercase text-[10px]">AAP / EFP Summary:</span>
+            {summaryStats.stage3_4Count > 0 && (
+              <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 font-bold flex items-center gap-1">
+                <AlertTriangle className="size-3 text-rose-600" />
+                Severe Pockets (≥6mm): {summaryStats.stage3_4Count} Teeth
+              </span>
+            )}
+            {summaryStats.stage1_2Count > 0 && (
+              <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-bold">
+                Moderate Pockets (4-5mm): {summaryStats.stage1_2Count} Teeth
+              </span>
+            )}
+            {summaryStats.bopCount > 0 && (
+              <span className="px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200 font-bold">
+                BOP Positive: {summaryStats.bopCount} Teeth
+              </span>
+            )}
+          </div>
+          {onSyncNotes && summaryStats.compiledText && (
+            <button
+              type="button"
+              onClick={() => onSyncNotes(summaryStats.compiledText)}
+              className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-[10px] shadow-2xs cursor-pointer transition flex items-center gap-1"
+            >
+              <Sparkles className="size-3" />
+              <span>⚡ Sync Chart to Perio Notes</span>
+            </button>
           )}
         </div>
       )}

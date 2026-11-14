@@ -224,14 +224,14 @@ export function ConsultantPayoutsManager() {
                       setPayouts((prev) => prev.map((item) => item.id === p.id ? { ...item, isPaid: true } : item));
                       try {
                         const uniqueSettleId = `settle_${p.doctorName.replace(/\s+/g, "_").toLowerCase()}_${Date.now()}`;
-                        await supabase.from("consultant_payouts").insert({
+                        await supabase.from("consultant_payouts").upsert({
                           id: uniqueSettleId,
                           consultant_name: p.doctorName,
                           total_treatment_fee: p.totalGenerated,
                           consultant_fee: p.doctorShare,
                           clinic_retained_amount: p.clinicShare,
                           payment_status: "settled",
-                          settlement_date: getClinicLocalDate(),
+                          settled_date: getClinicLocalDate(),
                           updated_at: new Date().toISOString(),
                         });
                         window.dispatchEvent(new Event("clinic_expenses_changed"));

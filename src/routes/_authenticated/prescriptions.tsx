@@ -230,6 +230,7 @@ export function PrescriptionsPage() {
   const [prescriptions, setPrescriptions] = useState<PrescriptionRecord[]>([]);
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isSavingRx, setIsSavingRx] = useState(false);
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
   const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
   const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
@@ -406,6 +407,7 @@ export function PrescriptionsPage() {
       localStorage.setItem("clinic_active_patient_id", rx.patientId);
     }
     setItems(rx.items || []);
+    setSelectedItemIndices([]);
     setSpecialInstructions(rx.instructions || "");
 
     if ((rx as any).recallPeriod) {
@@ -486,6 +488,7 @@ export function PrescriptionsPage() {
     }
     setEditingPrescriptionId(null);
     setItems([]);
+    setSelectedItemIndices([]);
     setSpecialInstructions("");
     setRecallPeriodPreset("1 week");
     setSpecificRecallDate("");
@@ -665,7 +668,11 @@ export function PrescriptionsPage() {
     const medHistoryLower = activePatientMedicalHistory.join(" ").toLowerCase();
     const combinedPatientProfile = `${currentMedsLower} ${medHistoryLower}`;
 
-    const prescribedNames = items.map((it) => (it.medicineName || "").toLowerCase());
+    const builderMedLower = (selectedMed?.name || medSearch || "").trim().toLowerCase();
+    const prescribedNames = [
+      ...items.map((it) => (it.medicineName || "").toLowerCase()),
+      ...(builderMedLower ? [builderMedLower] : []),
+    ];
 
     // 🌟 Identify Prescribed Drug Classes from Master Formulary
     const hasPenicillin = prescribedNames.some(n => n.includes("amoxicillin") || n.includes("augmentin") || n.includes("clavam") || n.includes("novamox") || n.includes("ampicillin") || n.includes("moxikind"));
@@ -856,7 +863,7 @@ export function PrescriptionsPage() {
     }
 
     return alerts;
-  }, [activePatientMedicalHistory, patientCurrentMedications, items]);
+  }, [activePatientMedicalHistory, patientCurrentMedications, items, selectedMed, medSearch]);
 
   const handleAutoCalculateDoseLegacy = (baseDoseString: string, weightKg: string | number) => {
     const wt = Number(weightKg);
@@ -1173,10 +1180,15 @@ export function PrescriptionsPage() {
 
   const handleRemoveMedicineItem = (idx: number) => {
     if (editingItemIdx === idx) resetMedBuilder();
+    else if (editingItemIdx !== null && idx < editingItemIdx) setEditingItemIdx(editingItemIdx - 1);
+    setSelectedItemIndices((prev) =>
+      prev.filter((i) => i !== idx).map((i) => (i > idx ? i - 1 : i))
+    );
     setItems(items.filter((_, i) => i !== idx));
   };
 
   const handleSavePrescription = async (proceedToTreatmentPlan: boolean = false) => {
+    if (isSavingRx) return;
     const patId = selectedPatientId || (patients.length > 0 ? patients[0].id : "");
     const pat = patients.find((p) => String(p.id) === String(patId));
     if (!patId) {
@@ -1187,6 +1199,7 @@ export function PrescriptionsPage() {
       alert("Please prescribe at least one medication.");
       return;
     }
+    setIsSavingRx(true);
 
     const calculatedRecall = calculateTargetRecallDate();
     const rxId = editingPrescriptionId || `rx_${Date.now()}`;
@@ -1262,6 +1275,7 @@ export function PrescriptionsPage() {
     if (typeof window !== "undefined") {
       localStorage.setItem("clinic_active_patient_id", patId);
     }
+    setIsSavingRx(false);
     setIsModalOpen(false);
     if (proceedToTreatmentPlan) {
       if (typeof window !== "undefined") {
@@ -1476,7 +1490,7 @@ export function PrescriptionsPage() {
     if (!safeSearchTerm) return true;
     const pat = patients.find((p) => String(p.id) === String(rx.patientId));
     const patName = pat?.name || rx.patientName || "";
-    const regId = pat?.registrationId || "";
+    const regId = pat?.registrationId || rx.registrationId || "";
     const epId = rx.episodeId || "";
     const medsText = rx.items?.map((i) => i.medicineName).join(" ").toLowerCase() || "";
     return (
@@ -2541,81 +2555,80 @@ export function PrescriptionsPage() {
                 </div>
 
                 {/* 🌟 1-CLICK QUICK ADVICE ADD (ADD, EDIT, DELETE WITH X ICON, SELECT/DESELECT) */}
-                <div className="pt-2 border-t border-slate-200/80 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                      <Zap className="size-3.5 text-amber-500" />
-                      1-Click Quick Advice Add
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const newAdvice = prompt("Enter new Advice / Instruction preset:");
-                        if (newAdvice && newAdvice.trim()) {
-                          const clean = newAdvice.trim();
-                          try {
-                            const raw = localStorage.getItem("clinic_quick_advice_presets");
-                            const list = raw ? JSON.parse(raw) : [];
-                            if (!list.includes(clean)) {
-                              const updated = [...list, clean];
-                              localStorage.setItem("clinic_quick_advice_presets", JSON.stringify(updated));
-                              window.dispatchEvent(new Event("storage"));
-                            }
-                          } catch {}
-                        }
-                      }}
-                      className="text-[10px] font-bold text-indigo-700 bg-white border border-indigo-200 px-2 py-0.5 rounded-lg hover:bg-indigo-50 cursor-pointer shadow-2xs"
-                    >
-                      + Add Advice Preset
-                    </button>
-                  </div>
-                  
-                  {/* Dynamic Interactive Pills with 1-Click Select/Deselect and Confirm Delete */}
-                  {(() => {
-                    const defaultAdviceList = [
-                      "Soft & cool diet for 3 days",
-                      "Warm saline rinses after 24 hrs (3-4 times daily)",
-                      "Do not spit, rinse vigorously or use straw",
-                      "Take all medicines strictly after food",
-                      "Ice pack application externally (10 mins on / 5 mins off)",
-                      "Avoid hot, spicy, hard foods and direct biting",
-                      "Do not touch extraction/surgical site with tongue or finger",
-                      "Rinse mouth gently with Chlorhexidine mouthwash after 30 mins of brushing",
-                      "Drink plenty of water & stay well hydrated",
-                      "Complete the full antibiotic course without skipping",
-                      "Avoid tobacco, smoking, and betel nut completely",
-                      "In case of unexpected bleeding or swelling, contact clinic immediately",
-                    ];
-                    let activeAdviceList = defaultAdviceList;
+                {(() => {
+                  const defaultAdviceList = [
+                    "Soft & cool diet for 3 days",
+                    "Warm saline rinses after 24 hrs (3-4 times daily)",
+                    "Do not spit, rinse vigorously or use straw",
+                    "Take all medicines strictly after food",
+                    "Ice pack application externally (10 mins on / 5 mins off)",
+                    "Avoid hot, spicy, hard foods and direct biting",
+                    "Do not touch extraction/surgical site with tongue or finger",
+                    "Rinse mouth gently with Chlorhexidine mouthwash after 30 mins of brushing",
+                    "Drink plenty of water & stay well hydrated",
+                    "Complete the full antibiotic course without skipping",
+                    "Avoid tobacco, smoking, and betel nut completely",
+                    "In case of unexpected bleeding or swelling, contact clinic immediately",
+                  ];
+                  let activeAdviceList = defaultAdviceList;
+                  try {
+                    const raw = localStorage.getItem("clinic_quick_advice_presets");
+                    if (raw) {
+                      const parsed = JSON.parse(raw);
+                      if (Array.isArray(parsed) && parsed.length > 0) activeAdviceList = parsed;
+                    }
+                  } catch {}
+
+                  const toggleAdviceItem = (tip: string) => {
+                    if (!specialInstructions.trim()) {
+                      setSpecialInstructions(tip);
+                      return;
+                    }
+                    const parts = specialInstructions.split(", ").map(s => s.trim()).filter(Boolean);
+                    if (parts.includes(tip)) {
+                      setSpecialInstructions(parts.filter(p => p !== tip).join(", "));
+                    } else {
+                      setSpecialInstructions([...parts, tip].join(", "));
+                    }
+                  };
+
+                  const handleDeleteAdvice = (tip: string) => {
+                    if (!confirm(`Are you sure you want to delete the advice preset "${tip}"?`)) return;
+                    const updated = activeAdviceList.filter(item => item !== tip);
                     try {
-                      const raw = localStorage.getItem("clinic_quick_advice_presets");
-                      if (raw) {
-                        const parsed = JSON.parse(raw);
-                        if (Array.isArray(parsed) && parsed.length > 0) activeAdviceList = parsed;
-                      }
+                      localStorage.setItem("clinic_quick_advice_presets", JSON.stringify(updated));
+                      setSpecialInstructions((prev) => prev.split(", ").map(s => s.trim()).filter(p => p && p !== tip).join(", "));
+                      setMasterSavedFeedback((v) => !v);
                     } catch {}
+                  };
 
-                    const toggleAdviceItem = (tip: string) => {
-                      if (!specialInstructions.trim()) {
-                        setSpecialInstructions(tip);
-                        return;
-                      }
-                      const parts = specialInstructions.split(", ").map(s => s.trim()).filter(Boolean);
-                      if (parts.includes(tip)) {
-                        setSpecialInstructions(parts.filter(p => p !== tip).join(", "));
-                      } else {
-                        setSpecialInstructions([...parts, tip].join(", "));
-                      }
-                    };
-
-                    const handleDeleteAdvice = (tip: string) => {
-                      if (!confirm(`Are you sure you want to delete the advice preset "${tip}"?`)) return;
-                      const updated = activeAdviceList.filter(item => item !== tip);
-                      try {
-                        localStorage.setItem("clinic_quick_advice_presets", JSON.stringify(updated));
-                        window.dispatchEvent(new Event("storage"));
-                      } catch {}
-                    };
+                  return (
+                    <div className="pt-2 border-t border-slate-200/80 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                          <Zap className="size-3.5 text-amber-500" />
+                          1-Click Quick Advice Add
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const newAdvice = prompt("Enter new Advice / Instruction preset:");
+                            if (newAdvice && newAdvice.trim()) {
+                              const clean = newAdvice.trim();
+                              try {
+                                if (!activeAdviceList.includes(clean)) {
+                                  const updated = [...activeAdviceList, clean];
+                                  localStorage.setItem("clinic_quick_advice_presets", JSON.stringify(updated));
+                                  toggleAdviceItem(clean);
+                                }
+                              } catch {}
+                            }
+                          }}
+                          className="text-[10px] font-bold text-indigo-700 bg-white border border-indigo-200 px-2 py-0.5 rounded-lg hover:bg-indigo-50 cursor-pointer shadow-2xs"
+                        >
+                          + Add Advice Preset
+                        </button>
+                      </div>
 
                     return (
                       <div className="flex flex-wrap gap-1.5">
@@ -2655,9 +2668,9 @@ export function PrescriptionsPage() {
                           );
                         })}
                       </div>
-                    );
-                  })()}
-                </div>
+                    </div>
+                  );
+                })()}
 
               </div>
             </div>

@@ -64,6 +64,7 @@ import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 import { ModblOdontogramView } from "@/components/ModblOdontogramView";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { PeriodontalChartWidget } from "@/components/PeriodontalChartWidget";
+import { synthesizeHolisticClinicalDiagnosis, evaluateBloodReportSafety, extractImplantPrereqsFromReportsAndExam } from "@/lib/clinicalDecisionRules";
 
 export const Route = createFileRoute("/_authenticated/clinical-records")({
   component: ClinicalRecordsWrapper,
@@ -341,6 +342,7 @@ function ClinicalRecordsClientOnly() {
   const [records, setRecords] = useState<ClinicalRecord[]>([]);
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isSavingExam, setIsSavingExam] = useState(false);
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
   const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
   const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
@@ -653,6 +655,20 @@ function ClinicalRecordsClientOnly() {
       localStorage.setItem("clinic_active_patient_id", patId);
       window.dispatchEvent(new Event("clinic_active_patient_changed"));
     }
+    if (patId) {
+      const safeEps = Array.isArray(episodes) ? episodes : [];
+      const patEps = safeEps.filter((e) => String(e.patientId) === String(patId));
+      const activeEp =
+        patEps.find((e) => e.status === "Active") ||
+        (patEps.length > 0
+          ? [...patEps].sort((a, b) => new Date(b.startDate || 0).getTime() - new Date(a.startDate || 0).getTime())[0]
+          : null);
+      setCurrentEpisodeId(activeEp ? activeEp.id : null);
+      setActiveEpisodeId(activeEp ? activeEp.id : null);
+    } else {
+      setCurrentEpisodeId(null);
+      setActiveEpisodeId(null);
+    }
   };
 
   // मेडिकल हिस्ट्री, डायग्नोसिस व टूथ कंडिशन्स हँडलर्स
@@ -844,6 +860,8 @@ function ClinicalRecordsClientOnly() {
 
   const handleToggleSurface = (t: number, surface: string) => {
     const tStr = String(t);
+    setActiveTooth(t);
+    setActiveTooth(t);
     // 🛡️ SQA RACE CONDITION FIX: Strict functional state update to prevent stale closures when rapidly tapping surfaces
     setOdontogramData((prev) => {
       const existingEntry = prev[tStr] || {};
@@ -900,7 +918,50 @@ function ClinicalRecordsClientOnly() {
     setIopaTeeth(combined);
   };
 
-  // इम्प्लांट चेकलिस्ट हँडलर्स
+  // इम्प्लांट चेकलिस्ट हँडलर्स (CBCT / OPG / Exam मधून थेट ऑटो-सिंकसह)
+  const handleAutoSyncImplantChecklistFromCbct = (overwriteExisting: boolean = false) => {
+    let patReportNotes = "";
+    try {
+      const rawReps = localStorage.getItem("clinic_reports_data");
+      if (rawReps && selectedPatientId) {
+        const reps = JSON.parse(rawReps);
+        if (Array.isArray(reps)) {
+          patReportNotes = reps
+            .filter((r: any) => String(r.patientId) === String(selectedPatientId))
+            .map((r: any) => r.notes || "")
+            .join("\n");
+        }
+      }
+    } catch {}
+
+    const extracted = extractImplantPrereqsFromReportsAndExam({
+      reportNotesText: patReportNotes,
+      extraoralText: extraoralExam,
+      softTissueText: softTissueNotes,
+      perioText: periodontalNotes,
+    });
+
+    if (Object.keys(extracted).length === 0) return false;
+
+    setImplantChecklist((prev) =>
+      prev.map((item) => {
+        let matchedVal = extracted[item.id];
+        if (!matchedVal) {
+          const lbl = item.label.toLowerCase();
+          if (lbl.includes("misch") || lbl.includes("bone quality")) matchedVal = extracted["ht_2"];
+          else if (lbl.includes("bone quantity") || lbl.includes("ridge width")) matchedVal = extracted["ht_1"];
+          else if (lbl.includes("vital structures") || lbl.includes("safety zone")) matchedVal = extracted["ht_3"];
+          else if (lbl.includes("skeletal") || lbl.includes("ridge morphology")) matchedVal = extracted["ht_4"];
+        }
+        if (matchedVal && (overwriteExisting || !item.value.trim())) {
+          return { ...item, checked: true, value: matchedVal };
+        }
+        return item;
+      })
+    );
+    return true;
+  };
+
   const handleToggleChecklistItem = (id: string) => {
     setImplantChecklist(implantChecklist.map((item) => item.id === id ? { ...item, checked: !item.checked } : item));
   };
@@ -963,6 +1024,89 @@ function ClinicalRecordsClientOnly() {
         updated_at: new Date().toISOString(),
       });
     } catch (e) { }
+  };
+
+  // 🌟 AUTO-SYNC CBCT, OPG & CLINICAL EXAM FINDINGS INTO IMPLANT PRE-REQUISITES CHECKLIST
+  const handleSyncImplantChecklistFromCbctAndExam = (silent: boolean = false) => {
+    let cbctAndOpgNotes = "";
+    try {
+      const rawReps = localStorage.getItem("clinic_reports_data") || localStorage.getItem("clinic_reports");
+      if (rawReps && selectedPatientId) {
+        const reps = JSON.parse(rawReps);
+        if (Array.isArray(reps)) {
+          cbctAndOpgNotes = reps
+            .filter((r: any) => String(r.patientId) === String(selectedPatientId))
+            .map((r: any) => r.notes || "")
+            .join("\n");
+        }
+      }
+    } catch {}
+
+    const extractTag = (regex: RegExp): string => {
+      const m = cbctAndOpgNotes.match(regex);
+      return m && m[1] ? m[1].trim() : "";
+    };
+
+    const densityVal = extractTag(/Density:\s*([^|\n]+)/i);
+    const ridgeDefectVal = extractTag(/Ridge Defect:\s*([^|\n]+)/i);
+    const sinusFloorVal = extractTag(/Sinus Floor:\s*([^|\n]+)/i);
+    const safetyZoneVal = extractTag(/Safety Zone:\s*([^|\n]+)/i);
+    const sacVal = extractTag(/SAC:\s*([^|\n]+)/i);
+    const protocolVal = extractTag(/Protocol:\s*([^|\n]+)/i);
+    const cbctCustomNotes = extractTag(/[CBCT]:.*?Notes:\s*([^|\n]+)/i);
+    const opgMaxillaSinus = extractTag(/Maxilla\/Sinus:\s*([^|\n]+)/i);
+    const opgMandibleIan = extractTag(/Mandible\/IAN:\s*([^|\n]+)/i);
+    const opgImplantSite = extractTag(/Implant Site:\s*([^|\n]+)/i);
+
+    const quantityParts = [ridgeDefectVal, opgImplantSite, cbctCustomNotes].filter(Boolean).join(" · ");
+    const vitalParts = [sinusFloorVal, safetyZoneVal, opgMaxillaSinus, opgMandibleIan].filter(Boolean).join(" · ");
+    const skeletalParts = [sacVal, protocolVal].filter(Boolean).join(" · ");
+
+    let syncedCount = 0;
+    setImplantChecklist((prev) =>
+      prev.map((item) => {
+        const lbl = item.label.toLowerCase();
+        let newVal = item.value;
+
+        // 1. Hard Tissue - Bone Quantity (Height & Ridge Width)
+        if ((item.id === "ht_1" || lbl.includes("bone quantity") || lbl.includes("ridge width")) && quantityParts) {
+          newVal = quantityParts;
+        }
+        // 2. Hard Tissue - Bone Quality (Misch Density D1-D4)
+        else if ((item.id === "ht_2" || lbl.includes("bone quality") || lbl.includes("misch density")) && densityVal) {
+          newVal = densityVal;
+        }
+        // 3. Hard Tissue - Vital Structures (IAN / Foramen / Sinus)
+        else if ((item.id === "ht_3" || lbl.includes("vital structures") || lbl.includes("sinus")) && vitalParts) {
+          newVal = vitalParts;
+        }
+        // 4. Hard Tissue - Skeletal Relationships & Protocol
+        else if ((item.id === "ht_4" || lbl.includes("skeletal") || lbl.includes("ridge morphology")) && skeletalParts) {
+          newVal = skeletalParts;
+        }
+        // 5. Extra-Oral & Soft Tissue Cross-Sync from current Exam
+        else if ((item.id === "eo_1" || lbl.includes("facial symmetry")) && !newVal && extraoralExam) {
+          if (extraoralExam.toLowerCase().includes("symmetry")) newVal = extraoralExam;
+        } else if ((item.id === "eo_5" || lbl.includes("mouth opening")) && !newVal && extraoralExam.toLowerCase().includes("opening")) {
+          newVal = extraoralExam;
+        } else if ((item.id === "eo_6" || lbl.includes("parafunctional") || lbl.includes("habits")) && !newVal && habitsNotes) {
+          newVal = habitsNotes;
+        } else if ((item.id === "st_5" || lbl.includes("mucosal pathology")) && !newVal && softTissueNotes) {
+          newVal = softTissueNotes;
+        }
+
+        if (newVal && newVal !== item.value) {
+          syncedCount++;
+          return { ...item, checked: true, value: newVal };
+        }
+        return item;
+      })
+    );
+
+    if (!silent && syncedCount === 0) {
+      alert("या रुग्णासाठी अद्याप कोणताही CBCT किंवा OPG रिपोर्ट आढळला नाही.");
+    }
+    return syncedCount > 0;
   };
 
   // डेटा फेच व क्लाउड सिंक - आधी लोकल डेटा नंतर क्लाउड
@@ -1264,6 +1408,7 @@ function ClinicalRecordsClientOnly() {
 
   // सेव्ह हँडलर
   const handleSaveClinicalRecord = async (targetDestination: "none" | "reports" | "treatment_plan" = "none") => {
+    if (isSavingExam) return;
     if (!selectedPatientId) {
       alert("कृपया आधी रुग्ण निवडा.");
       return;
@@ -1281,6 +1426,7 @@ function ClinicalRecordsClientOnly() {
       return;
     }
 
+    setIsSavingExam(true);
     const allOrthoFindings = [
       ...orthodonticFindings,
       ...(otherOrthoFinding.trim() ? [otherOrthoFinding.trim()] : []),
@@ -1418,6 +1564,8 @@ function ClinicalRecordsClientOnly() {
       }
     } catch (e) {
       console.error("Cloud clinical record sync failed", e);
+    } finally {
+      setIsSavingExam(false);
     }
 
     if (targetDestination === "reports") {
@@ -1437,6 +1585,15 @@ function ClinicalRecordsClientOnly() {
           patientId: selectedPatientId,
           timestamp: Date.now(),
           teethData: odontogramData || {},
+          chiefComplaint: chiefComplaint.trim(),
+          hopi: historyOfPresentIllness.trim(),
+          extraoral: extraoralExam.trim(),
+          softTissue: softTissueNotes.trim(),
+          habits: habitsNotes.trim(),
+          periodontalNotes: periodontalNotes.trim(),
+          periodontalChartData: periodontalChartData || {},
+          maxillaState: maxillaArchState,
+          mandibleState: mandibleArchState,
         };
         localStorage.setItem("clinic_pending_odontogram_treatment_draft", JSON.stringify(odontDraftPayload));
       } catch (e) {
@@ -1672,8 +1829,22 @@ function ClinicalRecordsClientOnly() {
         });
       }
     });
+    try {
+      const rawReps = localStorage.getItem("clinic_reports_data");
+      if (rawReps && selectedPatientId) {
+        const reps = JSON.parse(rawReps);
+        if (Array.isArray(reps)) {
+          const patRepNotes = reps
+            .filter((r: any) => String(r.patientId) === String(selectedPatientId))
+            .map((r: any) => r.notes || "")
+            .join("\n");
+          const bloodAlerts = evaluateBloodReportSafety(patRepNotes);
+          alerts.push(...bloodAlerts);
+        }
+      }
+    } catch {}
     return alerts;
-  }, [selectedMedicalHistory]);
+  }, [selectedMedicalHistory, selectedPatientId]);
 
   const safeSearchTerm = ledgerSearch.toLowerCase().trim();
   const filteredRecords = records.filter((r) => {
@@ -1969,7 +2140,10 @@ function ClinicalRecordsClientOnly() {
               </button>
               <button
                 type="button"
-                onClick={() => setExamActiveTab("implant")}
+                onClick={() => {
+                  setExamActiveTab("implant");
+                  handleAutoSyncImplantChecklistFromCbct(false);
+                }}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${
                   examActiveTab === "implant"
                     ? "bg-sky-600 text-white shadow-xs"
@@ -3616,9 +3790,25 @@ function ClinicalRecordsClientOnly() {
                           Concise diagnostic matrix: Extra-Oral Aesthetics, Intra-Oral Space, Soft Tissue Biotype, and Hard Tissue Bone.
                         </p>
                       </div>
-                      <span className="text-xs font-bold text-sky-800 bg-sky-100 px-3 py-1 rounded-xl border border-sky-200 shrink-0 shadow-2xs">
-                        {implantChecklist.filter((i) => i.checked).length} / {implantChecklist.length} Evaluated
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const synced = handleAutoSyncImplantChecklistFromCbct(true);
+                            if (!synced) {
+                              alert("या रुग्णासाठी अद्याप कोणताही CBCT किंवा OPG रिपोर्ट आढळला नाही.");
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold shadow-2xs cursor-pointer transition"
+                          title="Sync Misch Bone Density, Sinus Floor (SA), Ridge Defect & IAN Safety Zone from CBCT/OPG"
+                        >
+                          <Sparkles className="size-3.5 text-amber-300" />
+                          <span>⚡ Sync CBCT &amp; OPG Findings</span>
+                        </button>
+                        <span className="text-xs font-bold text-sky-800 bg-sky-100 px-3 py-1 rounded-xl border border-sky-200 shrink-0 shadow-2xs">
+                          {implantChecklist.filter((i) => i.checked).length} / {implantChecklist.length} Evaluated
+                        </span>
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
@@ -3755,7 +3945,13 @@ function ClinicalRecordsClientOnly() {
                   {/* 🌟 NEW 6-POINT PERIODONTAL VISUAL CHARTING */}
                   <PeriodontalChartWidget 
                     chartData={periodontalChartData} 
-                    setChartData={setPeriodontalChartData} 
+                    setChartData={setPeriodontalChartData}
+                    onSyncNotes={(compiledSummary) => {
+                      setPeriodontalNotes((prev) => {
+                        const cleanPrev = prev.replace(/\[6-Point Perio:.*?\]\s*/g, "").trim();
+                        return cleanPrev ? `${cleanPrev} | [6-Point Perio: ${compiledSummary}]` : `[6-Point Perio: ${compiledSummary}]`;
+                      });
+                    }}
                   />
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
                     <div className="space-y-4 flex flex-col justify-between">
@@ -4094,6 +4290,113 @@ function ClinicalRecordsClientOnly() {
               {/* TAB 6: DIAGNOSIS & TOOTH-WISE COMPACT PROGNOSIS */}
               {examActiveTab === "diagnosis" && (
                 <div className="space-y-4 pt-1">
+                  {/* 🧠 SMART MULTI-MODAL CLINICAL DECISION & AUTO-DIAGNOSIS ENGINE */}
+                  {(() => {
+                    let latestIopaText = "";
+                    try {
+                      const rawReps = localStorage.getItem("clinic_reports_data");
+                      if (rawReps && selectedPatientId) {
+                        const reps = JSON.parse(rawReps);
+                        if (Array.isArray(reps)) {
+                          const patReps = reps.filter((r: any) => String(r.patientId) === String(selectedPatientId));
+                          latestIopaText = patReps.map((r: any) => r.notes || "").join("\n");
+                        }
+                      }
+                    } catch {}
+
+                    const synthesis = synthesizeHolisticClinicalDiagnosis({
+                      chiefComplaint,
+                      hopi: historyOfPresentIllness,
+                      extraoral: extraoralExam,
+                      softTissue: softTissueNotes,
+                      habits: habitsNotes,
+                      periodontalNotes,
+                      occlusionNotes,
+                      orthodonticFindings,
+                      odontogramData,
+                      periodontalChartData,
+                      iopaReportNotes: latestIopaText,
+                      maxillaState: maxillaArchState,
+                      mandibleState: mandibleArchState,
+                    });
+
+                    return (
+                      <div className="rounded-2xl border-2 border-indigo-300 bg-gradient-to-r from-indigo-50/90 via-purple-50/70 to-white p-4 shadow-xs space-y-2.5">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-indigo-200/80 pb-2">
+                          <div>
+                            <span className="text-[10px] font-black uppercase tracking-wider text-indigo-700 flex items-center gap-1.5">
+                              <Sparkles className="size-3.5 text-amber-500" />
+                              Integrated Clinical Decision Engine (CC + HoPI + Extraoral + Soft Tissue + Perio + IOPA)
+                            </span>
+                            <h4 className="text-xs font-extrabold text-slate-900 mt-0.5">
+                              Auto-Synthesized Final Diagnosis &amp; Tooth-Wise Prognosis
+                            </h4>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (synthesis.diagnoses.length > 0) {
+                                setDiagnosisList((prev) => Array.from(new Set([...prev, ...synthesis.diagnoses])));
+                              }
+                              if (Object.keys(synthesis.prognosisMap).length > 0) {
+                                setPrognosisData((prev) => ({ ...prev, ...synthesis.prognosisMap }));
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-extrabold text-xs shadow-sm cursor-pointer transition shrink-0"
+                          >
+                            <Sparkles className="size-3.5 text-amber-300" />
+                            <span>⚡ Auto-Fill Final Diagnosis &amp; Prognosis ({synthesis.diagnoses.length})</span>
+                          </button>
+                        </div>
+
+                        {synthesis.toothBreakdown.length > 0 ? (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                            {synthesis.toothBreakdown.map((tb) => {
+                              const fullDiagLabel = `#${tb.toothNo}: ${tb.diagnosis}`;
+                              const isApplied = diagnosisList.includes(fullDiagLabel);
+                              return (
+                                <div
+                                  key={tb.toothNo}
+                                  onClick={() => {
+                                    if (isApplied) {
+                                      setDiagnosisList(diagnosisList.filter((d) => d !== fullDiagLabel));
+                                    } else {
+                                      setDiagnosisList([...diagnosisList, fullDiagLabel]);
+                                    }
+                                  }}
+                                  className={`p-2.5 rounded-xl border transition cursor-pointer flex flex-col justify-between gap-1 ${
+                                    isApplied
+                                      ? "bg-indigo-600 text-white border-indigo-700 shadow-xs"
+                                      : "bg-white text-slate-800 border-indigo-200 hover:border-indigo-400"
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className={`font-mono font-black text-xs px-1.5 py-0.2 rounded ${isApplied ? "bg-white/20 text-white" : "bg-indigo-50 text-indigo-800"}`}>
+                                      Tooth #{tb.toothNo}
+                                    </span>
+                                    <span className={`text-[9.5px] font-bold ${isApplied ? "text-amber-200" : "text-emerald-700"}`}>
+                                      Rx: {tb.primary.procedure}
+                                    </span>
+                                  </div>
+                                  <p className="font-extrabold text-[11px] leading-snug">{tb.diagnosis}</p>
+                                  <span className={`text-[9.5px] italic ${isApplied ? "text-indigo-100" : "text-slate-500"}`}>
+                                    {tb.reasoning}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-slate-600 font-medium">
+                            {synthesis.diagnoses.length > 0
+                              ? `Detected Findings: ${synthesis.diagnoses.join(" | ")}`
+                              : "Mark teeth in Odontogram, Perio Chart, or History tabs to generate automated tooth-wise diagnosis."}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
+
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
                     {/* Definitive Diagnosis */}
                     <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-between">

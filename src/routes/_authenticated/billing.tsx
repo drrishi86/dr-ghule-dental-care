@@ -288,6 +288,7 @@ function BillingClientOnly() {
   const [historicalReceipts, setHistoricalReceipts] = useState<any[]>([]);
   const [newPaymentDate, setNewPaymentDate] = useState("");
   const [newPaymentAmount, setNewPaymentAmount] = useState<number | "">("");
+  const [singlePaymentMode, setSinglePaymentMode] = useState<"Cash" | "UPI" | "Card" | "Bank Transfer">("Cash");
   const [isSplitMode, setIsSplitMode] = useState(false);
   const [splitDetails, setSplitDetails] = useState<SplitPaymentDetail>({ cash: 0, upi: 0, card: 0, bank: 0 });
   const [showUpiQr, setShowUpiQr] = useState(false);
@@ -794,8 +795,8 @@ function BillingClientOnly() {
             paidAmount: Number(b.paid_amount || 0),
             balanceDue: Number(b.balance_due || b.outstanding_balance || 0),
             status: b.status || "Unpaid",
-            consultationFee: Number(b.consultation_fee || 200),
-            iopaFee: Number(b.iopa_fee || 0),
+            consultationFee: Number(b.consultation_fee ?? 200),
+            iopaFee: Number(b.iopa_fee ?? 0),
             treatmentsTotal: Number(b.treatments_total || 0),
             receipts: Array.isArray(b.receipts) ? b.receipts.filter(Boolean) : [],
             installments: Array.isArray(b.installments) ? b.installments : [],
@@ -1449,7 +1450,8 @@ function BillingClientOnly() {
               registrationId: pat.registrationId || "",
               date: normalizedPayDate,
               amount: paymentTodayNum,
-              modeOfPayment: "Cash",
+              modeOfPayment: singlePaymentMode,
+              paymentMode: singlePaymentMode,
               notes: billPaymentNotes.trim() || undefined,
             };
             updatedReceiptsList = [newReceipt, ...updatedReceiptsList];
@@ -2828,7 +2830,7 @@ function BillingClientOnly() {
                           />
                         </div>
 
-                        <div className="sm:col-span-8">
+                        <div className={isSplitMode ? "sm:col-span-8" : "sm:col-span-5"}>
                           <label className="block text-[9px] font-bold text-emerald-800 uppercase mb-0.5">Amount Being Paid (₹) *</label>
                           <input
                             type="number"
@@ -2846,6 +2848,22 @@ function BillingClientOnly() {
                             className="w-full rounded-xl border-2 border-emerald-400 bg-emerald-50/30 px-3 py-1.5 text-base font-mono font-black outline-none focus:border-emerald-600 text-emerald-950"
                           />
                         </div>
+
+                        {!isSplitMode && (
+                          <div className="sm:col-span-3">
+                            <label className="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">Mode</label>
+                            <select
+                              value={singlePaymentMode}
+                              onChange={(e) => setSinglePaymentMode(e.target.value as any)}
+                              className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs font-bold text-slate-800 outline-none focus:border-emerald-600 cursor-pointer"
+                            >
+                              <option value="Cash">Cash</option>
+                              <option value="UPI">UPI / QR</option>
+                              <option value="Card">Card</option>
+                              <option value="Bank Transfer">Bank</option>
+                            </select>
+                          </div>
+                        )}
                       </div>
 
                       {isSplitMode && (

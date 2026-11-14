@@ -1528,7 +1528,7 @@ export async function syncBillsFromCloud(): Promise<BillRecord[]> {
   try {
     const { data, error } = await supabase
       .from("bills")
-      .select("id, bill_no, patient_id, episode_id, patient_name, registration_id, date, consultation_fee, iopa_fee, treatments_total, discount, total_amount, paid_amount, balance_due, outstanding_balance, status, items, receipts, created_at")
+      .select("*")
       .order("created_at", { ascending: false })
       .limit(1000);
     if (!error && data) {
@@ -1547,10 +1547,11 @@ export async function syncBillsFromCloud(): Promise<BillRecord[]> {
         paidAmount: Number(d.paid_amount || 0),
         balanceDue: Number(d.balance_due || d.outstanding_balance || 0),
         status: d.status || "Unpaid",
-        consultationFee: Number(d.consultation_fee || 200),
-        iopaFee: Number(d.iopa_fee || 0),
-        treatmentsTotal: Number(d.treatments_total || 0),
+        consultationFee: Number(d.consultation_fee ?? 200),
+        iopaFee: Number(d.iopa_fee ?? 0),
+        treatmentsTotal: Number(d.treatments_total ?? 0),
         receipts: d.receipts || [],
+        installments: Array.isArray(d.installments) ? d.installments : [],
       }));
       const deduped = dedupeById(formatted);
       saveLocalBills(deduped);
@@ -1588,6 +1589,7 @@ export async function upsertBillToCloud(bill: BillRecord): Promise<void> {
     status: bill.status,
     items: bill.items,
     receipts: bill.receipts,
+    installments: bill.installments || [],
   };
 
   await syncGuard.runSafeSync(`bill_${payload.id}`, async () => {
@@ -1823,6 +1825,7 @@ export async function syncReportsFromCloud(): Promise<ReportRecord[]> {
     if (!error && data) {
       const formatted: ReportRecord[] = data.map((d: any) => ({
         id: d.id,
+        episodeId: d.episode_id || d.episodeId || undefined,
         patientId: d.patient_id || "",
         patientName: d.patient_name || "",
         registrationId: d.registration_id || "",

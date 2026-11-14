@@ -796,6 +796,17 @@ export function ConsentsPage() {
       if (proceedToWorkdone) {
         setActivePatientId(pat.id);
         localStorage.setItem("clinic_active_patient_id", pat.id);
+        if (liveTreatmentItems.length > 0) {
+          localStorage.setItem(
+            "clinic_active_consent_treatment_items",
+            JSON.stringify({
+              patientId: String(pat.id),
+              date: safeDate,
+              items: liveTreatmentItems,
+              totalCost: liveTotalCost,
+            })
+          );
+        }
         if (currentEpisodeId) {
           localStorage.setItem("clinic_active_episode_id", currentEpisodeId);
         }
