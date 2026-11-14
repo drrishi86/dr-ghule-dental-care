@@ -539,28 +539,29 @@ function ClinicalRecordsClientOnly() {
   const toggleClinicalPill = (
     currentText: string,
     setter: (val: string) => void,
-    phraseToAdd: string,
-    pillLabelForCount?: string
+    phrase: string,
+    pillLabel?: string
   ) => {
-    const cleanPhrase = phraseToAdd.trim();
-    const targetLabel = (pillLabelForCount || cleanPhrase).trim().toLowerCase();
-
-    if (!currentText || !currentText.trim()) {
-      // पहिली पिल: बटनाच्या onClick ने आधीच +1 केले नसल्यास (उदा. Perio/Occlusion) सुरक्षितपणे +1 करा
-      if (!pillLabelForCount) {
-        // जर बटणाने आधीच recordPillClick केला असेल तर पुन्हा वाढवू नका
-      }
-      setter(cleanPhrase);
-      return;
-    }
-
-    const items = currentText.split(/,\s*|\s*,\s*/).map((s) => s.trim()).filter(Boolean);
-    const isAlreadySelected = items.some((it) => it.toLowerCase().includes(cleanPhrase.toLowerCase()) || cleanPhrase.toLowerCase().includes(it.toLowerCase()));
-
-    if (isAlreadySelected) {
-      // ❌ DESELECT: pill.text वरून मूळ pill.label शोधणे आणि सिलेक्टचा +1 व डी-सिलेक्ट क्लिकचा +1 असे दोन्ही (-2) मागे घेणे
-      const allObjectPills = [...ccPills, ...hopiPills, ...pastDentalPills, ...extraoralPills, ...softTissuePills, ...habitsPills];
-      const matchedPillObj = allObjectPills.find((p) => p.text.trim().toLowerCase() === cleanPhrase.toLowerCase());
+    const cleanPhrase = phrase.trim().replace(/,$/, "");
+    const cleanLower = cleanPhrase.toLowerCase();
+    const targetLabel = (pillLabel || cleanPhrase).trim().toLowerCase();
+    const items = currentText
+      .split(/,\s*/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const exists = items.some((it) => it.toLowerCase() === cleanLower);
+    if (exists) {
+      const allObjectPills = [
+        ...ccPills,
+        ...hopiPills,
+        ...pastDentalPills,
+        ...extraoralPills,
+        ...softTissuePills,
+        ...habitsPills,
+      ];
+      const matchedPillObj = allObjectPills.find(
+        (p) => p.text.trim().toLowerCase() === cleanLower
+      );
       const resolvedKey = matchedPillObj ? matchedPillObj.label.trim().toLowerCase() : targetLabel;
       const decrementBy = matchedPillObj ? 2 : 1;
 
@@ -574,10 +575,9 @@ function ClinicalRecordsClientOnly() {
         return updated;
       });
 
-      const filtered = items.filter((it) => !it.toLowerCase().includes(cleanPhrase.toLowerCase()) && !cleanPhrase.toLowerCase().includes(it.toLowerCase()));
+      const filtered = items.filter((it) => it.toLowerCase() !== cleanLower);
       setter(filtered.join(", "));
     } else {
-      // ✅ SELECT: बटनाच्या onClick मध्ये आधीच recordPillClick असल्यामुळे इथे पुन्हा +1 करू नका (डबल काउंटिंग टाळण्यासाठी)
       setter([...items, cleanPhrase].join(", "));
     }
   };

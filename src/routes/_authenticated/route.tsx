@@ -87,9 +87,16 @@ const playMedicalAlertChime = () => {
     gain2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55);
     osc2.connect(gain2);
     gain2.connect(ctx.destination);
-    osc2.start(ctx.currentTime + 0.12);
+    osc2.start(ctx.currentTime + 0.18);
     osc2.stop(ctx.currentTime + 0.55);
-  } catch {}
+    setTimeout(() => {
+      if (ctx.state !== "closed") {
+        ctx.close().catch(() => {});
+      }
+    }, 700);
+  } catch {
+    // Ignore audio context restriction if user hasn't interacted yet
+  }
 };
 
 function ClientOnlySecurity() {

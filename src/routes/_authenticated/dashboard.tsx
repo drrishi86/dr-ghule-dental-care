@@ -400,12 +400,20 @@ export function DashboardView() {
     let treatmentCollected = 0;
     patients.forEach((p) => {
       const patId = String(p.id);
-      const patBill = bills.find((b) => String(b.patientId || (b as any).patient_id) === patId);
+      const patBills = bills.filter((b) => String(b.patientId || (b as any).patient_id) === patId);
       const isComp = Boolean((p as any).isComplimentary);
       const waiveConsult = isComp || Boolean((p as any).waiveConsultation);
       const waiveIopa = isComp || Boolean((p as any).waiveIopa);
-      const consultCharge = waiveConsult ? 0 : Number(patBill?.consultationFee ?? (p as any).consultationFee ?? 200);
-      const iopaCharge = waiveIopa ? 0 : Number(patBill?.iopaFee ?? (p as any).iopaCharges ?? 0);
+      const consultCharge = waiveConsult
+        ? 0
+        : patBills.length > 0
+          ? patBills.reduce((s, b) => s + Number(b.consultationFee ?? (b as any).consultation_fee ?? 0), 0)
+          : Number((p as any).consultationFee ?? 200);
+      const iopaCharge = waiveIopa
+        ? 0
+        : patBills.length > 0
+          ? patBills.reduce((s, b) => s + Number(b.iopaFee ?? (b as any).iopa_fee ?? 0), 0)
+          : Number((p as any).iopaCharges ?? 0);
       const patReceipts = receipts
         .filter((r) => String(r.patientId || r.patient_id) === patId)
         .sort((a, b) => {

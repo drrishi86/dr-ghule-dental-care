@@ -389,9 +389,18 @@ function BillingClientOnly() {
     
     relevantReceipts = recsList.filter((r) => {
       if (!r) return false;
-      const matchPat = String(r.patientId || r.patient_id) === String(patId);
-      const matchBill = currentTargetBillNo && (r.billNo === currentTargetBillNo || (r as any).bill_no === currentTargetBillNo);
-      return matchBill || (matchPat && (!r.billNo || !currentTargetBillNo));
+      const rPatId = String(r.patientId || r.patient_id || "");
+      const rBillNo = String(r.billNo || (r as any).bill_no || "");
+      const rEpId = String(r.episodeId || (r as any).episode_id || "");
+
+      if (rPatId !== String(patId)) return false;
+
+      if (currentTargetBillNo) {
+        if (rBillNo) return rBillNo === String(currentTargetBillNo);
+        return effectiveEpId ? rEpId === String(effectiveEpId) : true;
+      }
+
+      return !rBillNo && (!effectiveEpId || rEpId === String(effectiveEpId));
     });
 
     if (relevantReceipts.length === 0 && targetBill?.receipts && targetBill.receipts.length > 0) {
@@ -1333,7 +1342,8 @@ function BillingClientOnly() {
       : "";
     const iopaString = bill.iopaFee ? `• IOPA Radiographs: ₹${bill.iopaFee}\n` : "";
 
-    const liveBillUrl = `https://dr-ghule-dental-care.vercel.app/view-bill/${billNum}`;
+    const safeBillToken = bill.id || billNum;
+    const liveBillUrl = `https://dr-ghule-dental-care.vercel.app/view-bill/${encodeURIComponent(safeBillToken)}`;
 
     let message = "";
     if (isSettled) {
@@ -3166,12 +3176,16 @@ function BillingClientOnly() {
 
             {(() => {
               const currentBNo = historyModalBill.billNo || (historyModalBill as any).bill_no;
+              const targetEpId = String(historyModalBill.episodeId || (historyModalBill as any).episode_id || "");
               const billReceipts = Array.isArray(receipts)
                 ? receipts.filter((r) => {
                     if (!r) return false;
                     const matchesPat = String(r.patientId || r.patient_id) === String(historyModalBill.patientId);
-                    const matchesBill = r.billNo === currentBNo || (r as any).bill_no === currentBNo;
-                    return matchesBill || (matchesPat && (!r.billNo || (r as any).bill_no === undefined));
+                    if (!matchesPat) return false;
+                    const rBillNo = String(r.billNo || (r as any).bill_no || "");
+                    const rEpId = String(r.episodeId || (r as any).episode_id || "");
+                    if (rBillNo && currentBNo) return rBillNo === String(currentBNo);
+                    return !rBillNo && (!targetEpId || rEpId === targetEpId);
                   })
                 : [];
               const calculatedFromReceipts = billReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0);

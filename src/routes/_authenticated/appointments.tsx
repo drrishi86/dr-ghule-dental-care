@@ -683,10 +683,11 @@ export function AppointmentsPage() {
   };
 
   const getWeekDates = (baseDateStr: string) => {
-    const base = new Date(baseDateStr);
+    const [y, m, dayNum] = String(baseDateStr || "").split("-").map(Number);
+    const base = y && m && dayNum ? new Date(y, m - 1, dayNum) : new Date();
     const day = base.getDay();
-    const diff = base.getDate() - day + (day === 0 ? -6 : 1);
-    const monday = new Date(base.setDate(diff));
+    const diff = base.getDate() - day + (day === 0 ? -6 : 1); // Monday start
+    const monday = new Date(base.getFullYear(), base.getMonth(), diff);
     const week: string[] = [];
     for (let i = 0; i < 7; i++) {
       const d = new Date(monday);

@@ -2809,30 +2809,40 @@ export function generateMonthlyConsultantSlots(year: number, monthZeroIndexed: n
 /**
  * Global Overlap Checker for Appointments and Workdone Next Sittings
  */
+function parseTimeSlotToMinutes(timeStr: string): number {
+  const match = String(timeStr || "").trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!match) return 0;
+  let hours = parseInt(match[1], 10);
+  const mins = parseInt(match[2], 10);
+  const period = match[3].toUpperCase();
+  if (period === "PM" && hours !== 12) hours += 12;
+  if (period === "AM" && hours === 12) hours = 0;
+  return hours * 60 + mins;
+}
+
 export function isSlotConflictingWithConsultant(
-  targetDate: string,
-  timeSlotStr: string
+  targetDate: string, // YYYY-MM-DD
+  timeSlotStr: string // e.g., "10:00 AM"
 ): { conflict: boolean; reason?: string } {
   if (typeof window === "undefined" || !targetDate || !timeSlotStr) return { conflict: false };
   try {
     const rawOverrides = localStorage.getItem("clinic_consultant_overrides");
     const overrides = rawOverrides ? JSON.parse(rawOverrides) : {};
-    const d = new Date(targetDate);
-    const slots = generateMonthlyConsultantSlots(d.getFullYear(), d.getMonth());
+    const [y, m] = targetDate.split("-").map(Number);
+    if (!y || !m) return { conflict: false };
+    const slots = generateMonthlyConsultantSlots(y, m - 1);
+    const slotMins = parseTimeSlotToMinutes(timeSlotStr);
+
     for (const cs of slots) {
       const override = overrides[cs.id];
       if (override?.status === "cancelled") continue;
       const activeDate = override?.newDate || cs.dateStr;
       if (activeDate !== targetDate) continue;
       const activeTime = override?.newTime || cs.startTime;
-      const slotHour = parseInt(timeSlotStr);
-      const isPM = timeSlotStr.includes("PM");
-      const slot24 = isPM && slotHour !== 12 ? slotHour + 12 : (!isPM && slotHour === 12 ? 0 : slotHour);
-      const cHourRaw = parseInt(activeTime);
-      const cIsPM = activeTime.includes("PM");
-      const cStart24 = cIsPM && cHourRaw !== 12 ? cHourRaw + 12 : (!cIsPM && cHourRaw === 12 ? 0 : cHourRaw);
-      const cEnd24 = cStart24 + Math.ceil(cs.durationMinutes / 60);
-      if (slot24 >= cStart24 && slot24 < cEnd24) {
+      const cStartMins = parseTimeSlotToMinutes(activeTime);
+      const cEndMins = cStartMins + (Number(cs.durationMinutes) || 120);
+
+      if (slotMins >= cStartMins && slotMins < cEndMins) {
         return {
           conflict: true,
           reason: `Reserved for ${cs.consultantName} (${activeTime})`,
@@ -3338,7 +3348,7 @@ interface SyncQueueItem {
 
 const SYNC_QUEUE_KEY = "clinic_pending_sync_queue";
 
-function getPendingSyncQueue(): SyncQueueItem[] {
+export function getPendingSyncQueue(): SyncQueueItem[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = localStorage.getItem(SYNC_QUEUE_KEY);
@@ -3370,43 +3380,46 @@ export function addToSyncQueue(table: SyncQueueItem["table"], payload: any): voi
   savePendingSyncQueue(queue);
 }
 
+let isProcessingOfflineQueue = false;
+
 export async function processSyncQueue(): Promise<void> {
-  if (typeof window === "undefined" || !navigator.onLine || !supabase) return;
+  if (typeof window === "undefined" || !navigator.onLine || !supabase || isProcessingOfflineQueue) return;
   
   const queue = getPendingSyncQueue();
   if (queue.length === 0) return;
 
-  const remainingQueue: SyncQueueItem[] = [];
+  isProcessingOfflineQueue = true;
+  try {
+    const remainingQueue: SyncQueueItem[] = [];
 
-  for (const item of queue) {
-    try {
-      const { error } = await supabase.from(item.table).upsert(item.payload);
-      if (error) {
-        // 🌟 नवीन लॉजिक: जर नेटवर्क एरर किंवा 5xx सर्व्हर एरर असेल, तरच रांगेत पुन्हा टाका.
-        // जर 4xx एरर (उदा. व्हॅलिडेशन फेल, ड्युप्लिकेट की) असेल, तर डेटा रांगेतून काढून टाका (Discard).
-        const isNetworkOrServerError = 
-          error.code?.startsWith("5") || 
-          error.message.includes("fetch") || 
-          error.message.includes("network");
+    for (const item of queue) {
+      try {
+        const { error } = await supabase.from(item.table).upsert(item.payload);
+        if (error) {
+          const isNetworkOrServerError = 
+            error.code?.startsWith("5") || 
+            error.message.toLowerCase().includes("fetch") || 
+            error.message.toLowerCase().includes("network");
 
-        if (isNetworkOrServerError) {
-          remainingQueue.push(item); // पुन्हा प्रयत्न करण्यासाठी रांगेत ठेवा
-        } else {
-          console.error(`[SyncQueue] Hard DB Error discarded:`, error, item);
-          // इथे डेटा रांगेत टाकला जात नाही, म्हणजेच तो डिलीट होतो (Loop थांबतो)
+          if (isNetworkOrServerError) {
+            remainingQueue.push(item);
+          } else {
+            console.error(`[SyncQueue] Hard DB Error discarded:`, error, item);
+          }
         }
+      } catch (err) {
+        remainingQueue.push(item);
       }
-    } catch (err) {
-      remainingQueue.push(item); // अनपेक्षित नेटवर्क क्रॅश झाल्यास रांगेत ठेवा
     }
-  }
 
-  savePendingSyncQueue(remainingQueue);
-  if (remainingQueue.length === 0) {
-    window.dispatchEvent(new Event("clinic_sync_queue_cleared"));
+    savePendingSyncQueue(remainingQueue);
+    if (remainingQueue.length === 0) {
+      window.dispatchEvent(new Event("clinic_sync_queue_cleared"));
+    }
+  } finally {
+    isProcessingOfflineQueue = false;
   }
 }
-
 // इंटरनेट परत येताच किंवा दर ३० सेकंदांनी रांगेतील डेटा पाठवणे
 if (typeof window !== "undefined") {
   window.addEventListener("online", () => {

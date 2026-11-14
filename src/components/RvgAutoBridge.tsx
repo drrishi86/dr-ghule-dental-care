@@ -8,6 +8,14 @@ export function RvgAutoBridge({ patientId, patientName }: { patientId?: string, 
   const [latestScan, setLatestScan] = useState<string | null>(null);
   const [status, setStatus] = useState<"disconnected" | "connected" | "syncing" | "success" | "error">("disconnected");
 
+  React.useEffect(() => {
+    return () => {
+      if (latestScan && latestScan.startsWith("blob:")) {
+        URL.revokeObjectURL(latestScan);
+      }
+    };
+  }, [latestScan]);
+
   // १. कॉम्प्युटरच्या लोकल RVG फोल्डरला क्रोमसोबत जोडणे (The Bridge)
   const connectToRvgFolder = async () => {
     try {

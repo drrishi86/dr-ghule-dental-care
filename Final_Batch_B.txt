@@ -2975,8 +2975,10 @@ export function AuthenticatedLayout() {
     const blob = new Blob([data], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
+    const d = new Date();
+    const localToday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     a.href = url;
-    a.download = `dr_ghule_clinic_backup_${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `dr_ghule_clinic_backup_${localToday}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -3523,7 +3525,7 @@ export function AuthenticatedLayout() {
               </div>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed font-medium">
-              Would you like to download today&apos;s full clinic snapshot backup (<code className="font-mono text-blue-700 font-bold">dr_ghule_clinic_backup_{new Date().toISOString().slice(0, 10)}.json</code>) before closing your session?
+              Would you like to download today&apos;s full clinic snapshot backup (<code className="font-mono text-blue-700 font-bold">dr_ghule_clinic_backup_{`${liveClock.getFullYear()}-${String(liveClock.getMonth() + 1).padStart(2, "0")}-${String(liveClock.getDate()).padStart(2, "0")}`}.json</code>) before closing your session?
             </p>
             <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-2.5 text-emerald-900 text-xs">
               <ShieldCheck className="size-4 text-emerald-600 shrink-0" />
