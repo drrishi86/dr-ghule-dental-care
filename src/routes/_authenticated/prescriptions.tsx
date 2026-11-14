@@ -159,7 +159,7 @@ const PRESCRIPTION_KITS: { id: string; name: string; items: any[] }[] = [
 ];
 
 const DEFAULT_FORMULARY_DROPDOWNS: FormularyDropdownsConfig = {
-  types: ["Tablet", "Capsule", "Syrup", "Mouthwash", "Gel", "Drops", "Paint", "Injection", "ToothPaste", "Spray", "Powder"],
+  types: ["Tablet", "Capsule", "Syrup", "Mouthwash", "Gel", "Drops", "Paint", "Injection", "ToothPaste", "Gargle", "Powder", "Spray"],
   frequencies: ["1-0-1", "1-1-1", "1-0-0", "0-0-1", "0-1-0", "SOS", "Stat"],
   durations: ["3 days", "5 days", "7 days", "10 days", "14 days", "As needed (SOS)", "1 Month"],
   timings: ["After Food", "Before Food", "Anytime", "Local Application", "After Brushing"],
@@ -287,10 +287,10 @@ export function PrescriptionsPage() {
       try {
         const parsed = JSON.parse(saved);
         return {
-          types: Array.isArray(parsed.types) && parsed.types.length > 0 ? parsed.types : DEFAULT_FORMULARY_DROPDOWNS.types,
-          frequencies: Array.isArray(parsed.frequencies) && parsed.frequencies.length > 0 ? parsed.frequencies : DEFAULT_FORMULARY_DROPDOWNS.frequencies,
-          durations: Array.isArray(parsed.durations) && parsed.durations.length > 0 ? parsed.durations : DEFAULT_FORMULARY_DROPDOWNS.durations,
-          timings: Array.isArray(parsed.timings) && parsed.timings.length > 0 ? parsed.timings : DEFAULT_FORMULARY_DROPDOWNS.timings,
+          types: Array.from(new Set([...(Array.isArray(parsed.types) ? parsed.types : []), ...DEFAULT_FORMULARY_DROPDOWNS.types])),
+          frequencies: Array.from(new Set([...(Array.isArray(parsed.frequencies) ? parsed.frequencies : []), ...DEFAULT_FORMULARY_DROPDOWNS.frequencies])),
+          durations: Array.from(new Set([...(Array.isArray(parsed.durations) ? parsed.durations : []), ...DEFAULT_FORMULARY_DROPDOWNS.durations])),
+          timings: Array.from(new Set([...(Array.isArray(parsed.timings) ? parsed.timings : []), ...DEFAULT_FORMULARY_DROPDOWNS.timings])),
         };
       } catch { }
     }
@@ -563,10 +563,10 @@ export function PrescriptionsPage() {
             }
             if (row.key === "formulary_dropdowns" && row.value && typeof row.value === "object") {
               const mergedDropdowns: FormularyDropdownsConfig = {
-                types: Array.isArray(row.value.types) && row.value.types.length > 0 ? row.value.types : DEFAULT_FORMULARY_DROPDOWNS.types,
-                frequencies: Array.isArray(row.value.frequencies) && row.value.frequencies.length > 0 ? row.value.frequencies : DEFAULT_FORMULARY_DROPDOWNS.frequencies,
-                durations: Array.isArray(row.value.durations) && row.value.durations.length > 0 ? row.value.durations : DEFAULT_FORMULARY_DROPDOWNS.durations,
-                timings: Array.isArray(row.value.timings) && row.value.timings.length > 0 ? row.value.timings : DEFAULT_FORMULARY_DROPDOWNS.timings,
+                types: Array.from(new Set([...(Array.isArray(row.value.types) ? row.value.types : []), ...DEFAULT_FORMULARY_DROPDOWNS.types])),
+                frequencies: Array.from(new Set([...(Array.isArray(row.value.frequencies) ? row.value.frequencies : []), ...DEFAULT_FORMULARY_DROPDOWNS.frequencies])),
+                durations: Array.from(new Set([...(Array.isArray(row.value.durations) ? row.value.durations : []), ...DEFAULT_FORMULARY_DROPDOWNS.durations])),
+                timings: Array.from(new Set([...(Array.isArray(row.value.timings) ? row.value.timings : []), ...DEFAULT_FORMULARY_DROPDOWNS.timings])),
               };
               setFormularyDropdowns(mergedDropdowns);
               localStorage.setItem(FORMULARY_DROPDOWNS_KEY, JSON.stringify(mergedDropdowns));
