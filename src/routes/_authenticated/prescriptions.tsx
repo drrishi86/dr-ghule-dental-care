@@ -159,10 +159,10 @@ const PRESCRIPTION_KITS: { id: string; name: string; items: any[] }[] = [
 ];
 
 const DEFAULT_FORMULARY_DROPDOWNS: FormularyDropdownsConfig = {
-  types: ["Tablet", "Capsule", "Syrup", "Mouthwash", "Gel", "Drops", "Paint", "Injection", "ToothPaste"],
+  types: ["Tablet", "Capsule", "Syrup", "Mouthwash", "Gel", "Drops", "Paint", "Injection", "ToothPaste", "Spray", "Powder"],
   frequencies: ["1-0-1", "1-1-1", "1-0-0", "0-0-1", "0-1-0", "SOS", "Stat"],
   durations: ["3 days", "5 days", "7 days", "10 days", "14 days", "As needed (SOS)", "1 Month"],
-  timings: ["After Food", "Before Food", "Anytime"],
+  timings: ["After Food", "Before Food", "Anytime", "Local Application", "After Brushing"],
 };
 
 const DEFAULT_FORMULARY_COLUMNS: FormularyColumnConfig[] = [];
@@ -180,24 +180,46 @@ function sortMedicinesAlphabetically(list: MedicineMasterItem[]): MedicineMaster
 }
 
 function normalizeMasterMed(raw: any, idx: number): MedicineMasterItem {
-  const dosageVal = raw.dosage || raw.strength || "Standard";
+  const defaultMatch = DEFAULT_MASTER_MEDICINES.find(
+    (d) => (d.name || "").trim().toLowerCase() === String(raw.name || "").trim().toLowerCase()
+  );
+  const rawStrength = String(raw.strength || "").trim();
+  const rawDosage = String(raw.dosage || "").trim();
+
+  const strengthVal =
+    rawStrength && rawStrength.toLowerCase() !== "standard"
+      ? rawStrength
+      : defaultMatch?.strength && defaultMatch.strength.toLowerCase() !== "standard"
+        ? defaultMatch.strength
+        : rawDosage && rawDosage.toLowerCase() !== "standard"
+          ? rawDosage
+          : "";
+
+  const dosageVal =
+    rawDosage && rawDosage.toLowerCase() !== "standard"
+      ? rawDosage
+      : defaultMatch?.dosage && defaultMatch.dosage.toLowerCase() !== "standard"
+        ? defaultMatch.dosage
+        : "";
+
   const freqVal = raw.freq || raw.frequency || "1-0-1";
   const timingVal: string =
     raw.timing ||
+    defaultMatch?.timing ||
     (raw.instructions && String(raw.instructions).toLowerCase().includes("before")
       ? "Before Food"
       : "After Food");
-  let specInst = raw.specificInstructions ?? raw.instructions ?? "";
+  let specInst = raw.specificInstructions ?? raw.instructions ?? defaultMatch?.specificInstructions ?? "";
   if (specInst === "After Food" || specInst === "Before Food") {
     specInst = "";
   }
-  const custom: Record<string, string> = { ...(raw.customFields || {}) };
+  const custom: Record<string, string> = { ...(defaultMatch?.customFields || {}), ...(raw.customFields || {}) };
   return {
     id: raw.id || `med_${idx}_${Date.now()}`,
     name: raw.name || "",
     type: raw.type || "Tablet",
     dosage: dosageVal,
-    strength: raw.strength || dosageVal,
+    strength: strengthVal,
     freq: freqVal,
     frequency: freqVal,
     duration: raw.duration || "5 days",
@@ -324,6 +346,7 @@ export function PrescriptionsPage() {
   const [isMedDropdownOpen, setIsMedDropdownOpen] = useState(false);
   const [selectedMed, setSelectedMed] = useState<MedicineMasterItem | null>(null);
   const [medType, setMedType] = useState<string>("Tablet");
+  const [medStrength, setMedStrength] = useState("");
   const [medDosage, setMedDosage] = useState("");
   const [medFrequency, setMedFrequency] = useState("1-0-1");
   const [medDuration, setMedDuration] = useState("5 days");
@@ -360,6 +383,7 @@ export function PrescriptionsPage() {
     setIsMedDropdownOpen(false);
     setSelectedMed(null);
     setMedType(formularyDropdowns.types[0] || "Tablet");
+    setMedStrength("");
     setMedDosage("");
     setMedFrequency(formularyDropdowns.frequencies[0] || "1-0-1");
     setMedDuration(formularyDropdowns.durations[1] || formularyDropdowns.durations[0] || "5 days");
@@ -902,12 +926,13 @@ export function PrescriptionsPage() {
       alert("Please select or enter a medicine name first.");
       return;
     }
+    const cleanStrengthToSave = medStrength.trim() || (selectedMed?.strength && selectedMed.strength !== "Standard" ? selectedMed.strength : "");
     const updatedMedObj: MedicineMasterItem = {
       id: selectedMed?.id || `med_${Date.now()}`,
       name: medNameClean,
       type: medType || "Tablet",
-      dosage: medDosage || "Standard",
-      strength: selectedMed?.strength || medDosage || "Standard",
+      dosage: medDosage.trim() || "1 Tab",
+      strength: cleanStrengthToSave,
       freq: medFrequency || "1-0-1",
       frequency: medFrequency || "1-0-1",
       duration: medDuration || "5 days",
@@ -957,6 +982,10 @@ export function PrescriptionsPage() {
     }
     const medName = selectedMed ? selectedMed.name : medSearch.trim();
 
+    const cleanItemStrength =
+      medStrength.trim() ||
+      (selectedMed?.strength && selectedMed.strength.toLowerCase() !== "standard" ? selectedMed.strength : "");
+
     const newItem: any = {
       medicineName: medName,
       type: (medType || "Tablet") as any,
@@ -965,7 +994,7 @@ export function PrescriptionsPage() {
       timing: medTiming,
       duration: medDuration,
       instructions: medInstructions.trim(),
-      strength: selectedMed?.strength || "",
+      strength: cleanItemStrength,
     };
 
     // 🛡️ SQA RACE CONDITION FIX: Safely append medicines avoiding stale closures on rapid saves
@@ -994,6 +1023,14 @@ export function PrescriptionsPage() {
     setSelectedMed(med);
     setMedSearch(med.name);
     setIsMedDropdownOpen(false);
+
+    const resolvedContent =
+      med.strength && med.strength.toLowerCase() !== "standard"
+        ? med.strength
+        : med.dosage && med.dosage.toLowerCase() !== "standard" && med.dosage.length > 12
+          ? med.dosage
+          : "";
+    setMedStrength(resolvedContent);
     
     const assignedType = med.type || "Tablet";
     setMedType(assignedType);
@@ -1024,16 +1061,18 @@ export function PrescriptionsPage() {
     else if (assignedFreq.includes("1-1-1-1") || assignedFreq.toLowerCase().includes("qid")) dosesPerDay = 4;
     else if (assignedFreq === "1-0-0" || assignedFreq === "0-0-1" || assignedFreq === "0-1-0" || assignedFreq.toLowerCase().includes("od")) dosesPerDay = 1;
 
-    // A. माउथवॉश, जेल्स आणि टूथपेस्ट
+    // A. माउथवॉश, जेल्स, गम पेंट्स, स्प्रे आणि टूथपेस्ट
+    const existingMedInst = (med.specificInstructions ?? med.instructions ?? "").trim();
     if (assignedType === "Mouthwash" || medNameLower.includes("mouthwash") || medNameLower.includes("rinse")) {
       finalAutoDosage = ptAge < 6 ? "5 ml (Diluted)" : "10 ml (Undiluted)";
-      if (!medInstructions) setMedInstructions("Rinse vigorously for 1 min, do not swallow");
-    } else if (assignedType === "Gel" || assignedType === "Paint") {
-      finalAutoDosage = "Pea-sized amount";
-      if (!medInstructions) setMedInstructions("Apply gently over affected gums with clean finger");
+      if (!existingMedInst) setMedInstructions("10 ml गुळण्या करणे (१ मिनिट), पाण्याने लगेच धुवू नये / Do not rinse for 30 mins");
+    } else if (assignedType === "Gel" || assignedType === "Paint" || assignedType === "Paste" || assignedType === "Spray") {
+      finalAutoDosage = assignedType === "Spray" ? "1-2 Sprays locally" : "Apply locally";
+      if (med.timing === "After Food" || !med.timing) setMedTiming("Local Application");
+      if (!existingMedInst) setMedInstructions("प्रभावित हिरड्यांवर किंवा छाल्यांवर स्वच्छ बोटाने हळूवार लावावे, त्यानंतर २० मिनिटे काही खाऊ/पिऊ नये.");
     } else if (assignedType === "ToothPaste") {
-      finalAutoDosage = ptAge < 6 ? "Smear / Pea-sized" : "1 Strip (Regular)";
-      if (!medInstructions) setMedInstructions("Brush gently twice daily for 2 mins");
+      finalAutoDosage = ptAge < 6 ? "Pea-sized amount" : "1 Strip (Regular)";
+      if (!existingMedInst) setMedInstructions("दिवसातून दोनदा मऊ ब्रशने २ मिनिटे घासणे, लगेच खळखळून चूळ भरू नये.");
     } 
     // B. सिरप, ड्रॉप्स आणि १२ वर्षांखालील बालके (Exact Weight-Based Dose)
     else if (ptWeight > 0 && (assignedType === "Syrup" || assignedType === "Drops" || assignedType === "Suspension" || ptAge < 12)) {
@@ -1119,15 +1158,20 @@ export function PrescriptionsPage() {
         }
       }
     } 
-    // C. प्रौढ रुग्णांसाठी गोळ्या व कॅप्सूल
+    // C. प्रौढ रुग्णांसाठी गोळ्या व कॅप्सूल (जर dosage मध्ये मोठा फॉर्म्युला असेल तर तो Single Dose मध्ये न टाकता 1 Tab / 1 Cap ठेवणे)
     else if (assignedType === "Tablet" || assignedType === "Capsule") {
-      if (!finalAutoDosage || finalAutoDosage === "Standard" || finalAutoDosage === "As directed") {
+      if (
+        !finalAutoDosage ||
+        finalAutoDosage.toLowerCase() === "standard" ||
+        finalAutoDosage === "As directed" ||
+        finalAutoDosage.length > 15 ||
+        finalAutoDosage.includes("+")
+      ) {
         finalAutoDosage = assignedType === "Capsule" ? "1 Cap" : "1 Tab";
       }
     }
 
-    // फॉलबॅक: जर तरीही रिकामे राहिले तर फॉर्म्युलेरीनुसार डीफॉल्ट ठेवणे
-    setMedDosage(finalAutoDosage || med.dosage || "1 Tab");
+    setMedDosage(finalAutoDosage || (assignedType === "Capsule" ? "1 Cap" : "1 Tab"));
   };
 
   const handleEditAddedItem = (idx: number) => {
@@ -1141,6 +1185,10 @@ export function PrescriptionsPage() {
     setSelectedMed(matchedMaster || null);
     setMedSearch(it.medicineName);
     setMedType(it.type || matchedMaster?.type || "Tablet");
+    setMedStrength(
+      (it.strength && it.strength.toLowerCase() !== "standard" ? it.strength : "") ||
+      (matchedMaster?.strength && matchedMaster.strength.toLowerCase() !== "standard" ? matchedMaster.strength : "")
+    );
     setMedDosage(it.dosage === "As directed" ? "" : it.dosage);
     setMedFrequency(it.frequency || "1-0-1");
     setMedDuration(it.duration || "5 days");
@@ -1910,23 +1958,26 @@ export function PrescriptionsPage() {
                               }}
                               className="p-2.5 hover:bg-blue-50 rounded-lg cursor-pointer flex items-center justify-between transition-colors border border-transparent hover:border-blue-100"
                             >
-                              <div className="flex flex-col gap-0.5">
+                              <div className="flex flex-col gap-0.5 min-w-0 flex-1 pr-2">
                                 <span className="font-bold text-slate-900">{m.name}</span>
-                                {m.strength && (
-                                  <span className="text-[10px] text-slate-500 font-medium max-w-sm truncate">
-                                    {m.strength}
-                                  </span>
-                                )}
+                                {(() => {
+                                  const contentText =
+                                    m.strength && m.strength.toLowerCase() !== "standard"
+                                      ? m.strength
+                                      : m.dosage && m.dosage.toLowerCase() !== "standard"
+                                        ? m.dosage
+                                        : "";
+                                  return contentText ? (
+                                    <span className="text-[10.5px] text-indigo-700 font-semibold leading-snug break-words">
+                                      {contentText}
+                                    </span>
+                                  ) : null;
+                                })()}
                               </div>
                               <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
                                 <span className="text-[10px] font-extrabold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 whitespace-nowrap">
                                   {m.type} · {m.freq || m.frequency || "1-0-1"}
                                 </span>
-                                {m.dosage && m.dosage !== "Standard" && (
-                                  <span className="text-[9px] text-slate-500 font-mono font-bold bg-slate-100 px-1.5 py-0.5 rounded">
-                                    {m.dosage}
-                                  </span>
-                                )}
                               </div>
                             </div>
                           ))
@@ -1962,13 +2013,27 @@ export function PrescriptionsPage() {
                       </label>
                       <input
                         type="text"
-                        placeholder="e.g. 1 Tab, 5 ml"
+                        placeholder="e.g. 1 Tab, 5 ml, Apply locally"
                         value={medDosage}
                         onChange={(e) => setMedDosage(e.target.value)}
                         className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-slate-900 transition-all"
                       />
                     </div>
                   </div>
+                </div>
+
+                {/* 💊 DRUG CONTENT / COMPOSITION DISPLAY & EDIT BAR */}
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 bg-white px-3 py-2 rounded-xl border border-indigo-200/80 shadow-2xs">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-800 shrink-0">
+                    Drug Content / Composition:
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="औषधाचा कंटेंट / घटक (उदा. Aceclofenac 100mg + Paracetamol 325mg किंवा Lignocaine 2% Gel)..."
+                    value={medStrength}
+                    onChange={(e) => setMedStrength(e.target.value)}
+                    className="w-full bg-transparent text-xs font-semibold text-slate-800 outline-none placeholder:text-slate-400"
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 pt-2 border-t border-slate-200/80 items-stretch">
@@ -2037,16 +2102,73 @@ export function PrescriptionsPage() {
                   </div>
                   <div className="lg:col-span-6 flex flex-col justify-between">
                     <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider mb-1">
-                      Specific Instructions
+                      Specific Instructions / कसे वापरावे
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. warm water, do not chew..."
+                      placeholder="e.g. Apply locally on gums/ulcer, warm water, do not chew..."
                       value={medInstructions}
                       onChange={(e) => setMedInstructions(e.target.value)}
                       className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs outline-none focus:border-blue-600 font-medium shadow-2xs text-slate-900 transition-all hover:border-blue-400"
                     />
                   </div>
+                </div>
+
+                {/* 🌟 1-CLICK TOPICAL GEL / PAINT / MOUTHWASH & TABLET INSTRUCTION CHIPS */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-500 mr-1">
+                    {medType === "Gel" || medType === "Paint" || medType === "Paste" || medType === "Spray"
+                      ? "⚡ Local Gel / Paint Instructions:"
+                      : medType === "Mouthwash"
+                        ? "⚡ Mouthwash Instructions:"
+                        : medType === "ToothPaste"
+                          ? "⚡ Toothpaste Instructions:"
+                          : "⚡ Quick Instructions:"}
+                  </span>
+                  {(medType === "Gel" || medType === "Paint" || medType === "Paste" || medType === "Spray"
+                    ? [
+                        "प्रभावित हिरड्यांवर/छाल्यांवर स्वच्छ बोटाने लावावे (२० मि. काही खाऊ/पिऊ नये)",
+                        "हिरड्यांवर दिवसातून २-३ वेळा हळूवार मसाज करावा, लगेच चूळ भरू नये",
+                        "जेवणापूर्वी १५ मिनिटे छाल्यांवर (Ulcer) लावावे",
+                        "Apply locally on affected gums/ulcer 3-4 times daily; avoid eating for 20 mins",
+                        "Massage gently onto spongy/bleeding gums twice daily; spit out excess",
+                      ]
+                    : medType === "Mouthwash"
+                      ? [
+                          "१० मि.ली. औषधाने १ मिनिट गुळण्या कराव्यात (पाणी न मिसळता), नंतर ३० मि. काही खाऊ/पिऊ नये",
+                          "समप्रमाणात कोमट पाण्यात मिसळून दिवसातून २-३ वेळा गुळण्या कराव्यात",
+                          "Swish 10 ml undiluted for 1 min twice daily; do not rinse or eat for 30 mins",
+                        ]
+                      : medType === "ToothPaste"
+                        ? [
+                            "मऊ ब्रशने दिवसातून दोनदा २ मिनिटे दात घासावेत, लगेच खळखळून चूळ भरू नये",
+                            "संवेदनशील दातांवर बोटाने १ मिनिट लावून ठेवावे व नंतर घासावे",
+                            "Brush gently twice daily for 2 mins; avoid immediate vigorous rinsing",
+                          ]
+                        : [
+                            "जेवणानंतर कोमट पाण्यासोबत घेणे",
+                            "सकाळी उपाशीपोटी जेवणाच्या ३० मिनिटे आधी घेणे",
+                            "गोळी पूर्ण गिळावी, चावू किंवा फोडू नये",
+                            "अँटीबायोटिकचा पूर्ण कोर्स न चुकता संपवावा",
+                            "तीव्र दुखत असल्यासच घेणे (SOS)",
+                          ]
+                  ).map((chip) => {
+                    const isSelected = medInstructions.includes(chip);
+                    return (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => setMedInstructions(isSelected ? "" : chip)}
+                        className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                          isSelected
+                            ? "bg-indigo-600 text-white border-indigo-700 shadow-2xs"
+                            : "bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50"
+                        }`}
+                      >
+                        {isSelected ? "✓ " : "+ "}{chip}
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {/* Concise Universal Clinical Reference HUD (Doctor Only - Not Printed) */}
@@ -2630,7 +2752,6 @@ export function PrescriptionsPage() {
                         </button>
                       </div>
 
-                    return (
                       <div className="flex flex-wrap gap-1.5">
                         {activeAdviceList.map((tip) => {
                           const isSelected = specialInstructions.includes(tip);
@@ -2811,7 +2932,14 @@ export function PrescriptionsPage() {
                           <tr key={idx} style={{ backgroundColor: "#ffffff" }}>
                             <td className="p-1 font-mono text-center text-slate-700 font-bold border border-slate-400">{idx + 1}</td>
                             <td className="p-1 font-bold text-slate-900 border border-slate-400">{it.type || "Tablet"}</td>
-                            <td className="p-1 text-slate-950 font-bold border border-slate-400">{it.medicineName}</td>
+                            <td className="p-1 text-slate-950 font-bold border border-slate-400">
+                              <div>{it.medicineName}</div>
+                              {(it as any).strength && String((it as any).strength).toLowerCase() !== "standard" && (
+                                <div className="text-[9.5px] font-medium text-slate-600 leading-tight mt-0.5">
+                                  ({(it as any).strength})
+                                </div>
+                              )}
+                            </td>
                             <td className="p-1 font-mono font-semibold text-slate-900 border border-slate-400">{it.dosage || "—"}</td>
                             <td className="p-1 font-mono font-black text-center text-slate-900 border border-slate-400">{it.frequency}</td>
                             <td className="p-1 font-medium text-center text-slate-900 border border-slate-400">{(it as any).timing || "—"}</td>

@@ -191,10 +191,10 @@ export const DEFAULT_IMPLANT_SYSTEMS: ImplantSystemMasterItem[] = [
 ];
 
 export const DEFAULT_FORMULARY_DROPDOWNS: FormularyDropdownsConfig = {
-  types: ["Tablet", "Capsule", "Syrup", "Mouthwash", "Gel", "Drops", "Paint", "Injection", "ToothPaste"],
+  types: ["Tablet", "Capsule", "Syrup", "Mouthwash", "Gel", "Drops", "Paint", "Injection", "ToothPaste", "Spray", "Powder"],
   frequencies: ["1-0-1", "1-1-1", "1-0-0", "0-0-1", "0-1-0", "SOS", "Stat"],
   durations: ["3 days", "5 days", "7 days", "10 days", "14 days", "As needed (SOS)", "1 Month"],
-  timings: ["After Food", "Before Food", "Anytime"],
+  timings: ["After Food", "Before Food", "Anytime", "Local Application", "After Brushing"],
 };
 
 const DEFAULT_FORMULARY_COLUMNS: FormularyColumnConfig[] = [];
@@ -582,26 +582,47 @@ export function MasterEntriesPage() {
   });
 
   const normalizeMedicineRecord = (raw: any, idx: number): MasterMedicineRecord => {
-    const dosageVal = raw.dosage || raw.strength || "Standard";
+    const defaultMatch = DEFAULT_MASTER_MEDICINES.find(
+      (d) => (d.name || "").trim().toLowerCase() === String(raw.name || "").trim().toLowerCase()
+    );
+    const rawStrength = String(raw.strength || "").trim();
+    const rawDosage = String(raw.dosage || "").trim();
+
+    const strengthVal =
+      rawStrength && rawStrength.toLowerCase() !== "standard"
+        ? rawStrength
+        : defaultMatch?.strength && defaultMatch.strength.toLowerCase() !== "standard"
+          ? defaultMatch.strength
+          : rawDosage && rawDosage.toLowerCase() !== "standard"
+            ? rawDosage
+            : "";
+
+    const dosageVal =
+      rawDosage && rawDosage.toLowerCase() !== "standard"
+        ? rawDosage
+        : defaultMatch?.dosage && defaultMatch.dosage.toLowerCase() !== "standard"
+          ? defaultMatch.dosage
+          : strengthVal;
+
     const freqVal = raw.freq || raw.frequency || "1-0-1";
-    const specInst = raw.specificInstructions ?? raw.instructions ?? "";
-    const timingVal = raw.timing || "After Food";
-    const custom: Record<string, string> = { ...(raw.customFields || {}) };
-    const rawInteractions = raw["drugInteractions"] || raw.drugInteractions;
+    const specInst = raw.specificInstructions ?? raw.instructions ?? defaultMatch?.specificInstructions ?? "";
+    const timingVal = raw.timing || defaultMatch?.timing || "After Food";
+    const custom: Record<string, string> = { ...(defaultMatch?.customFields || {}), ...(raw.customFields || {}) };
+    const rawInteractions = raw["drugInteractions"] || raw.drugInteractions || defaultMatch?.drugInteractions;
     if (rawInteractions && !custom["drugInteractions"]) {
       custom["drugInteractions"] = rawInteractions;
     }
     return {
       id: raw.id || `med_${Date.now()}_${idx}`, name: raw.name || "", type: raw.type || "Tablet",
-      dosage: dosageVal, strength: dosageVal, freq: freqVal, frequency: freqVal, duration: raw.duration || "5 days",
+      dosage: dosageVal, strength: strengthVal, freq: freqVal, frequency: freqVal, duration: raw.duration || "5 days",
       timing: timingVal, specificInstructions: specInst, instructions: specInst,
-      therapeuticCategory: raw.therapeuticCategory || "",
-      baseDosePerKg: raw.baseDosePerKg || "",
-      maximumDose: raw.maximumDose || "",
+      therapeuticCategory: raw.therapeuticCategory || defaultMatch?.therapeuticCategory || "",
+      baseDosePerKg: raw.baseDosePerKg || defaultMatch?.baseDosePerKg || "",
+      maximumDose: raw.maximumDose || defaultMatch?.maximumDose || "",
       drugInteractions: rawInteractions || custom["drugInteractions"] || "",
-      calcDosePerKg: raw.calcDosePerKg ? Number(raw.calcDosePerKg) : undefined,
-      calcContentMg: raw.calcContentMg ? Number(raw.calcContentMg) : undefined,
-      calcVolumeMl: raw.calcVolumeMl ? Number(raw.calcVolumeMl) : undefined,
+      calcDosePerKg: raw.calcDosePerKg ? Number(raw.calcDosePerKg) : defaultMatch?.calcDosePerKg,
+      calcContentMg: raw.calcContentMg ? Number(raw.calcContentMg) : defaultMatch?.calcContentMg,
+      calcVolumeMl: raw.calcVolumeMl ? Number(raw.calcVolumeMl) : defaultMatch?.calcVolumeMl,
       customFields: custom,
     };
   };
@@ -1185,14 +1206,36 @@ export function MasterEntriesPage() {
 
   const handleSaveMedicine = async () => {
     if (!medName.trim()) { alert("Please enter the Medicine Name."); return; }
-    const cleanDosage = medDosage.trim() || "Standard";
+    const cleanContent = medDosage.trim().toLowerCase() === "standard" ? "" : medDosage.trim();
+    const defaultSingleDose =
+      medType === "Gel" || medType === "Paint" || medType === "Paste" || medType === "Spray"
+        ? "Apply locally"
+        : medType === "Mouthwash"
+          ? "10 ml"
+          : medType === "ToothPaste"
+            ? "Pea-sized amount"
+            : medType === "Syrup"
+              ? "5 ml"
+              : medType === "Capsule"
+                ? "1 Cap"
+                : "1 Tab";
     const cleanInst = medSpecificInstructions.trim();
     const record: MasterMedicineRecord = {
       id: editingMedIndex !== null ? medicines[editingMedIndex].id : `med_${Date.now()}`,
-      name: medName.trim(), type: medType, dosage: cleanDosage, strength: cleanDosage, freq: medFreq, frequency: medFreq,
-      duration: medDuration, timing: medTiming, specificInstructions: cleanInst, instructions: cleanInst,
-      therapeuticCategory: medTherapeuticCategory.trim(), baseDosePerKg: medBaseDosePerKg.trim(),
-      maximumDose: medMaximumDose.trim(), drugInteractions: medDrugInteractions.trim(),
+      name: medName.trim(),
+      type: medType,
+      dosage: cleanContent || defaultSingleDose,
+      strength: cleanContent,
+      freq: medFreq,
+      frequency: medFreq,
+      duration: medDuration,
+      timing: medTiming,
+      specificInstructions: cleanInst,
+      instructions: cleanInst,
+      therapeuticCategory: medTherapeuticCategory.trim(),
+      baseDosePerKg: medBaseDosePerKg.trim(),
+      maximumDose: medMaximumDose.trim(),
+      drugInteractions: medDrugInteractions.trim(),
       calcDosePerKg: medCalcDosePerKg !== "" ? Number(medCalcDosePerKg) : undefined,
       calcContentMg: medCalcContentMg !== "" ? Number(medCalcContentMg) : undefined,
       calcVolumeMl: medCalcVolumeMl !== "" ? Number(medCalcVolumeMl) : undefined,
@@ -1206,7 +1249,13 @@ export function MasterEntriesPage() {
 
   const handleStartEditMedicine = (idx: number) => {
     const m = medicines[idx];
-    setEditingMedIndex(idx); setMedName(m.name || ""); setMedType(m.type || "Tablet"); setMedDosage(m.dosage || m.strength || "");
+    const cleanEditStrength =
+      m.strength && m.strength.toLowerCase() !== "standard"
+        ? m.strength
+        : m.dosage && m.dosage.toLowerCase() !== "standard"
+          ? m.dosage
+          : "";
+    setEditingMedIndex(idx); setMedName(m.name || ""); setMedType(m.type || "Tablet"); setMedDosage(cleanEditStrength);
     setMedFreq(m.freq || m.frequency || "1-0-1"); setMedDuration(m.duration || "5 days"); setMedTiming(m.timing || "After Food");
     setMedSpecificInstructions(m.specificInstructions ?? m.instructions ?? ""); setMedTherapeuticCategory(m.therapeuticCategory || "");
     setMedBaseDosePerKg(m.baseDosePerKg || ""); setMedMaximumDose(m.maximumDose || ""); setMedDrugInteractions(m.drugInteractions || "");
@@ -3249,13 +3298,13 @@ export function MasterEntriesPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Strength / Dosage</label>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Drug Content / Strength</label>
                   <input
                     type="text"
-                    placeholder="उदा. 625 mg, 500 mg..."
+                    placeholder="उदा. Amoxicillin 500mg + Clav 125mg..."
                     value={medDosage}
                     onChange={(e) => setMedDosage(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-blue-600 shadow-2xs"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium outline-none focus:border-blue-600 shadow-2xs"
                   />
                 </div>
               </div>
@@ -3336,27 +3385,46 @@ export function MasterEntriesPage() {
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600">
                   <tr>
-                    <th className="px-4 py-3">Drug Name</th>
+                    <th className="px-4 py-3">Drug Name &amp; Content</th>
                     <th className="px-4 py-3">Type</th>
                     <th className="px-4 py-3">Frequency</th>
                     <th className="px-4 py-3">Duration</th>
-                    <th className="px-4 py-3">Timing</th>
+                    <th className="px-4 py-3">Timing &amp; Instructions</th>
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
                   {medicines
-                    .filter((m) => m.name.toLowerCase().includes(medSearch.toLowerCase()))
+                    .filter((m) =>
+                      m.name.toLowerCase().includes(medSearch.toLowerCase()) ||
+                      (m.strength || "").toLowerCase().includes(medSearch.toLowerCase())
+                    )
                     .map((m, idx) => {
                       const realIdx = medicines.findIndex((orig) => orig.id === m.id && orig.name === m.name);
                       const targetIdx = realIdx >= 0 ? realIdx : idx;
+                      const displayContent =
+                        m.strength && m.strength.toLowerCase() !== "standard"
+                          ? m.strength
+                          : m.dosage && m.dosage.toLowerCase() !== "standard"
+                            ? m.dosage
+                            : "";
                       return (
                         <tr key={m.id || idx} className="hover:bg-slate-50/80 transition-colors">
-                          <td className="px-4 py-2.5 font-bold text-slate-900">{m.name}</td>
+                          <td className="px-4 py-2.5">
+                            <div className="font-bold text-slate-900">{m.name}</div>
+                            {displayContent && (
+                              <div className="text-[10.5px] text-slate-500 font-medium mt-0.5">{displayContent}</div>
+                            )}
+                          </td>
                           <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100 font-bold">{m.type}</span></td>
                           <td className="px-4 py-2.5 font-mono text-slate-600">{m.freq || m.frequency}</td>
                           <td className="px-4 py-2.5 text-slate-600">{m.duration}</td>
-                          <td className="px-4 py-2.5 text-slate-600">{m.timing}</td>
+                          <td className="px-4 py-2.5 text-slate-600">
+                            <div className="font-semibold text-slate-700">{m.timing}</div>
+                            {(m.specificInstructions || m.instructions) && (
+                              <div className="text-[10px] text-slate-400 truncate max-w-xs">{m.specificInstructions || m.instructions}</div>
+                            )}
+                          </td>
                           <td className="px-4 py-2.5 text-right whitespace-nowrap">
                             <div className="inline-flex items-center gap-1">
                               <button

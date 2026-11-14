@@ -2605,24 +2605,46 @@ export function sortMedicinesAlphabetically(list: MedicineMasterItem[]): Medicin
 }
 
 export function normalizeMasterMed(raw: any, idx: number): MedicineMasterItem {
-  const dosageVal = raw.dosage || raw.strength || "Standard";
+  const defaultMatch = DEFAULT_MASTER_MEDICINES.find(
+    (d) => (d.name || "").trim().toLowerCase() === String(raw.name || "").trim().toLowerCase()
+  );
+  const rawStrength = String(raw.strength || "").trim();
+  const rawDosage = String(raw.dosage || "").trim();
+
+  const strengthVal =
+    rawStrength && rawStrength.toLowerCase() !== "standard"
+      ? rawStrength
+      : defaultMatch?.strength && defaultMatch.strength.toLowerCase() !== "standard"
+        ? defaultMatch.strength
+        : rawDosage && rawDosage.toLowerCase() !== "standard"
+          ? rawDosage
+          : "";
+
+  const dosageVal =
+    rawDosage && rawDosage.toLowerCase() !== "standard"
+      ? rawDosage
+      : defaultMatch?.dosage && defaultMatch.dosage.toLowerCase() !== "standard"
+        ? defaultMatch.dosage
+        : "";
+
   const freqVal = raw.freq || raw.frequency || "1-0-1";
   const timingVal: string =
     raw.timing ||
+    defaultMatch?.timing ||
     (raw.instructions && String(raw.instructions).toLowerCase().includes("before")
       ? "Before Food"
       : "After Food");
-  let specInst = raw.specificInstructions ?? raw.instructions ?? "";
+  let specInst = raw.specificInstructions ?? raw.instructions ?? defaultMatch?.specificInstructions ?? "";
   if (specInst === "After Food" || specInst === "Before Food") {
     specInst = "";
   }
-  const custom: Record<string, string> = { ...(raw.customFields || {}) };
+  const custom: Record<string, string> = { ...(defaultMatch?.customFields || {}), ...(raw.customFields || {}) };
   return {
     id: raw.id || `med_${idx}_${Date.now()}`,
     name: raw.name || "",
     type: raw.type || "Tablet",
     dosage: dosageVal,
-    strength: raw.strength || dosageVal,
+    strength: strengthVal,
     freq: freqVal,
     frequency: freqVal,
     duration: raw.duration || "5 days",
