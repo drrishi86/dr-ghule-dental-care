@@ -3884,7 +3884,7 @@ export function ActionSuiteButtons({
         >
           <div 
             // ðŸ›¡ï¸ SQA TOUCH-HIJACK FIX: Enforced strictly bound onClick and stopPropagation logic alongside native overflow hiding
-            className="w-full max-w-lg rounded-3xl bg-white p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans overscroll-contain"
+            className="w-full max-w-lg rounded-3xl bg-white p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans max-h-[90vh] overflow-y-auto overscroll-contain"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-2.5 text-rose-600 font-extrabold text-sm">
@@ -4592,6 +4592,10 @@ export function ConsultantPayoutsManager() {
                 finalItemRevenue = Number(
                   matchedPlan.patient_preferred_final_cost ?? matchedPlan.final_treatment_cost ?? matchedPlan.estimated_total ?? 0
                 );
+              } else if (planProcs.length > 1 && !specificRow) {
+                 // à¤œà¤° à¤ªà¥à¤²à¥…à¤¨à¤®à¤§à¥à¤¯à¥‡ à¤…à¤¨à¥‡à¤• à¤ªà¥à¤°à¥‹à¤¸à¤¿à¤œà¤°à¥à¤¸ à¤…à¤¸à¤¤à¥€à¤² à¤†à¤£à¤¿ à¤¸à¥à¤ªà¥‡à¤¸à¤¿à¤«à¤¿à¤• à¤®à¥…à¤š à¤¸à¤¾à¤ªà¤¡à¤²à¤¾ à¤¨à¤¾à¤¹à¥€, 
+                 // à¤¤à¤° à¤•à¤¨à¥à¤¸à¤²à¥à¤Ÿà¤‚à¤Ÿà¤²à¤¾ à¤šà¥à¤•à¥€à¤¨à¥‡ à¤ªà¥‚à¤°à¥à¤£ à¤ªà¥à¤²à¥…à¤¨à¤šà¥€ à¤°à¤•à¥à¤•à¤® (à¤‰à¤¦à¤¾. 30,000) à¤®à¤¿à¤³à¥‚ à¤¨à¤¯à¥‡ à¤®à¥à¤¹à¤£à¥‚à¤¨ à¤¸à¥à¤°à¤•à¥à¤·à¤¿à¤¤ 0 à¤•à¤¿à¤‚à¤µà¤¾ à¤«à¥‰à¤²à¤¬à¥…à¤• à¤¸à¥‡à¤Ÿ à¤•à¤°à¤¾.
+                 finalItemRevenue = 0; 
               }
             }
             processedPlanDedupe.add(dedupeKey);
@@ -8006,8 +8010,12 @@ export function RetentionAnalyticsDashboard() {
               try {
                 const rawPlans = localStorage.getItem("clinic_treatment_plans_data");
                 const localPlans = rawPlans ? JSON.parse(rawPlans) : [];
-                const matchedPlan = localPlans.find((tp: any) => String(tp.patientId || tp.patient_id) === String(pid));
-                realPlanEstimate = Number(matchedPlan?.patientPreferredFinalCost ?? matchedPlan?.finalTreatmentCost ?? matchedPlan?.estimatedTotal ?? 0);
+                const matchedPlans = localPlans.filter((tp: any) => String(tp.patientId || tp.patient_id) === String(pid));
+                if (matchedPlans.length > 0) {
+                   matchedPlans.sort((a: any, b: any) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime());
+                   const latestPlan = matchedPlans[0];
+                   realPlanEstimate = Number(latestPlan?.patientPreferredFinalCost ?? latestPlan?.finalTreatmentCost ?? latestPlan?.estimatedTotal ?? 0);
+                }
               } catch {}
               const estimatedLoss = realPlanEstimate > 0 ? realPlanEstimate : 5000;
               lostRev += estimatedLoss;
@@ -8371,12 +8379,21 @@ export function ToothSelectorModal({
     // ðŸŒŸ BUG FIX: Bi-directional parser support for Pediatric Universal Notation (A-T).
     // Prevents non-numeric stripping that destroys primary tooth letters causing silent data loss on re-edit.
     return initialValue.split(/[,;\s]+/).map((t) => {
-      const cleanT = t.trim().toUpperCase();
+      let cleanT = t.trim().toUpperCase();
+      if (cleanT.startsWith("#")) cleanT = cleanT.substring(1);
       // Check if it's a Universal Letter (A-T)
       const fdiEntry = Object.entries(FDI_TO_UNIVERSAL).find(([fdi, univ]) => String(univ) === cleanT);
       if (fdiEntry) return Number(fdiEntry[0]);
-      // Otherwise fallback to numeric FDI / Universal
-      return parseInt(cleanT.replace(/[^0-9]/g, ""), 10);
+      // Check if the number is actually a Universal Number (1-32) that maps to FDI
+      const numericVal = parseInt(cleanT.replace(/[^0-9]/g, ""), 10);
+      if (!isNaN(numericVal)) {
+        if (notation === "universal") {
+           const fdiFromUniv = Object.entries(FDI_TO_UNIVERSAL).find(([fdi, univ]) => univ === numericVal);
+           if (fdiFromUniv) return Number(fdiFromUniv[0]);
+        }
+        return numericVal;
+      }
+      return NaN;
     }).filter((n) => !isNaN(n) && n in FDI_TO_UNIVERSAL);
   });
   if (!isOpen) return null;
@@ -8784,15 +8801,19 @@ ${livePassbookUrl}
       const amountPaid = Number(extraData?.amountPaid ?? (patient as any)?.totalPaid ?? 0);
       // ðŸ›¡ï¸ SQA FINANCIAL FIX: Removed Math.max(0) to allow accurate Negative Balances (Credits). Preventing silent deletion of patient advance payments.
       const balanceDue = Number(extraData?.balanceDue ?? (patient as any)?.outstandingBalance ?? (finalPayable - amountPaid));
-      let safeBillToken = `bill_${patient.id}`;
+      let safeBillToken = billNo || `bill_${patient.id}`;
       try {
         const rawBills = localStorage.getItem("clinic_bills_data");
         if (rawBills) {
           const parsedBills = JSON.parse(rawBills);
-          const matchedBill = Array.isArray(parsedBills)
-            ? parsedBills.find((b: any) => String(b?.patientId || b?.patient_id) === String(patient.id) || String(b?.billNo || b?.bill_no) === String(billNo))
-            : null;
-          if (matchedBill?.id) safeBillToken = matchedBill.id;
+          if (Array.isArray(parsedBills)) {
+             // ðŸ›¡ï¸ SQA IDOR FIX: Get the exact UUID of the bill to match the RLS policy of the public view page
+             const matchedBill = parsedBills.find((b: any) => {
+               if (billNo && String(b?.billNo || b?.bill_no) === String(billNo)) return true;
+               return String(b?.patientId || b?.patient_id) === String(patient.id);
+             });
+             if (matchedBill?.id) safeBillToken = matchedBill.id;
+          }
         }
       } catch {}
       const liveBillUrl = `https://dr-ghule-dental-care.vercel.app/view-bill/${encodeURIComponent(safeBillToken)}`;

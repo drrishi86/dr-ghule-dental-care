@@ -150,8 +150,10 @@ export function GlobalVoiceTyping() {
   const startMobileSpeechEngine = (): boolean => {
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) return false;
-
+    if (!SpeechRecognition) {
+      showStatus("⚠️ ब्राउझर सपोर्ट करत नाही (Chrome वापरा).");
+      return false;
+    }
     try {
       if (nativeRecognitionRef.current) {
         try { nativeRecognitionRef.current.abort(); } catch {}
@@ -236,7 +238,10 @@ export function GlobalVoiceTyping() {
       showStatus(lang === "mr" ? "💻 Whisper: ऐकत आहे..." : "💻 Whisper: Listening...");
     } catch (err: any) {
       console.warn("Laptop recorder failed:", err);
-      startMobileSpeechEngine();
+      const fallbackStarted = startMobileSpeechEngine();
+      if (!fallbackStarted) {
+        showStatus("⚠️ मायक्रोफोन ॲक्सेस नाकारला गेला.");
+      }
     }
   };
 
