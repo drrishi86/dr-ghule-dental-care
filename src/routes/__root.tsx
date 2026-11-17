@@ -408,10 +408,12 @@ function GlobalSpotlightSearch() {
 }
 
 function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
-  // चालू URL तपासणे: रुग्ण /self-registration, /view-bill, किंवा /view-passbook वर असेल तर पासवर्ड न विचारता थेट उघडा!
   const routerState = useRouterState();
   const currentPath = routerState.location.pathname;
+  
+  // 🌟 FIX: Added "/" (Login Page) to public routes to prevent endless loading spinner
   const isPublicRoute =
+    currentPath === "/" ||
     currentPath === "/self-registration" ||
     currentPath.startsWith("/self-registration") ||
     currentPath === "/view-bill" ||
