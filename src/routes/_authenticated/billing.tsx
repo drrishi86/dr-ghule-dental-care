@@ -1015,26 +1015,26 @@ function BillingClientOnly() {
     );
   };
 
-  const treatmentsTotal = Array.isArray(treatmentRows)
+  const treatmentsTotal = safeRoundCurrency(Array.isArray(treatmentRows)
     ? treatmentRows.reduce((sum, item) => sum + (Number(item?.charges) || 0), 0)
-    : 0;
-  const numConsultationFee = Number(consultationFee) || 0;
-  const numIopaFee = Number(iopaFee) || 0;
-  const grossServicesTotal = numConsultationFee + numIopaFee + treatmentsTotal;
+    : 0);
+  const numConsultationFee = safeRoundCurrency(Number(consultationFee) || 0);
+  const numIopaFee = safeRoundCurrency(Number(iopaFee) || 0);
+  const grossServicesTotal = safeRoundCurrency(numConsultationFee + numIopaFee + treatmentsTotal);
 
-  const numBillDiscount = Number(billDiscount) || 0;
+  const numBillDiscount = safeRoundCurrency(Number(billDiscount) || 0);
   const isDiscountInvalid = numBillDiscount > grossServicesTotal;
-  const totalAmount = Math.max(0, grossServicesTotal - numBillDiscount);
+  const totalAmount = safeRoundCurrency(Math.max(0, grossServicesTotal - numBillDiscount));
   
-  const historicalPaidTotal = Array.isArray(historicalReceipts)
+  const historicalPaidTotal = safeRoundCurrency(Array.isArray(historicalReceipts)
     ? historicalReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0)
-    : 0;
+    : 0);
   
-  const maxAllowablePayment = Math.max(0, totalAmount - historicalPaidTotal);
-  const paymentTodayNum = Number(newPaymentAmount) || 0;
+  const maxAllowablePayment = safeRoundCurrency(Math.max(0, totalAmount - historicalPaidTotal));
+  const paymentTodayNum = safeRoundCurrency(Number(newPaymentAmount) || 0);
   const isOverpaymentAttempt = paymentTodayNum > maxAllowablePayment;
-  const totalPaidAfterToday = historicalPaidTotal + paymentTodayNum;
-  const outstandingBalanceAfterToday = Math.max(0, totalAmount - totalPaidAfterToday);
+  const totalPaidAfterToday = safeRoundCurrency(historicalPaidTotal + paymentTodayNum);
+  const outstandingBalanceAfterToday = safeRoundCurrency(Math.max(0, totalAmount - totalPaidAfterToday));
 
   const handleDiscountChange = (rawVal: string) => {
     if (rawVal === "") {
@@ -1526,8 +1526,8 @@ function BillingClientOnly() {
         
         updatedReceiptsList = updatedReceiptsList.map(r => episodeReceipts.find(er => er.id === r.id) || r);
         
-        const updatedEpisodePaid = episodeReceipts.reduce((s, r) => s + (Number(r?.amount) || 0), 0);
-        const updatedBalanceDue = Math.max(0, totalAmount - updatedEpisodePaid);
+        const updatedEpisodePaid = safeRoundCurrency(episodeReceipts.reduce((s, r) => s + (Number(r?.amount) || 0), 0));
+        const updatedBalanceDue = safeRoundCurrency(Math.max(0, totalAmount - updatedEpisodePaid));
 
         // 🌟 UPDATE INSTALLMENTS WITH GENERATED RECEIPT NO
         let syncedInstallments = [...billInstallments];
@@ -1629,9 +1629,9 @@ function BillingClientOnly() {
         }
 
         const patAllBills = updatedBills.filter((b) => String(b.patientId) === String(patId));
-        const aggTotalCharges = patAllBills.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0);
-        const aggTotalPaid = patAllBills.reduce((s, b) => s + (Number(b.paidAmount) || 0), 0);
-        const aggBalanceDue = Math.max(0, aggTotalCharges - aggTotalPaid);
+        const aggTotalCharges = safeRoundCurrency(patAllBills.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0));
+        const aggTotalPaid = safeRoundCurrency(patAllBills.reduce((s, b) => s + (Number(b.paidAmount) || 0), 0));
+        const aggBalanceDue = safeRoundCurrency(Math.max(0, aggTotalCharges - aggTotalPaid));
 
         const updatedPatients = patients.map((p) => {
           if (String(p.id) === String(patId)) {
