@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate, redirect } from "@tanstack/react-router";
 import { useState } from "react";
+import { supabase } from "@/lib/supabase";
 import { setCurrentUserSession, getCurrentUserSession } from "@/lib/clinicStore";
 
 export const Route = createFileRoute("/")({
@@ -24,52 +25,37 @@ export function LoginPage() {
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(false);
     setLoading(true);
 
     const cleanEmail = email.trim().toLowerCase();
-    const cleanPassword = password.trim();
 
-    const savedAdminPwd = (localStorage.getItem("clinic_admin_password") || "ADMIN123").trim();
-    const savedStaffPin = (localStorage.getItem("clinic_staff_pin") || "CLINIC123").trim();
+    try {
+      const { data, error: authError } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password: password,
+      });
 
-    // Doctor / Owner Dentist Credentials (Strict Custom Password Enforcement)
-    const isDoctor =
-      (cleanEmail === "drrishi86@gmail.com" ||
-        cleanEmail === "dr.hrishikeshghule@gmail.com" ||
-        cleanEmail.includes("rishi")) &&
-      cleanPassword === savedAdminPwd;
+      if (authError || !data.user) {
+        setError(true);
+        setLoading(false);
+        return;
+      }
 
-    // Receptionist / Front Desk Credentials
-    const isReceptionist =
-      (cleanEmail === "reception@clinic.com" ||
-        cleanEmail === "receptionist@clinic.com" ||
-        cleanEmail.includes("reception")) &&
-      (cleanPassword === savedStaffPin || cleanPassword === savedAdminPwd);
-
-    if (isDoctor) {
-      const doctorUser = {
-        name: "Dr. Hrishikesh Ghule",
-        role: "dentist" as const,
-      };
-      sessionStorage.setItem("clinic_portal_unlocked", "true");
-      setCurrentUserSession(doctorUser);
-      localStorage.setItem("clinic_session", JSON.stringify(doctorUser));
-      localStorage.setItem("clinic_user_session", JSON.stringify(doctorUser));
+      const isDoctor = cleanEmail.includes("rishi") || cleanEmail.includes("hrishikesh");
+      const role = isDoctor ? ("dentist" as const) : ("receptionist" as const);
+      const name = isDoctor ? "Dr. Hrishikesh Ghule" : "Clinic Reception Desk";
+      
+      const sessionUser = { name, role };
+      
+      setCurrentUserSession(sessionUser);
+      localStorage.setItem("clinic_session", JSON.stringify(sessionUser));
+      localStorage.setItem("clinic_user_session", JSON.stringify(sessionUser));
+      
       navigate({ to: "/dashboard" });
-    } else if (isReceptionist) {
-      const receptionistUser = {
-        name: "Clinic Reception Desk",
-        role: "receptionist" as const,
-      };
-      sessionStorage.setItem("clinic_portal_unlocked", "true");
-      setCurrentUserSession(receptionistUser);
-      localStorage.setItem("clinic_session", JSON.stringify(receptionistUser));
-      localStorage.setItem("clinic_user_session", JSON.stringify(receptionistUser));
-      navigate({ to: "/dashboard" });
-    } else {
+    } catch (err) {
       setError(true);
       setLoading(false);
     }

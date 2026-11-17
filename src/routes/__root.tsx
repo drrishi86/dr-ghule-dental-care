@@ -39,6 +39,7 @@ import {
   Patient,
   syncPatientsFromCloud,
 } from "../lib/clinicStore";
+import { supabase } from "@/lib/supabase";
 
 const CLINIC_ACCESS_TOKEN_KEY = "clinic_portal_unlocked";
 const ADMIN_PASSWORD_KEY = "clinic_admin_password";
@@ -229,12 +230,20 @@ function GlobalSpotlightSearch() {
   const filteredPatients = useMemo(() => {
     if (!query.trim()) return patients.slice(0, 8);
     const q = query.toLowerCase().trim();
-    return patients.filter((p) => {
-      const name = (p.name || "").toLowerCase();
-      const regId = (p.registrationId || "").toLowerCase();
-      const mobile = (p.mobile || "").toLowerCase();
-      return name.includes(q) || regId.includes(q) || mobile.includes(q);
-    }).slice(0, 10);
+    
+    const results: Patient[] = [];
+    for (let i = 0; i < patients.length; i++) {
+      const p = patients[i];
+      if (
+        (p.name && p.name.toLowerCase().includes(q)) ||
+        (p.registrationId && p.registrationId.toLowerCase().includes(q)) ||
+        (p.mobile && p.mobile.includes(q))
+      ) {
+        results.push(p);
+      }
+      if (results.length >= 10) break;
+    }
+    return results;
   }, [patients, query]);
 
   const selectPatientAndNavigate = (patient: Patient, destination?: string) => {
@@ -419,24 +428,31 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
   const [passError, setPassError] = useState(false);
 
   useEffect(() => {
-    if (isPublicRoute) return;
+    if (isPublicRoute || currentPath === "/") return;
+    
     if (typeof window !== "undefined") {
-      const checkAccess = () => {
-        const token = sessionStorage.getItem(CLINIC_ACCESS_TOKEN_KEY);
-        if (token === "true") {
+      const checkSupabaseSession = async () => {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) {
           setIsUnlocked(true);
         } else {
           setIsUnlocked(false);
+          window.location.href = "/";
         }
       };
       
-      checkAccess();
-      
-      // 🌟 SECURITY AUDIT FIX: Sync unlock state across multiple tabs
-      window.addEventListener("storage", checkAccess);
-      return () => window.removeEventListener("storage", checkAccess);
+      checkSupabaseSession();
+
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_OUT') {
+          setIsUnlocked(false);
+          window.location.href = "/";
+        }
+      });
+
+      return () => subscription.unsubscribe();
     }
-  }, [isPublicRoute]);
+  }, [isPublicRoute, currentPath]);
 
   if (isPublicRoute) {
     return <>{children}</>;

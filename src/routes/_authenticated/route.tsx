@@ -65,9 +65,18 @@ const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 
 const playMedicalAlertChime = () => {
   try {
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) {
+      return;
+    }
+
     const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
+    
+    if (ctx.state === 'suspended') {
+        ctx.resume();
+    }
+
     const osc1 = ctx.createOscillator();
     const gain1 = ctx.createGain();
     osc1.type = "sine";
@@ -95,7 +104,7 @@ const playMedicalAlertChime = () => {
       }
     }, 700);
   } catch {
-    // Ignore audio context restriction if user hasn't interacted yet
+    // Silent catch
   }
 };
 
@@ -365,7 +374,7 @@ export function AuthenticatedLayout() {
       ];
       const normalizedPath = currentPath.replace(/\/+$/, "") || "/";
       if (dentistOnlyPaths.some((p) => normalizedPath === p || normalizedPath.startsWith(`${p}/`))) {
-        navigate({ to: "/dashboard" });
+        navigate({ to: "/dashboard", replace: true });
       }
     }
   }, [currentPath, user?.role, navigate]);
