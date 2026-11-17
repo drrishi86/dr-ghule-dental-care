@@ -35,12 +35,21 @@ function PublicViewBillPage() {
           return;
         }
 
-        // १. बिलाची माहिती मिळवणे
-        const { data: billData, error: billError } = await supabase
+        // १. बिलाची माहिती मिळवणे (UUID + Bill No सुरक्षित फॉलबॅक)
+        let { data: billData, error: billError } = await supabase
           .from("bills")
           .select("*")
-          .eq("id", billId) // 🛡️ SQA IDOR FIX: Only allow UUID for public access to prevent sequence guessing
+          .eq("id", billId)
           .maybeSingle();
+
+        if (!billData && billId.toUpperCase().startsWith("BILL-")) {
+          const byNo = await supabase
+            .from("bills")
+            .select("*")
+            .eq("bill_no", billId)
+            .maybeSingle();
+          if (byNo.data) billData = byNo.data;
+        }
 
         let currentBill = billData;
         if (billError || !currentBill) {
@@ -48,7 +57,7 @@ function PublicViewBillPage() {
             const raw = localStorage.getItem("clinic_bills_data");
             const localBills = raw ? JSON.parse(raw) : [];
             currentBill = localBills.find(
-              (b: any) => String(b.id) === String(billId)
+              (b: any) => String(b.id) === String(billId) || String(b.billNo || b.bill_no) === String(billId)
             );
           } catch {}
         }

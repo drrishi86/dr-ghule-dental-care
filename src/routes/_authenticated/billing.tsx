@@ -1219,13 +1219,24 @@ function BillingClientOnly() {
         let matchedOne = false;
         updatedInstallmentsForFastBill = updatedInstallmentsForFastBill.map((inst) => {
           runningSum += Number(inst.amount) || 0;
-          if (inst.status !== "Paid" && (newPaidTotal >= runningSum || (!matchedOne && Number(inst.amount) === collectNum))) {
-            matchedOne = true;
-            return { ...inst, status: "Paid" as const, receiptNo: newReceipt.receiptNo, paidDate: newReceipt.date, paymentMode: fastCollectMode };
+          if (inst.status !== "Paid") {
+            if (newPaidTotal >= runningSum) {
+              matchedOne = true;
+              return { ...inst, status: "Paid" as const, receiptNo: newReceipt.receiptNo, paidDate: newReceipt.date, paymentMode: fastCollectMode };
+            }
+            if (!matchedOne && Number(inst.amount) === collectNum) {
+              matchedOne = true;
+              return { ...inst, status: "Paid" as const, receiptNo: newReceipt.receiptNo, paidDate: newReceipt.date, paymentMode: fastCollectMode };
+            }
           }
           return inst;
         });
       }
+
+      const updatedFastReceipts = [
+        ...(Array.isArray(fastCollectBill.receipts) ? fastCollectBill.receipts.filter(Boolean) : []),
+        newReceipt,
+      ];
 
       const updatedBills = bills.map((b) => {
         if (b.id === fastCollectBill.id || (b.billNo || (b as any).bill_no) === actualBillNo) {
@@ -1234,6 +1245,7 @@ function BillingClientOnly() {
             paidAmount: newPaidTotal,
             balanceDue: newBalDue,
             status: (newBalDue === 0 ? "Paid" : "Partial") as any,
+            receipts: updatedFastReceipts,
             installments: updatedInstallmentsForFastBill,
           };
         }
@@ -1246,6 +1258,7 @@ function BillingClientOnly() {
         balance_due: newBalDue,
         outstanding_balance: newBalDue,
         status: newBalDue === 0 ? "Paid" : "Partial",
+        receipts: updatedFastReceipts,
         installments: updatedInstallmentsForFastBill,
       }).eq("id", fastCollectBill.id);
 
@@ -1385,8 +1398,16 @@ function BillingClientOnly() {
       const pat = Array.isArray(patients) ? patients.find((p) => p && String(p.id) === String(patId)) : undefined;
       if (patId && pat) {
         const safeBillsArray = Array.isArray(bills) ? bills.filter(Boolean) : [];
-        const patientExistingBill = safeBillsArray.find((b) => String(b.patientId || (b as any).patient_id) === String(patId));
-        const actualBillNo = editingBillNo || patientExistingBill?.billNo || (patientExistingBill as any)?.bill_no || (pat as any)?.billNo || (pat as any)?.bill_no || generateBillNo();
+        const patientExistingBill = safeBillsArray.find((b) => {
+          if (editingBillNo && String(b.billNo || (b as any).bill_no) === String(editingBillNo)) return true;
+          if (activeBillId && String(b.id) === String(activeBillId)) return true;
+          if (currentEpisodeId) {
+            return String(b.patientId || (b as any).patient_id) === String(patId) &&
+              String(b.episodeId || (b as any).episode_id || "") === String(currentEpisodeId);
+          }
+          return false;
+        });
+        const actualBillNo = editingBillNo || patientExistingBill?.billNo || (patientExistingBill as any)?.bill_no || generateBillNo();
         
         let finalBillId = activeBillId || patientExistingBill?.id;
         if (editingBillNo) {
@@ -1394,7 +1415,7 @@ function BillingClientOnly() {
           if (match && match.id) finalBillId = match.id;
         }
         if (!finalBillId) {
-          finalBillId = `bill_${patId}`;
+          finalBillId = currentEpisodeId ? `bill_${currentEpisodeId}` : `bill_${patId}_${Date.now()}`;
           setActiveBillId(finalBillId);
         }
         setEditingBillNo(actualBillNo);
@@ -1520,7 +1541,11 @@ function BillingClientOnly() {
                 matchedTarget = true;
                 return { ...inst, status: "Paid" as const, receiptNo: latestRec.receiptNo, paidDate: latestRec.date, paymentMode: latestRec.modeOfPayment };
               }
-              if (updatedEpisodePaid >= runningSum || (!matchedTarget && !activeInstallmentIdBeingPaid && Number(inst.amount) === paymentTodayNum)) {
+              if (updatedEpisodePaid >= runningSum) {
+                matchedTarget = true;
+                return { ...inst, status: "Paid" as const, receiptNo: latestRec.receiptNo, paidDate: latestRec.date, paymentMode: latestRec.modeOfPayment };
+              }
+              if (!matchedTarget && !activeInstallmentIdBeingPaid && Number(inst.amount) === paymentTodayNum) {
                 matchedTarget = true;
                 return { ...inst, status: "Paid" as const, receiptNo: latestRec.receiptNo, paidDate: latestRec.date, paymentMode: latestRec.modeOfPayment };
               }
@@ -2594,7 +2619,7 @@ function BillingClientOnly() {
                               ];
                               const remCount = adv > 0 && count > 1 ? count - 1 : count;
                               const remPool = adv > 0 && count > 1 ? targetPool - adv : targetPool;
-                              const eachAmt = Math.round(remPool / remCount);
+                              const eachAmt = Math.floor(remPool / remCount);
 
                               const generated: typeof billInstallments = [];
                               for (let i = 0; i < count; i++) {

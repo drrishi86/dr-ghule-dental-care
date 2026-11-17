@@ -267,14 +267,16 @@ export function LiveSessionSecurity() {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleRevokeSession(s.id, s.user_name)}
-                  title="Revoke session"
-                  className="ml-1 p-1 rounded-md text-rose-600 hover:bg-rose-100 hover:text-rose-800 transition cursor-pointer shrink-0"
-                >
-                  <XCircle className="size-3.5" />
-                </button>
+                {currentUser?.role !== "receptionist" && (
+                  <button
+                    type="button"
+                    onClick={() => handleRevokeSession(s.id, s.user_name)}
+                    title="Revoke session (Owner Dentist Only)"
+                    className="ml-1 p-1 rounded-md text-rose-600 hover:bg-rose-100 hover:text-rose-800 transition cursor-pointer shrink-0"
+                  >
+                    <XCircle className="size-3.5" />
+                  </button>
+                )}
               </div>
             ))
           )}

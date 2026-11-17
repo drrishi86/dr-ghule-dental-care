@@ -82,7 +82,7 @@ export function RvgAutoBridge({ patientId, patientName }: { patientId?: string, 
             patient_name: patientName || "Patient",
             report_type: "IOPA",
             date: todayIso,
-            file_urls: [pubData.publicUrl],
+            files: [pubData.publicUrl],
             notes: `[IOPA]: Auto-synced from RVG sensor (${newestFile.name})`,
           });
           window.dispatchEvent(new Event("clinic_reports_updated"));

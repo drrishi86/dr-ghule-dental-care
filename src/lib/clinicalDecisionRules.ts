@@ -75,7 +75,7 @@ export function parseIopaTextForTooth(rawReportNotes: string, toothNo: string): 
   });
 
   if (relevantLines.length === 0) {
-    relevantLines = lines.filter((l) => !/Tooth\s*#?\s*\d+/i.test(l));
+    relevantLines = lines.filter((l) => !/(?:Tooth\s*#?\s*|#\b)[1-8][1-8]\b/i.test(l));
   }
 
   const combined = relevantLines.join(" | ");
@@ -1456,28 +1456,28 @@ export function calculatePediatricDose(
 
   const dLower = drugName.toLowerCase();
 
-  // Paracetamol: 10-15 mg/kg/dose QDS/TDS (max 60 mg/kg/day)
+  // Paracetamol: 10-15 mg/kg/dose QDS/TDS (max 60 mg/kg/day, capped at 500mg single pediatric dose)
   if (dLower.includes("paracetamol") || dLower.includes("pcm") || dLower.includes("crocin") || dLower.includes("calpol")) {
-    const singleMg = Math.round(wt * 12.5);
+    const singleMg = Math.min(500, Math.round(wt * 12.5));
     return {
       singleDoseMg: singleMg,
       frequency: "1-1-1",
       timing: "After Food",
       duration: "3 days (SOS for fever/pain)",
-      instructions: `12.5 mg/kg/dose. Give ${singleMg} mg orally every 6-8 hours as needed for fever or pain. Do not exceed 4 doses in 24 hours.`,
+      instructions: `12.5 mg/kg/dose (Max 500mg/dose). Give ${singleMg} mg orally every 6-8 hours as needed for fever or pain. Do not exceed 4 doses in 24 hours.`,
     };
   }
 
-  // Amoxicillin: 25-40 mg/kg/day in 2 or 3 divided doses
+  // Amoxicillin: 25-40 mg/kg/day in 2 or 3 divided doses (capped at 500mg single dose)
   if (dLower.includes("amoxicillin") || dLower.includes("novamox") || dLower.includes("mox")) {
     const dailyTotal = wt * 30;
-    const singleMg = Math.round(dailyTotal / 3);
+    const singleMg = Math.min(500, Math.round(dailyTotal / 3));
     return {
       singleDoseMg: singleMg,
       frequency: "1-1-1",
       timing: "After Food",
       duration: "5 days",
-      instructions: `30 mg/kg/day divided TDS. Give ${singleMg} mg orally every 8 hours for 5 full days. Complete the full antibiotic course.`,
+      instructions: `30 mg/kg/day divided TDS (Max 500mg/dose). Give ${singleMg} mg orally every 8 hours for 5 full days. Complete the full antibiotic course.`,
     };
   }
 

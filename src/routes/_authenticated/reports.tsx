@@ -1019,29 +1019,29 @@ export function ReportsPage() {
                 </div>
               )}
 
-              {reportType === "OPG" && (
+              <div className={reportType === "OPG" ? "block" : "hidden"}>
                 <OpgInterpretationWidget
                   onChange={(compiledSummary) => {
                     setReportNotesByType((prev) => ({ ...prev, OPG: compiledSummary }));
                   }}
                 />
-              )}
+              </div>
 
-              {reportType === "CBCT" && (
+              <div className={reportType === "CBCT" ? "block" : "hidden"}>
                 <CbctInterpretationWidget
                   onChange={(compiledSummary) => {
                     setReportNotesByType((prev) => ({ ...prev, CBCT: compiledSummary }));
                   }}
                 />
-              )}
+              </div>
 
-              {reportType === "Blood Report" && (
+              <div className={reportType === "Blood Report" ? "block" : "hidden"}>
                 <BloodReportWidget
                   onChange={(compiledSummary) => {
                     setReportNotesByType((prev) => ({ ...prev, "Blood Report": compiledSummary }));
                   }}
                 />
-              )}
+              </div>
 
               {reportType === "Other" && (
                 <div className="space-y-1.5 bg-blue-50/40 p-3 rounded-xl border border-blue-200">

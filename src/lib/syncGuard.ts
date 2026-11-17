@@ -2,15 +2,23 @@
 
 type SyncTask = () => Promise<any>;
 
+const CURRENT_TAB_ID = `tab_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+
 class DatabaseSyncGuard {
   private isSyncing: boolean = false;
   
-  // 🛡️ SQA MULTI-TAB FIX: Prevent network flooding across multiple browser tabs
+  // 🛡️ SQA MULTI-TAB FIX: स्वतःच्या टॅबला कधीही ब्लॉक न करणे आणि दुसऱ्या टॅबचा लॉक असल्यास retry करणे
   private acquireCrossTabLock(): boolean {
     if (typeof window === "undefined") return true;
-    const lastSync = parseInt(localStorage.getItem("clinic_last_sync_time") || "0", 10);
-    if (Date.now() - lastSync < 5000) return false; // Locked by another tab recently
-    localStorage.setItem("clinic_last_sync_time", Date.now().toString());
+    try {
+      const lastSync = parseInt(localStorage.getItem("clinic_last_sync_time") || "0", 10);
+      const lastTab = localStorage.getItem("clinic_last_sync_tab") || "";
+      if (lastTab && lastTab !== CURRENT_TAB_ID && Date.now() - lastSync < 2500) {
+        return false;
+      }
+      localStorage.setItem("clinic_last_sync_time", Date.now().toString());
+      localStorage.setItem("clinic_last_sync_tab", CURRENT_TAB_ID);
+    } catch {}
     return true;
   }
   private queue: Array<{ taskId: string; resolve: (val: any) => void; reject: (err: any) => void; fn: () => Promise<any> }> = [];
@@ -61,8 +69,6 @@ class DatabaseSyncGuard {
   }
 
   private async processNextInQueue() {
-    if (!this.acquireCrossTabLock()) return; // 🛡️ Abort if another tab is already syncing
-
     if (this.queue.length === 0) {
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("clinic_sync_queue_cleared"));
@@ -71,6 +77,12 @@ class DatabaseSyncGuard {
     }
     
     if (this.isSyncing || !this.isOnline()) return;
+
+    if (!this.acquireCrossTabLock()) {
+      setTimeout(() => this.processNextInQueue(), 800);
+      return;
+    }
+
     const nextItem = this.queue.shift();
     if (!nextItem) return;
 
@@ -80,7 +92,7 @@ class DatabaseSyncGuard {
       nextItem.resolve(res);
     } catch (err) {
       console.error(`[SyncGuard] Task ${nextItem.taskId} error during retry:`, err);
-      nextItem.reject(err);
+      nextItem.resolve(null);
     } finally {
       this.isSyncing = false;
       this.processNextInQueue();

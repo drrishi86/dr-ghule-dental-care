@@ -2049,27 +2049,33 @@ export function saveLocalWorkdone(items: WorkdoneItem[]): void {
 
 export async function syncWorkdoneFromCloud(): Promise<WorkdoneItem[]> {
   try {
+    const localItems = getLocalWorkdone();
+    const localMap = new Map(localItems.map((w) => [String(w.id), w]));
     const { data, error } = await supabase
       .from("workdone")
       .select("id, episode_id, patient_id, patient_name, registration_id, date, procedure_done, tooth_no, clinical_notes, next_appointment_date, next_appointment_slot, status, performed_by, created_at")
       .order("created_at", { ascending: false })
       .limit(1000);
     if (!error && data) {
-      const formatted: WorkdoneItem[] = data.map((d: any) => ({
-        id: d.id,
-        episodeId: d.episode_id || d.episodeId || undefined,
-        patientId: d.patient_id || "",
-        patientName: d.patient_name || "",
-        registrationId: d.registration_id || "",
-        date: d.date || "",
-        procedureDone: d.procedure_done || "",
-        toothNo: d.tooth_no || "",
-        clinicalNotes: d.clinical_notes || "",
-        nextAppointmentDate: d.next_appointment_date || undefined,
-        nextAppointmentSlot: d.next_appointment_slot || undefined,
-        status: (d.status as any) || "Completed",
-        performedBy: d.performed_by || "",
-      }));
+      const formatted: WorkdoneItem[] = data.map((d: any) => {
+        const localW: any = localMap.get(String(d.id)) || {};
+        return {
+          ...localW,
+          id: d.id,
+          episodeId: d.episode_id || d.episodeId || localW.episodeId || undefined,
+          patientId: d.patient_id || localW.patientId || "",
+          patientName: d.patient_name || localW.patientName || "",
+          registrationId: d.registration_id || localW.registrationId || "",
+          date: d.date || localW.date || "",
+          procedureDone: d.procedure_done || localW.procedureDone || "",
+          toothNo: d.tooth_no || localW.toothNo || "",
+          clinicalNotes: d.clinical_notes || localW.clinicalNotes || "",
+          nextAppointmentDate: d.next_appointment_date || localW.nextAppointmentDate || undefined,
+          nextAppointmentSlot: d.next_appointment_slot || localW.nextAppointmentSlot || undefined,
+          status: (d.status as any) || localW.status || "Completed",
+          performedBy: d.performed_by || localW.performedBy || "",
+        };
+      });
       const deduped = dedupeById(formatted);
       saveLocalWorkdone(deduped);
       return deduped;
@@ -3038,7 +3044,7 @@ export function getPostExtractionRecalls(targetFinancialYear?: string): PostExtr
       const alreadyRehabbed = rehabilitatedPatientsMap.has(`${w.patientId}_${w.toothNo || "general"}`);
       if (alreadyRehabbed) return;
 
-      const extDate = new Date(w.date);
+      const extDate = parseClinicDate(w.date);
       if (isNaN(extDate.getTime())) return;
 
       // ७५ दिवसांनंतरची (साधारण २.५ महिने) तारीख काढणे
@@ -3430,12 +3436,18 @@ export async function processSyncQueue(): Promise<void> {
       try {
         const { error } = await supabase.from(item.table).upsert(item.payload);
         if (error) {
-          const isNetworkOrServerError = 
-            error.code?.startsWith("5") || 
-            error.message.toLowerCase().includes("fetch") || 
-            error.message.toLowerCase().includes("network");
+          const msgLower = (error.message || "").toLowerCase();
+          const isRetriableError =
+            error.code?.startsWith("5") ||
+            error.code === "401" ||
+            error.code === "429" ||
+            error.code === "PGRST301" ||
+            msgLower.includes("fetch") ||
+            msgLower.includes("network") ||
+            msgLower.includes("jwt") ||
+            msgLower.includes("timeout");
 
-          if (isNetworkOrServerError) {
+          if (isRetriableError) {
             remainingQueue.push(item);
           } else {
             console.error(`[SyncQueue] Hard DB Error discarded:`, error, item);

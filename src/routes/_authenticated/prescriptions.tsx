@@ -692,16 +692,16 @@ export function PrescriptionsPage() {
     const medHistoryLower = activePatientMedicalHistory.join(" ").toLowerCase();
     const combinedPatientProfile = `${currentMedsLower} ${medHistoryLower}`;
 
-    const builderMedLower = (selectedMed?.name || medSearch || "").trim().toLowerCase();
+    const builderMedLower = `${selectedMed?.name || medSearch || ""} ${selectedMed?.strength || medStrength || ""}`.trim().toLowerCase();
     const prescribedNames = [
-      ...items.map((it) => (it.medicineName || "").toLowerCase()),
+      ...items.map((it) => `${it.medicineName || ""} ${it.strength || ""}`.toLowerCase()),
       ...(builderMedLower ? [builderMedLower] : []),
     ];
 
-    // 🌟 Identify Prescribed Drug Classes from Master Formulary
-    const hasPenicillin = prescribedNames.some(n => n.includes("amoxicillin") || n.includes("augmentin") || n.includes("clavam") || n.includes("novamox") || n.includes("ampicillin") || n.includes("moxikind"));
-    const hasMetronidazole = prescribedNames.some(n => n.includes("metronidazole") || n.includes("flagyl") || n.includes("metrogyl"));
-    const hasNSAID = prescribedNames.some(n => n.includes("zerodol") || n.includes("brufen") || n.includes("combiflam") || n.includes("ibuprofen") || n.includes("aceclofenac") || n.includes("diclofenac") || n.includes("ketorolac") || n.includes("mefenamic") || n.includes("meftal") || n.includes("piroxicam") || n.includes("dolonex") || n.includes("chymoral"));
+    // 🌟 Identify Prescribed Drug Classes from Master Formulary (Name + Composition)
+    const hasPenicillin = prescribedNames.some(n => n.includes("amoxicillin") || n.includes("amoxclav") || n.includes("velclav") || n.includes("augmentin") || n.includes("clavam") || n.includes("novamox") || n.includes("ampicillin") || n.includes("moxikind"));
+    const hasMetronidazole = prescribedNames.some(n => n.includes("metronidazole") || n.includes("flagyl") || n.includes("metrogyl") || n.includes("ornidazole"));
+    const hasNSAID = prescribedNames.some(n => n.includes("zerodol") || n.includes("brufen") || n.includes("combiflam") || n.includes("ibugesic") || n.includes("ibuprofen") || n.includes("aceclofenac") || n.includes("diclofenac") || n.includes("ketorolac") || n.includes("mefenamic") || n.includes("meftagesic") || n.includes("meftal") || n.includes("piroxicam") || n.includes("dolonex") || n.includes("chymoral-ap") || n.includes("chymoral plus"));
     const hasParacetamol = prescribedNames.some(n => n.includes("paracetamol") || n.includes("dolo") || n.includes("calpol") || n.includes("crocin"));
     const hasCephalosporin = prescribedNames.some(n => n.includes("cefixime") || n.includes("zifi") || n.includes("cefig") || n.includes("taxim"));
     const hasPPI = prescribedNames.some(n => n.includes("pantoprazole") || n.includes("pan") || n.includes("omeprazole") || n.includes("omee") || n.includes("rabeprazole") || n.includes("grab") || n.includes("rantac"));
@@ -1009,14 +1009,14 @@ export function PrescriptionsPage() {
 
   const handleSelectMed = (med: MedicineMasterItem) => {
     recordMedicineUsage(med.name);
-    // १. ड्रग ॲलर्जी गार्ड तपासणी
-    const medNameLower = med.name.toLowerCase();
+    // १. ड्रग ॲलर्जी गार्ड तपासणी (Name + Strength/Composition)
+    const medNameLower = `${med.name} ${med.strength || ""}`.toLowerCase();
     const hasPenicillinAllergy = activePatientMedicalHistory.some(m => {
       const l = m.toLowerCase();
       return l.includes("allergy") || l.includes("penicillin") || l.includes("amoxicillin");
     });
 
-    if (hasPenicillinAllergy && (medNameLower.includes("amoxicillin") || medNameLower.includes("augmentin") || medNameLower.includes("clavam") || medNameLower.includes("ampicillin"))) {
+    if (hasPenicillinAllergy && (medNameLower.includes("amoxicillin") || medNameLower.includes("amoxclav") || medNameLower.includes("velclav") || medNameLower.includes("augmentin") || medNameLower.includes("clavam") || medNameLower.includes("novamox") || medNameLower.includes("ampicillin"))) {
       alert(`🚨 गंभीर ड्रग ॲलर्जी इशारा!\n\nया रुग्णाला (${activePatient?.name}) पेनिसिलिन / अँटीबायोटिक ॲलर्जी नोंदवलेली आहे.\n'${med.name}' हे औषध देणे धोकादायक ठरू शकते. कृपया पर्यायी सुरक्षित औषध निवडा!`);
     }
 

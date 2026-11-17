@@ -1064,6 +1064,15 @@ type SyncTask = () => Promise<any>;
 
 class DatabaseSyncGuard {
   private isSyncing: boolean = false;
+  
+  // ðŸ›¡ï¸ SQA MULTI-TAB FIX: Prevent network flooding across multiple browser tabs
+  private acquireCrossTabLock(): boolean {
+    if (typeof window === "undefined") return true;
+    const lastSync = parseInt(localStorage.getItem("clinic_last_sync_time") || "0", 10);
+    if (Date.now() - lastSync < 5000) return false; // Locked by another tab recently
+    localStorage.setItem("clinic_last_sync_time", Date.now().toString());
+    return true;
+  }
   private queue: Array<{ taskId: string; resolve: (val: any) => void; reject: (err: any) => void; fn: () => Promise<any> }> = [];
 
   constructor() {
@@ -1112,6 +1121,8 @@ class DatabaseSyncGuard {
   }
 
   private async processNextInQueue() {
+    if (!this.acquireCrossTabLock()) return; // ðŸ›¡ï¸ Abort if another tab is already syncing
+
     if (this.queue.length === 0) {
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("clinic_sync_queue_cleared"));
@@ -2420,7 +2431,7 @@ function PublicViewBillPage() {
         const { data: billData, error: billError } = await supabase
           .from("bills")
           .select("*")
-          .or(`bill_no.eq.${billId},id.eq.${billId}`)
+          .eq("id", billId) // ðŸ›¡ï¸ SQA IDOR FIX: Only allow UUID for public access to prevent sequence guessing
           .maybeSingle();
 
         let currentBill = billData;
@@ -2429,7 +2440,7 @@ function PublicViewBillPage() {
             const raw = localStorage.getItem("clinic_bills_data");
             const localBills = raw ? JSON.parse(raw) : [];
             currentBill = localBills.find(
-              (b: any) => b.billNo === billId || b.id === billId || b.bill_no === billId
+              (b: any) => String(b.id) === String(billId)
             );
           } catch {}
         }
