@@ -354,7 +354,7 @@ export function ActionSuiteButtons({
         >
           <div 
             // 🛡️ SQA TOUCH-HIJACK FIX: Enforced strictly bound onClick and stopPropagation logic alongside native overflow hiding
-            className="w-full max-w-lg rounded-3xl bg-white p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans overscroll-contain"
+            className="w-full max-w-lg rounded-3xl bg-white p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans max-h-[90vh] overflow-y-auto overscroll-contain"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-2.5 text-rose-600 font-extrabold text-sm">

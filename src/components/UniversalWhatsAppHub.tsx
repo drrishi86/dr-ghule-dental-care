@@ -145,15 +145,20 @@ ${livePassbookUrl}
       const amountPaid = Number(extraData?.amountPaid ?? (patient as any)?.totalPaid ?? 0);
       // 🛡️ SQA FINANCIAL FIX: Removed Math.max(0) to allow accurate Negative Balances (Credits). Preventing silent deletion of patient advance payments.
       const balanceDue = Number(extraData?.balanceDue ?? (patient as any)?.outstandingBalance ?? (finalPayable - amountPaid));
-      let safeBillToken = `bill_${patient.id}`;
+      
+      let safeBillToken = billNo || `bill_${patient.id}`;
       try {
         const rawBills = localStorage.getItem("clinic_bills_data");
         if (rawBills) {
           const parsedBills = JSON.parse(rawBills);
-          const matchedBill = Array.isArray(parsedBills)
-            ? parsedBills.find((b: any) => String(b?.patientId || b?.patient_id) === String(patient.id) || String(b?.billNo || b?.bill_no) === String(billNo))
-            : null;
-          if (matchedBill?.id) safeBillToken = matchedBill.id;
+          if (Array.isArray(parsedBills)) {
+             // 🛡️ SQA IDOR FIX: Get the exact UUID of the bill to match the RLS policy of the public view page
+             const matchedBill = parsedBills.find((b: any) => {
+               if (billNo && String(b?.billNo || b?.bill_no) === String(billNo)) return true;
+               return String(b?.patientId || b?.patient_id) === String(patient.id);
+             });
+             if (matchedBill?.id) safeBillToken = matchedBill.id;
+          }
         }
       } catch {}
       const liveBillUrl = `https://dr-ghule-dental-care.vercel.app/view-bill/${encodeURIComponent(safeBillToken)}`;

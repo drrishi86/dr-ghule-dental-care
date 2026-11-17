@@ -67,12 +67,23 @@ export function ToothSelectorModal({
     // 🌟 BUG FIX: Bi-directional parser support for Pediatric Universal Notation (A-T).
     // Prevents non-numeric stripping that destroys primary tooth letters causing silent data loss on re-edit.
     return initialValue.split(/[,;\s]+/).map((t) => {
-      const cleanT = t.trim().toUpperCase();
+      let cleanT = t.trim().toUpperCase();
+      if (cleanT.startsWith("#")) cleanT = cleanT.substring(1);
+      
       // Check if it's a Universal Letter (A-T)
       const fdiEntry = Object.entries(FDI_TO_UNIVERSAL).find(([fdi, univ]) => String(univ) === cleanT);
       if (fdiEntry) return Number(fdiEntry[0]);
-      // Otherwise fallback to numeric FDI / Universal
-      return parseInt(cleanT.replace(/[^0-9]/g, ""), 10);
+      
+      // Check if the number is actually a Universal Number (1-32) that maps to FDI
+      const numericVal = parseInt(cleanT.replace(/[^0-9]/g, ""), 10);
+      if (!isNaN(numericVal)) {
+        if (notation === "universal") {
+           const fdiFromUniv = Object.entries(FDI_TO_UNIVERSAL).find(([fdi, univ]) => univ === numericVal);
+           if (fdiFromUniv) return Number(fdiFromUniv[0]);
+        }
+        return numericVal;
+      }
+      return NaN;
     }).filter((n) => !isNaN(n) && n in FDI_TO_UNIVERSAL);
   });
 

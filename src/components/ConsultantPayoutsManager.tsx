@@ -91,6 +91,10 @@ export function ConsultantPayoutsManager() {
                 finalItemRevenue = Number(
                   matchedPlan.patient_preferred_final_cost ?? matchedPlan.final_treatment_cost ?? matchedPlan.estimated_total ?? 0
                 );
+              } else if (planProcs.length > 1 && !specificRow) {
+                 // जर प्लॅनमध्ये अनेक प्रोसिजर्स असतील आणि स्पेसिफिक मॅच सापडला नाही, 
+                 // तर कन्सल्टंटला चुकीने पूर्ण प्लॅनची रक्कम (उदा. 30,000) मिळू नये म्हणून सुरक्षित 0 किंवा फॉलबॅक सेट करा.
+                 finalItemRevenue = 0; 
               }
             }
             processedPlanDedupe.add(dedupeKey);

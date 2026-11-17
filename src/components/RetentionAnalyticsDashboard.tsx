@@ -95,8 +95,12 @@ export function RetentionAnalyticsDashboard() {
               try {
                 const rawPlans = localStorage.getItem("clinic_treatment_plans_data");
                 const localPlans = rawPlans ? JSON.parse(rawPlans) : [];
-                const matchedPlan = localPlans.find((tp: any) => String(tp.patientId || tp.patient_id) === String(pid));
-                realPlanEstimate = Number(matchedPlan?.patientPreferredFinalCost ?? matchedPlan?.finalTreatmentCost ?? matchedPlan?.estimatedTotal ?? 0);
+                const matchedPlans = localPlans.filter((tp: any) => String(tp.patientId || tp.patient_id) === String(pid));
+                if (matchedPlans.length > 0) {
+                   matchedPlans.sort((a: any, b: any) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime());
+                   const latestPlan = matchedPlans[0];
+                   realPlanEstimate = Number(latestPlan?.patientPreferredFinalCost ?? latestPlan?.finalTreatmentCost ?? latestPlan?.estimatedTotal ?? 0);
+                }
               } catch {}
               const estimatedLoss = realPlanEstimate > 0 ? realPlanEstimate : 5000;
               lostRev += estimatedLoss;
