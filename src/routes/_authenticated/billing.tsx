@@ -1268,8 +1268,9 @@ function BillingClientOnly() {
         const { data: latestPatData } = await supabase.from("patients").select("*").eq("id", activePat.id).single();
         
         const patAllBills = updatedBills.filter(b => String(b.patientId) === String(activePat.id));
-        const exactTotalCharges = patAllBills.reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0);
-        const exactTotalPaid = patAllBills.reduce((sum, b) => sum + (Number(b.paidAmount) || 0), 0);
+        // 🛡️ SQA FINANCIAL LEDGER FIX: Enforce exact decimal rounding to prevent floating-point desync
+        const exactTotalCharges = Math.round(patAllBills.reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0) * 100) / 100;
+        const exactTotalPaid = Math.round(patAllBills.reduce((sum, b) => sum + (Number(b.paidAmount) || 0), 0) * 100) / 100;
         const safeOutstanding = Math.max(0, exactTotalCharges - exactTotalPaid);
 
         const mergedPat = {
@@ -2102,8 +2103,9 @@ function BillingClientOnly() {
                               try { localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceipts)); } catch {}
 
                               try {
-                                await supabase.from("bills").delete().eq("bill_no", targetBNo);
+                                // 🛡️ SQA DB INTEGRITY FIX: Delete child receipts before parent bill to prevent Foreign Key violation crashes
                                 await supabase.from("receipts").delete().eq("bill_no", targetBNo);
+                                await supabase.from("bills").delete().eq("bill_no", targetBNo);
                               } catch (e) {
                                 console.error("Supabase bill delete error:", e);
                               }

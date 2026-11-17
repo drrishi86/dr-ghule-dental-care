@@ -3056,8 +3056,13 @@ export function AppointmentsPage() {
         return;
       }
     }
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      alert("You are offline. Cannot delete appointment until internet is restored to maintain data consistency.");
+      return;
+    }
     try {
-      await supabase.from("appointments").delete().in("id", idsToDelete);
+      const { error } = await supabase.from("appointments").delete().in("id", idsToDelete);
+      if (error) throw error;
       const updated = appointments.filter((a) => !idsToDelete.includes(a.id));
       setAppointments(updated);
       setViewingAppointment(null);

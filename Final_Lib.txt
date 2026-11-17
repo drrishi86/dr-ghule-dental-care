@@ -48,7 +48,10 @@ async function fetchStaff(user: User): Promise<{ role: StaffRole; name: string |
   } else if (AUTHORIZED_DENTIST_EMAILS.includes(userEmail)) {
     role = "dentist";
   } else {
-    role = "receptionist";
+    // ðŸ›¡ï¸ SQA SECURITY FIX: Default Deny. Do NOT give receptionist access to unknown emails.
+    supabase.auth.signOut();
+    window.location.href = "/";
+    return { role: "receptionist", name: null };
   }
   
   return { role, name: (data?.full_name as string | null) ?? null };
@@ -107,6 +110,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
+    // ðŸ›¡ï¸ SQA PRIVACY FIX: Purge all local PHI (Protected Health Information) cache on sign-out to prevent data leakage on shared devices
+    Object.keys(localStorage).forEach(key => {
+      if (key.startsWith("clinic_")) localStorage.removeItem(key);
+    });
+    window.location.href = "/";
   }, []);
 
   return (
@@ -1241,7 +1249,8 @@ export function evaluateBloodReportSafety(reportNotesText?: string): Array<{ cat
     return null;
   };
 
-  const inr = extractNumber(/PT\s*\/\s*INR:\s*([0-9.]+)/i);
+  // ðŸ›¡ï¸ SQA CLINICAL LOGIC FIX: Safely parse strict INR boundary without confusing it with PT value
+  const inr = extractNumber(/INR(?:\s*:|\s*=|\s+)\s*([0-9.]+)/i) || extractNumber(/PT\s*\/\s*INR:\s*([0-9.]+)/i);
   if (inr !== null && inr > 1.5) {
     alerts.push({
       category: `ðŸš¨ HIGH INR (${inr})`,
@@ -3208,6 +3217,10 @@ export async function upsertPatientToCloud(patient: Patient): Promise<void> {
 
 export async function deletePatientFromCloud(patientId: string): Promise<void> {
   if (!patientId) return;
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    alert("You must be online to permanently delete a patient and their entire clinical history.");
+    return;
+  }
   try {
     await Promise.allSettled([
       supabase.from("patients").delete().eq("id", patientId),

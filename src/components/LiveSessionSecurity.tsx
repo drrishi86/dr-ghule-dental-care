@@ -97,6 +97,7 @@ export function LiveSessionSecurity() {
               localStorage.removeItem("clinic_patients_data");
               localStorage.removeItem("clinic_bills_data");
               localStorage.removeItem("clinic_clinical_records_data");
+              await supabase.auth.signOut(); // 🛡️ SQA SECURITY FIX: Destroy the underlying JWT token to prevent auto-login Hijack
             } catch {}
             window.location.href = "/";
             return;
