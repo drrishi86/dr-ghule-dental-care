@@ -38,6 +38,7 @@ import {
   getActivePatientId,
   Patient,
   syncPatientsFromCloud,
+  hydrateClinicStore,
 } from "../lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 
@@ -426,40 +427,63 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
     currentPath.startsWith("/view-passbook");
 
   const [isUnlocked, setIsUnlocked] = useState<boolean | null>(null);
+  const [isDbReady, setIsDbReady] = useState(false);
   const [enteredPass, setEnteredPass] = useState("");
   const [passError, setPassError] = useState(false);
 
   useEffect(() => {
-    if (isPublicRoute || currentPath === "/") return;
-    
+    let authSub: any;
+
     if (typeof window !== "undefined") {
-      const checkSupabaseSession = async () => {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session) {
-          setIsUnlocked(true);
-        } else {
-          setIsUnlocked(false);
-          window.location.href = "/";
-        }
-      };
-      
-      checkSupabaseSession();
+      // 🚀 PHASE 2: Wait for Unlimited IndexedDB to load into RAM before booting app
+      hydrateClinicStore().then(() => {
+        setIsDbReady(true);
+        
+        if (isPublicRoute || currentPath === "/") return;
+        
+        const checkSupabaseSession = async () => {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session) {
+            setIsUnlocked(true);
+          } else {
+            setIsUnlocked(false);
+            window.location.href = "/";
+          }
+        };
+        
+        checkSupabaseSession();
 
-      const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-        if (event === 'SIGNED_OUT') {
-          setIsUnlocked(false);
-          window.location.href = "/";
-        }
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+          if (event === 'SIGNED_OUT') {
+            setIsUnlocked(false);
+            window.location.href = "/";
+          }
+        });
+        authSub = subscription;
       });
-
-      return () => subscription.unsubscribe();
     }
+
+    return () => {
+      if (authSub) authSub.unsubscribe();
+    };
   }, [isPublicRoute, currentPath]);
+
+  if (!isDbReady) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-900 text-slate-100 font-sans">
+        <div className="flex flex-col items-center gap-4 text-sm font-bold">
+          <div className="size-8 rounded-full border-4 border-blue-500 border-t-transparent animate-spin" />
+          <span className="text-blue-400 tracking-wider">Loading Database Engine...</span>
+        </div>
+      </div>
+    );
+  }
 
   if (isPublicRoute) {
     return <>{children}</>;
   }
 
+  // 🌟 FIX: Added the missing handleUnlock function back
   const handleUnlock = (e: React.FormEvent) => {
     e.preventDefault();
     const adminPass = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
@@ -468,7 +492,6 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
 
     if (inputVal === adminPass.trim()) {
       sessionStorage.setItem(CLINIC_ACCESS_TOKEN_KEY, "true");
-      // 🌟 डॉक्टर सेशन तात्काळ ॲक्टिव्हेट करणे जेणेकरून दुसरी स्क्रीन येणार नाही
       const docSession = { name: "Dr. Hrishikesh Ghule", role: "dentist" as const };
       localStorage.setItem("clinic_session", JSON.stringify(docSession));
       localStorage.setItem("clinic_user_session", JSON.stringify(docSession));
@@ -477,7 +500,6 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
       window.dispatchEvent(new Event("clinic_user_role_changed"));
     } else if (inputVal === staffPass.trim()) {
       sessionStorage.setItem(CLINIC_ACCESS_TOKEN_KEY, "true");
-      // 🌟 रिसेप्शनिस्ट सेशन तात्काळ ॲक्टिव्हेट करणे
       const staffSession = { name: "Clinic Reception Desk", role: "receptionist" as const };
       localStorage.setItem("clinic_session", JSON.stringify(staffSession));
       localStorage.setItem("clinic_user_session", JSON.stringify(staffSession));
@@ -494,7 +516,7 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
       <div className="flex min-h-screen items-center justify-center bg-slate-900 text-slate-100 font-sans">
         <div className="flex items-center gap-2 text-sm font-bold">
           <div className="size-5 rounded-full border-2 border-blue-500 border-t-transparent animate-spin" />
-          <span>Securing practice workspace...</span>
+          <span>Verifying secure connection...</span>
         </div>
       </div>
     );

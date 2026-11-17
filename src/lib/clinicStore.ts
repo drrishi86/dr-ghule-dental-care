@@ -7,12 +7,107 @@ export { getClinicLocalDate, safeRoundCurrency, parseClinicDate, formatClinicDat
 // ---------------------------------------------------------
 // SAFE STORAGE HELPER (IndexedDB / LocalStorage Fallback)
 // ---------------------------------------------------------
-function safeSetItem(key: string, value: string): void {
+// ---------------------------------------------------------
+// PHASE 2: ENTERPRISE INDEXED-DB STORAGE ENGINE (UNLIMITED QUOTA)
+// ---------------------------------------------------------
+const IN_MEMORY_CACHE: Record<string, string> = {};
+const DB_NAME = "DrGhuleClinicDB";
+const STORE_NAME = "ClinicStore";
+
+function initDB(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(STORE_NAME)) {
+        req.result.createObjectStore(STORE_NAME);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function hydrateClinicStore(): Promise<void> {
+  if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(key, value);
-  } catch (e: any) {
-    console.warn(`LocalStorage quota exceeded for key "${key}". Preserving in IndexedDB/Memory.`);
+    const db = await initDB();
+    const tx = db.transaction(STORE_NAME, "readonly");
+    const store = tx.objectStore(STORE_NAME);
+    
+    return new Promise((resolve, reject) => {
+      const request = store.getAllKeys();
+      request.onsuccess = async () => {
+        const keys = request.result;
+        if (keys.length === 0) {
+          // 🔄 MIGRATION: जुना 5MB चा डेटा स्वयंचलितपणे अमर्यादित IndexedDB मध्ये हलवणे
+          const writeTx = db.transaction(STORE_NAME, "readwrite");
+          const writeStore = writeTx.objectStore(STORE_NAME);
+          for (let i = 0; i < window.localStorage.length; i++) {
+            const k = window.localStorage.key(i);
+            if (k && k.startsWith("clinic_")) {
+              const v = window.localStorage.getItem(k);
+              if (v) {
+                IN_MEMORY_CACHE[k] = v;
+                writeStore.put(v, k);
+              }
+            }
+          }
+          resolve();
+          return;
+        }
+        
+        // 🚀 HYDRATION: पूर्ण डेटाबेस एका सेकंदात RAM मध्ये लोड करणे
+        let loadedCount = 0;
+        keys.forEach((key) => {
+          const getReq = store.get(key);
+          getReq.onsuccess = () => {
+            IN_MEMORY_CACHE[key as string] = getReq.result;
+            loadedCount++;
+            if (loadedCount === keys.length) resolve();
+          };
+        });
+      };
+      request.onerror = () => reject(request.error);
+    });
+  } catch (err) {
+    console.error("IndexedDB Hydration Error:", err);
   }
+}
+
+export function safeSetItem(key: string, value: string): void {
+  if (typeof window === "undefined") return;
+  
+  // 1. Instant Synchronous Update (शून्य UI लॅग)
+  IN_MEMORY_CACHE[key] = value;
+  
+  // 2. Persistent Unlimited Async Storage
+  initDB().then(db => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    tx.objectStore(STORE_NAME).put(value, key);
+  }).catch(err => console.error("IDB Save Error:", err));
+  
+  // 3. LocalStorage रिकामा ठेवणे (फक्त ऑथेंटिकेशनचे पासवर्ड्स ठेवणे)
+  if (key === "clinic_admin_password" || key === "clinic_staff_pin" || key === "clinic_user_session" || key === "clinic_portal_unlocked") {
+    window.localStorage.setItem(key, value);
+  } else {
+    window.localStorage.removeItem(key);
+  }
+}
+
+export function safeGetItem(key: string): string | null {
+  if (typeof window === "undefined") return null;
+  if (IN_MEMORY_CACHE[key]) return IN_MEMORY_CACHE[key];
+  return window.localStorage.getItem(key);
+}
+
+export function safeRemoveItem(key: string): void {
+  if (typeof window === "undefined") return;
+  delete IN_MEMORY_CACHE[key];
+  window.localStorage.removeItem(key);
+  initDB().then(db => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    tx.objectStore(STORE_NAME).delete(key);
+  }).catch(err => console.error("IDB Delete Error:", err));
 }
 
 export interface UserSession {
@@ -463,7 +558,7 @@ export const MASTER_CONDITIONS: string[] = [
 export function getMasterConsultationFee(): number {
   if (typeof window === "undefined") return 200;
   try {
-    const raw = localStorage.getItem("clinic_procedures_master");
+    const raw = safeGetItem("clinic_procedures_master");
     if (raw) {
       const list = JSON.parse(raw);
       if (Array.isArray(list)) {
@@ -486,7 +581,7 @@ export function getMasterConsultationFee(): number {
 export function getMasterIopaFee(): number {
   if (typeof window === "undefined") return 200;
   try {
-    const raw = localStorage.getItem("clinic_procedures_master");
+    const raw = safeGetItem("clinic_procedures_master");
     if (raw) {
       const list = JSON.parse(raw);
       if (Array.isArray(list)) {
@@ -886,7 +981,7 @@ export function getCurrentUserSession(): UserSession {
   if (typeof window === "undefined") {
     return { name: "Dr. Hrishikesh Ghule", role: "dentist" };
   }
-  const saved = localStorage.getItem(KEYS.SESSION) || localStorage.getItem("clinic_user_session");
+  const saved = safeGetItem(KEYS.SESSION) || safeGetItem("clinic_user_session");
   if (saved) {
     try {
       return JSON.parse(saved);
@@ -898,19 +993,19 @@ export function getCurrentUserSession(): UserSession {
 export function setCurrentUserSession(session: UserSession | null): void {
   if (typeof window === "undefined") return;
   if (!session) {
-    localStorage.removeItem(KEYS.SESSION);
-    localStorage.removeItem("clinic_user_session");
+    safeRemoveItem(KEYS.SESSION);
+    safeRemoveItem("clinic_user_session");
   } else {
-    localStorage.setItem(KEYS.SESSION, JSON.stringify(session));
-    localStorage.setItem("clinic_user_session", JSON.stringify(session));
+    safeSetItem(KEYS.SESSION, JSON.stringify(session));
+    safeSetItem("clinic_user_session", JSON.stringify(session));
   }
 }
 
 export function getActivePatientId(): string | null {
   if (typeof window === "undefined") return null;
   return (
-    localStorage.getItem(KEYS.ACTIVE_PATIENT) ||
-    localStorage.getItem("clinic_active_patient") ||
+    safeGetItem(KEYS.ACTIVE_PATIENT) ||
+    safeGetItem("clinic_active_patient") ||
     null
   );
 }
@@ -918,38 +1013,38 @@ export function getActivePatientId(): string | null {
 export function setActivePatientId(patientId: string | null): void {
   if (typeof window === "undefined") return;
   if (!patientId) {
-    localStorage.removeItem(KEYS.ACTIVE_PATIENT);
-    localStorage.removeItem("clinic_active_patient");
+    safeRemoveItem(KEYS.ACTIVE_PATIENT);
+    safeRemoveItem("clinic_active_patient");
   } else {
-    localStorage.setItem(KEYS.ACTIVE_PATIENT, patientId);
-    localStorage.setItem("clinic_active_patient", patientId);
+    safeSetItem(KEYS.ACTIVE_PATIENT, patientId);
+    safeSetItem("clinic_active_patient", patientId);
   }
 }
 
 export function getActiveEpisodeId(): string | null {
   if (typeof window === "undefined") return null;
-  return localStorage.getItem(KEYS.ACTIVE_EPISODE) || null;
+  return safeGetItem(KEYS.ACTIVE_EPISODE) || null;
 }
 
 export function setActiveEpisodeId(episodeId: string | null): void {
   if (typeof window === "undefined") return;
   if (!episodeId) {
-    localStorage.removeItem(KEYS.ACTIVE_EPISODE);
+    safeRemoveItem(KEYS.ACTIVE_EPISODE);
   } else {
-    localStorage.setItem(KEYS.ACTIVE_EPISODE, episodeId);
+    safeSetItem(KEYS.ACTIVE_EPISODE, episodeId);
   }
 }
 
 export function getLocalEpisodes(): EpisodeRecord[] {
   if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.EPISODES);
+  const raw = safeGetItem(KEYS.EPISODES);
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
 
 export function saveLocalEpisodes(episodes: EpisodeRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(episodes);
-  localStorage.setItem(KEYS.EPISODES, JSON.stringify(deduped));
+  safeSetItem(KEYS.EPISODES, JSON.stringify(deduped));
 }
 
 export async function syncEpisodesFromCloud(): Promise<EpisodeRecord[]> {
@@ -1007,7 +1102,7 @@ export async function upsertEpisodeToCloud(episode: EpisodeRecord): Promise<void
 
 export function runEpisodeMigration(): void {
   if (typeof window === "undefined") return;
-  if (localStorage.getItem("clinic_episodes_migrated")) return;
+  if (safeGetItem("clinic_episodes_migrated")) return;
   const episodes = getLocalEpisodes();
   let newEpisodesAdded = false;
   const migrateData = (getter: any, setter: any) => {
@@ -1045,12 +1140,12 @@ export function runEpisodeMigration(): void {
   migrateData(getLocalReports, saveLocalReports);
   migrateData(getLocalConsents, saveLocalConsents);
   if (newEpisodesAdded) saveLocalEpisodes(episodes);
-  localStorage.setItem("clinic_episodes_migrated", "true");
+  safeSetItem("clinic_episodes_migrated", "true");
 }
 
 export function getClinicLetterheadConfig(): LetterheadConfig {
   if (typeof window === "undefined") return DEFAULT_LETTERHEAD_CONFIG;
-  const raw = localStorage.getItem(KEYS.LETTERHEAD);
+  const raw = safeGetItem(KEYS.LETTERHEAD);
   if (raw) {
     try {
       return JSON.parse(raw);
@@ -1061,13 +1156,13 @@ export function getClinicLetterheadConfig(): LetterheadConfig {
 
 export function setClinicLetterheadConfig(config: LetterheadConfig): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem(KEYS.LETTERHEAD, JSON.stringify(config));
+  safeSetItem(KEYS.LETTERHEAD, JSON.stringify(config));
 }
 
 export function getLocalWhatsAppTemplates(): Record<string, WhatsAppTemplateConfig> {
   if (typeof window === "undefined") return DEFAULT_WHATSAPP_TEMPLATES;
   try {
-    const raw = localStorage.getItem(KEYS.WHATSAPP_TEMPLATES);
+    const raw = safeGetItem(KEYS.WHATSAPP_TEMPLATES);
     if (raw) {
       const parsed = JSON.parse(raw);
       return { ...DEFAULT_WHATSAPP_TEMPLATES, ...parsed };
@@ -1078,7 +1173,7 @@ export function getLocalWhatsAppTemplates(): Record<string, WhatsAppTemplateConf
 
 export function saveLocalWhatsAppTemplates(templates: Record<string, WhatsAppTemplateConfig>): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem(KEYS.WHATSAPP_TEMPLATES, JSON.stringify(templates));
+  safeSetItem(KEYS.WHATSAPP_TEMPLATES, JSON.stringify(templates));
 }
 
 export async function syncWhatsAppTemplatesFromCloud(): Promise<Record<string, WhatsAppTemplateConfig>> {
@@ -1157,7 +1252,7 @@ export function generateRegistrationId(passedPatients?: Patient[]): string {
   // २. लोकल स्टोरेजमधील डेटा तपासा
   if (typeof window !== "undefined") {
     try {
-      const raw = localStorage.getItem("clinic_patients_data") || localStorage.getItem("clinic_patients");
+      const raw = safeGetItem("clinic_patients_data") || safeGetItem("clinic_patients");
       const list = raw ? JSON.parse(raw) : [];
       evaluateList(list);
     } catch (e) {
@@ -1177,7 +1272,7 @@ export function generateReceiptNo(): string {
   let max = 0;
   if (typeof window !== "undefined") {
     try {
-      const raw = localStorage.getItem("clinic_receipts_data");
+      const raw = safeGetItem("clinic_receipts_data");
       const list = raw ? JSON.parse(raw) : [];
       if (Array.isArray(list)) {
         list.forEach((r: any) => {
@@ -1205,7 +1300,7 @@ export function generateBillNo(): string {
   let max = 0;
   if (typeof window !== "undefined") {
     try {
-      const raw = localStorage.getItem("clinic_bills_data");
+      const raw = safeGetItem("clinic_bills_data");
       const list = raw ? JSON.parse(raw) : [];
       if (Array.isArray(list)) {
         list.forEach((b: any) => {
@@ -1231,7 +1326,7 @@ export function generateLabSlipNo(): string {
   let max = 0;
   if (typeof window !== "undefined") {
     try {
-      const raw = localStorage.getItem("clinic_lab_orders_data");
+      const raw = safeGetItem("clinic_lab_orders_data");
       const list = raw ? JSON.parse(raw) : [];
       if (Array.isArray(list)) {
         list.forEach((o: any) => {
@@ -1252,7 +1347,7 @@ export function generateLabSlipNo(): string {
 
 export function getLocalPatients(): Patient[] {
   if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.PATIENTS) || localStorage.getItem("clinic_patients");
+  const raw = safeGetItem(KEYS.PATIENTS) || safeGetItem("clinic_patients");
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
 
@@ -1409,12 +1504,12 @@ export async function deletePatientFromCloud(patientId: string): Promise<void> {
   if (typeof window !== "undefined") {
     try {
       const purgeList = (key: string, matchKey: string = "patientId") => {
-        const raw = localStorage.getItem(key);
+        const raw = safeGetItem(key);
         if (raw) {
           const arr = JSON.parse(raw);
           if (Array.isArray(arr)) {
             const cleaned = arr.filter((item: any) => String(item[matchKey] || item.patient_id) !== String(patientId));
-            localStorage.setItem(key, JSON.stringify(cleaned));
+            safeSetItem(key, JSON.stringify(cleaned));
           }
         }
       };
@@ -1430,10 +1525,10 @@ export async function deletePatientFromCloud(patientId: string): Promise<void> {
       purgeList("clinic_appointments_data");
       purgeList("clinic_reports_data");
       purgeList("clinic_lab_orders_data");
-      const activeId = localStorage.getItem("clinic_active_patient_id");
+      const activeId = safeGetItem("clinic_active_patient_id");
       if (String(activeId) === String(patientId)) {
-        localStorage.removeItem("clinic_active_patient_id");
-        localStorage.removeItem("clinic_active_episode_id");
+        safeRemoveItem("clinic_active_patient_id");
+        safeRemoveItem("clinic_active_episode_id");
       }
     } catch (e) {
       console.error("Local storage cascade cleanup error:", e);
@@ -1443,15 +1538,15 @@ export async function deletePatientFromCloud(patientId: string): Promise<void> {
 
 export function getLocalAppointments(): AppointmentRecord[] {
   if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.APPOINTMENTS) || localStorage.getItem("clinic_appointments");
+  const raw = safeGetItem(KEYS.APPOINTMENTS) || safeGetItem("clinic_appointments");
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
 
 export function saveLocalAppointments(appts: AppointmentRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(appts);
-  localStorage.setItem(KEYS.APPOINTMENTS, JSON.stringify(deduped));
-  localStorage.setItem("clinic_appointments", JSON.stringify(deduped));
+  safeSetItem(KEYS.APPOINTMENTS, JSON.stringify(deduped));
+  safeSetItem("clinic_appointments", JSON.stringify(deduped));
 }
 
 export async function syncAppointmentsFromCloud(): Promise<AppointmentRecord[]> {
@@ -1517,7 +1612,7 @@ export async function upsertAppointmentToCloud(appt: AppointmentRecord): Promise
 
 export function getLocalBills(): BillRecord[] {
   if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.BILLS) || localStorage.getItem("clinic_bills");
+  const raw = safeGetItem(KEYS.BILLS) || safeGetItem("clinic_bills");
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
 
@@ -1611,15 +1706,15 @@ export async function upsertBillToCloud(bill: BillRecord): Promise<void> {
 
 export function getLocalReceipts(): ReceiptRecord[] {
   if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.RECEIPTS) || localStorage.getItem("clinic_receipts");
+  const raw = safeGetItem(KEYS.RECEIPTS) || safeGetItem("clinic_receipts");
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
 
 export function saveLocalReceipts(receipts: ReceiptRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(receipts);
-  localStorage.setItem(KEYS.RECEIPTS, JSON.stringify(deduped));
-  localStorage.setItem("clinic_receipts", JSON.stringify(deduped));
+  safeSetItem(KEYS.RECEIPTS, JSON.stringify(deduped));
+  safeSetItem("clinic_receipts", JSON.stringify(deduped));
 }
 
 export async function syncReceiptsFromCloud(): Promise<ReceiptRecord[]> {
@@ -1701,7 +1796,7 @@ export async function deleteReceiptFromCloud(receiptId: string): Promise<void> {
 
 export function getLocalClinicalRecords(): ClinicalRecord[] {
   if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.CLINICAL_RECORDS) || localStorage.getItem("clinic_clinical_records");
+  const raw = safeGetItem(KEYS.CLINICAL_RECORDS) || safeGetItem("clinic_clinical_records");
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
 
@@ -1812,15 +1907,15 @@ export async function deleteClinicalRecordFromCloud(recordId: string): Promise<v
 
 export function getLocalReports(): ReportRecord[] {
   if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.REPORTS) || localStorage.getItem("clinic_reports");
+  const raw = safeGetItem(KEYS.REPORTS) || safeGetItem("clinic_reports");
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
 
 export function saveLocalReports(reports: ReportRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(reports);
-  localStorage.setItem(KEYS.REPORTS, JSON.stringify(deduped));
-  localStorage.setItem("clinic_reports", JSON.stringify(deduped));
+  safeSetItem(KEYS.REPORTS, JSON.stringify(deduped));
+  safeSetItem("clinic_reports", JSON.stringify(deduped));
 }
 
 export async function syncReportsFromCloud(): Promise<ReportRecord[]> {
@@ -1882,7 +1977,7 @@ export async function deleteReportFromCloud(reportId: string): Promise<void> {
 
 export function getLocalPrescriptions(): PrescriptionRecord[] {
   if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.PRESCRIPTIONS) || localStorage.getItem("clinic_prescriptions");
+  const raw = safeGetItem(KEYS.PRESCRIPTIONS) || safeGetItem("clinic_prescriptions");
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
 
@@ -1956,7 +2051,7 @@ export async function deletePrescriptionFromCloud(rxId: string): Promise<void> {
 
 export function getLocalTreatmentPlans(): TreatmentPlanRecord[] {
   if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.TREATMENTS) || localStorage.getItem("clinic_treatment_plans");
+  const raw = safeGetItem(KEYS.TREATMENTS) || safeGetItem("clinic_treatment_plans");
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
 
@@ -2040,7 +2135,7 @@ export async function deleteTreatmentPlanFromCloud(planId: string): Promise<void
 
 export function getLocalWorkdone(): WorkdoneItem[] {
   if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.WORKDONE) || localStorage.getItem("clinic_workdone");
+  const raw = safeGetItem(KEYS.WORKDONE) || safeGetItem("clinic_workdone");
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
 
@@ -2135,7 +2230,7 @@ export async function deleteWorkdoneFromCloud(itemId: string): Promise<void> {
 // ---------------------------------------------------------
 export function getLocalExpenses(): ExpenseRecord[] {
   if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.EXPENSES) || localStorage.getItem("clinic_expenses");
+  const raw = safeGetItem(KEYS.EXPENSES) || safeGetItem("clinic_expenses");
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
 
@@ -2215,14 +2310,14 @@ export async function deleteExpenseFromCloud(expenseId: string): Promise<void> {
 
 export function getLocalLabOrders(): LabOrderRecord[] {
   if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.LAB_ORDERS);
+  const raw = safeGetItem(KEYS.LAB_ORDERS);
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
 
 export function saveLocalLabOrders(orders: LabOrderRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(orders);
-  localStorage.setItem(KEYS.LAB_ORDERS, JSON.stringify(deduped));
+  safeSetItem(KEYS.LAB_ORDERS, JSON.stringify(deduped));
 }
 
 export async function syncLabOrdersFromCloud(): Promise<LabOrderRecord[]> {
@@ -2292,14 +2387,14 @@ export async function deleteLabOrderFromCloud(orderId: string): Promise<void> {
 
 export function getLocalConsents(): ConsentRecord[] {
   if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.CONSENTS);
+  const raw = safeGetItem(KEYS.CONSENTS);
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
 
 export function saveLocalConsents(consents: ConsentRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(consents);
-  localStorage.setItem(KEYS.CONSENTS, JSON.stringify(deduped));
+  safeSetItem(KEYS.CONSENTS, JSON.stringify(deduped));
 }
 
 export async function syncConsentsFromCloud(): Promise<ConsentRecord[]> {
@@ -2329,10 +2424,10 @@ export async function syncConsentsFromCloud(): Promise<ConsentRecord[]> {
 export async function upsertConsentToCloud(consent: ConsentRecord): Promise<void> {
   if (typeof window !== "undefined") {
     try {
-      const raw = localStorage.getItem("clinic_consents_data");
+      const raw = safeGetItem("clinic_consents_data");
       const list: ConsentRecord[] = raw ? JSON.parse(raw) : [];
       const updated = [consent, ...list.filter((c) => c.id !== consent.id)];
-      localStorage.setItem("clinic_consents_data", JSON.stringify(updated));
+      safeSetItem("clinic_consents_data", JSON.stringify(updated));
     } catch (err) {
       console.error("Failed to save consent locally:", err);
     }
@@ -2389,7 +2484,7 @@ export function getSameDayRecordId<T extends { id: string; patientId: string; da
 export function recordWhatsAppDispatch(referenceId: string): void {
   if (typeof window === "undefined" || !referenceId) return;
   try {
-    const raw = localStorage.getItem("clinic_wa_dispatch_records");
+    const raw = safeGetItem("clinic_wa_dispatch_records");
     const records = raw ? JSON.parse(raw) : {};
     const timestamp = new Date().toLocaleTimeString("en-IN", {
       hour: "2-digit",
@@ -2397,7 +2492,7 @@ export function recordWhatsAppDispatch(referenceId: string): void {
       hour12: true,
     });
     records[referenceId] = timestamp;
-    localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(records));
+    safeSetItem("clinic_wa_dispatch_records", JSON.stringify(records));
     window.dispatchEvent(new Event("storage"));
   } catch (err) {
     console.error("Failed to record WhatsApp dispatch timestamp:", err);
@@ -2407,7 +2502,7 @@ export function recordWhatsAppDispatch(referenceId: string): void {
 export function getWhatsAppDispatchTime(referenceId: string): string | null {
   if (typeof window === "undefined" || !referenceId) return null;
   try {
-    const raw = localStorage.getItem("clinic_wa_dispatch_records");
+    const raw = safeGetItem("clinic_wa_dispatch_records");
     if (!raw) return null;
     const records = JSON.parse(raw);
     return records[referenceId] || null;
@@ -2677,7 +2772,7 @@ export function normalizeMasterMed(raw: any, idx: number): MedicineMasterItem {
 // =========================================================
 export function getLocalConsultantPayouts(): ConsultantPayoutRecord[] {
   if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.CONSULTANT_PAYOUTS);
+  const raw = safeGetItem(KEYS.CONSULTANT_PAYOUTS);
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
 
@@ -2758,14 +2853,14 @@ export async function upsertConsultantPayoutToCloud(payout: ConsultantPayoutReco
 // =========================================================
 export function getLocalConsultantSchedules(): ConsultantScheduleRecord[] {
   if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.CONSULTANT_SCHEDULES);
+  const raw = safeGetItem(KEYS.CONSULTANT_SCHEDULES);
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
 
 export function saveLocalConsultantSchedules(schedules: ConsultantScheduleRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(schedules);
-  localStorage.setItem(KEYS.CONSULTANT_SCHEDULES, JSON.stringify(deduped));
+  safeSetItem(KEYS.CONSULTANT_SCHEDULES, JSON.stringify(deduped));
 }
 
 export async function syncConsultantSchedulesFromCloud(): Promise<ConsultantScheduleRecord[]> {
@@ -2861,7 +2956,7 @@ export function isSlotConflictingWithConsultant(
 ): { conflict: boolean; reason?: string } {
   if (typeof window === "undefined" || !targetDate || !timeSlotStr) return { conflict: false };
   try {
-    const rawOverrides = localStorage.getItem("clinic_consultant_overrides");
+    const rawOverrides = safeGetItem("clinic_consultant_overrides");
     const overrides = rawOverrides ? JSON.parse(rawOverrides) : {};
     const [y, m] = targetDate.split("-").map(Number);
     if (!y || !m) return { conflict: false };
@@ -2908,7 +3003,7 @@ export const DEFAULT_CONSULTANTS_LIST: ConsultantDoctorProfile[] = [
 export function getLocalConsultantsDirectory(): ConsultantDoctorProfile[] {
   if (typeof window === "undefined") return DEFAULT_CONSULTANTS_LIST;
   try {
-    const raw = localStorage.getItem(KEYS.CONSULTANTS_DIRECTORY);
+    const raw = safeGetItem(KEYS.CONSULTANTS_DIRECTORY);
     if (!raw) return DEFAULT_CONSULTANTS_LIST;
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_CONSULTANTS_LIST;
@@ -2919,7 +3014,7 @@ export function getLocalConsultantsDirectory(): ConsultantDoctorProfile[] {
 
 export function saveLocalConsultantsDirectory(list: ConsultantDoctorProfile[]): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem(KEYS.CONSULTANTS_DIRECTORY, JSON.stringify(list));
+  safeSetItem(KEYS.CONSULTANTS_DIRECTORY, JSON.stringify(list));
   window.dispatchEvent(new Event("clinic_consultants_changed"));
 }
 // ============================================================================
@@ -3096,14 +3191,14 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
     // 🌟 SQA PROTECTION: फॅक्टरी रिसेट करताना लेटरहेड, टाइमिंग आणि वर्कडन प्रोटोकॉल्सचा सुरक्षित बॅकअप घेणे
     const preservedLetterhead = getClinicLetterheadConfig();
     const preservedTemplates = getLocalWhatsAppTemplates();
-    const preservedAdminPwd = localStorage.getItem("clinic_admin_password") || "ADMIN123";
-    const preservedStaffPin = localStorage.getItem("clinic_staff_pin") || "CLINIC123";
+    const preservedAdminPwd = safeGetItem("clinic_admin_password") || "ADMIN123";
+    const preservedStaffPin = safeGetItem("clinic_staff_pin") || "CLINIC123";
     
     // ⚡ क्लिनिकल वर्कडन प्रोटोकॉल्स सुरक्षित ठेवणे
-    const preservedProtocols = localStorage.getItem("clinic_workdone_custom_protocols");
+    const preservedProtocols = safeGetItem("clinic_workdone_custom_protocols");
     
     // ⚡ डेंटल लॅब इंस्ट्रक्शन्स (Presets) सुरक्षित ठेवणे
-    const preservedLabInstructions = localStorage.getItem("clinic_lab_instructions");
+    const preservedLabInstructions = safeGetItem("clinic_lab_instructions");
 
     // १. स्थानिक ब्राऊझरमधील (LocalStorage) सर्व मॉड्यूल्स, ड्राफ्ट्स, ट्रान्सफर बफर आणि कॅश पूर्णपणे नष्ट करणे
     const keysToWipe = [
@@ -3201,14 +3296,14 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
     ];
     
     keysToWipe.forEach((key) => {
-      localStorage.removeItem(key);
+      safeRemoveItem(key);
       sessionStorage.removeItem(key);
     });
 
     // सर्व महिन्यांचे डायनॅमिक रजिस्ट्रेशन काउंटर्स (clinic_reg_counter_YYYY-MM) शून्यावर रीसेट करणे
     Object.keys(localStorage).forEach((k) => {
       if (k.startsWith("clinic_reg_counter_")) {
-        localStorage.removeItem(k);
+        safeRemoveItem(k);
       }
     });
 
@@ -3240,13 +3335,13 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
     // ३. 🌟 SQA IMMUTABLE RESTORE: लेटरहेड (टाइमिंगसह), पासवर्ड आणि व्हॉट्सॲप टेम्पलेट्स पुन्हा सुरक्षित जतन करणे
     setClinicLetterheadConfig(preservedLetterhead);
     saveLocalWhatsAppTemplates(preservedTemplates);
-    localStorage.setItem("clinic_admin_password", preservedAdminPwd);
-    localStorage.setItem("clinic_staff_pin", preservedStaffPin);
+    safeSetItem("clinic_admin_password", preservedAdminPwd);
+    safeSetItem("clinic_staff_pin", preservedStaffPin);
     if (preservedProtocols) {
-      localStorage.setItem("clinic_workdone_custom_protocols", preservedProtocols);
+      safeSetItem("clinic_workdone_custom_protocols", preservedProtocols);
     }
     if (preservedLabInstructions) {
-      localStorage.setItem("clinic_lab_instructions", preservedLabInstructions);
+      safeSetItem("clinic_lab_instructions", preservedLabInstructions);
     }
 
     if (supabase) {
@@ -3386,7 +3481,7 @@ const SYNC_QUEUE_KEY = "clinic_pending_sync_queue";
 export function getPendingSyncQueue(): SyncQueueItem[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(SYNC_QUEUE_KEY);
+    const raw = safeGetItem(SYNC_QUEUE_KEY);
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
@@ -3396,7 +3491,7 @@ export function getPendingSyncQueue(): SyncQueueItem[] {
 function savePendingSyncQueue(queue: SyncQueueItem[]): void {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(queue));
+    safeSetItem(SYNC_QUEUE_KEY, JSON.stringify(queue));
   } catch (e: any) {
     // 🛡️ SQA CATASTROPHIC FAILURE FIX: Handle 5MB Quota Exceeded gracefully
     if (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED") {
