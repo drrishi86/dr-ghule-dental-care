@@ -5430,7 +5430,10 @@ export function GlobalVoiceTyping() {
   const startMobileSpeechEngine = (): boolean => {
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) return false;
+    if (!SpeechRecognition) {
+      showStatus("âš ï¸ à¤¬à¥à¤°à¤¾à¤‰à¤à¤° à¤¸à¤ªà¥‹à¤°à¥à¤Ÿ à¤•à¤°à¤¤ à¤¨à¤¾à¤¹à¥€ (Chrome à¤µà¤¾à¤ªà¤°à¤¾).");
+      return false;
+    }
     try {
       if (nativeRecognitionRef.current) {
         try { nativeRecognitionRef.current.abort(); } catch {}
@@ -5503,7 +5506,10 @@ export function GlobalVoiceTyping() {
       showStatus(lang === "mr" ? "ðŸ’» Whisper: à¤à¤•à¤¤ à¤†à¤¹à¥‡..." : "ðŸ’» Whisper: Listening...");
     } catch (err: any) {
       console.warn("Laptop recorder failed:", err);
-      startMobileSpeechEngine();
+      const fallbackStarted = startMobileSpeechEngine();
+      if (!fallbackStarted) {
+        showStatus("âš ï¸ à¤®à¤¾à¤¯à¤•à¥à¤°à¥‹à¤«à¥‹à¤¨ à¥²à¤•à¥à¤¸à¥‡à¤¸ à¤¨à¤¾à¤•à¤¾à¤°à¤²à¤¾ à¤—à¥‡à¤²à¤¾.");
+      }
     }
   };
   const startRecording = async () => {

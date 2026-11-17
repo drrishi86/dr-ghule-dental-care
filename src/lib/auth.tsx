@@ -44,7 +44,10 @@ async function fetchStaff(user: User): Promise<{ role: StaffRole; name: string |
   } else if (AUTHORIZED_DENTIST_EMAILS.includes(userEmail)) {
     role = "dentist";
   } else {
-    role = "receptionist";
+    // 🛡️ SQA SECURITY FIX: Default Deny. Do NOT give receptionist access to unknown emails.
+    supabase.auth.signOut();
+    window.location.href = "/";
+    return { role: "receptionist", name: null };
   }
   
   return { role, name: (data?.full_name as string | null) ?? null };
@@ -103,6 +106,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
+    // 🛡️ SQA PRIVACY FIX: Purge all local PHI (Protected Health Information) cache on sign-out to prevent data leakage on shared devices
+    Object.keys(localStorage).forEach(key => {
+      if (key.startsWith("clinic_")) localStorage.removeItem(key);
+    });
+    window.location.href = "/";
   }, []);
 
   return (

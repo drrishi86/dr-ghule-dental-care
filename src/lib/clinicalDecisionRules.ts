@@ -1103,7 +1103,8 @@ export function evaluateBloodReportSafety(reportNotesText?: string): Array<{ cat
     return null;
   };
 
-  const inr = extractNumber(/PT\s*\/\s*INR:\s*([0-9.]+)/i);
+  // 🛡️ SQA CLINICAL LOGIC FIX: Safely parse strict INR boundary without confusing it with PT value
+  const inr = extractNumber(/INR(?:\s*:|\s*=|\s+)\s*([0-9.]+)/i) || extractNumber(/PT\s*\/\s*INR:\s*([0-9.]+)/i);
   if (inr !== null && inr > 1.5) {
     alerts.push({
       category: `🚨 HIGH INR (${inr})`,

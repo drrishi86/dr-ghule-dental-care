@@ -1376,6 +1376,10 @@ export async function upsertPatientToCloud(patient: Patient): Promise<void> {
 
 export async function deletePatientFromCloud(patientId: string): Promise<void> {
   if (!patientId) return;
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    alert("You must be online to permanently delete a patient and their entire clinical history.");
+    return;
+  }
   try {
     await Promise.allSettled([
       supabase.from("patients").delete().eq("id", patientId),
