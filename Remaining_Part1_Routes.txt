@@ -68,6 +68,7 @@ import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 import { ModblOdontogramView } from "@/components/ModblOdontogramView";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { PeriodontalChartWidget } from "@/components/PeriodontalChartWidget";
+import { synthesizeHolisticClinicalDiagnosis, evaluateBloodReportSafety, extractImplantPrereqsFromReportsAndExam } from "@/lib/clinicalDecisionRules";
 
 export const Route = createFileRoute("/_authenticated/clinical-records")({
   component: ClinicalRecordsWrapper,
@@ -345,6 +346,7 @@ function ClinicalRecordsClientOnly() {
   const [records, setRecords] = useState<ClinicalRecord[]>([]);
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isSavingExam, setIsSavingExam] = useState(false);
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
   const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
   const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
@@ -657,6 +659,20 @@ function ClinicalRecordsClientOnly() {
       localStorage.setItem("clinic_active_patient_id", patId);
       window.dispatchEvent(new Event("clinic_active_patient_changed"));
     }
+    if (patId) {
+      const safeEps = Array.isArray(episodes) ? episodes : [];
+      const patEps = safeEps.filter((e) => String(e.patientId) === String(patId));
+      const activeEp =
+        patEps.find((e) => e.status === "Active") ||
+        (patEps.length > 0
+          ? [...patEps].sort((a, b) => new Date(b.startDate || 0).getTime() - new Date(a.startDate || 0).getTime())[0]
+          : null);
+      setCurrentEpisodeId(activeEp ? activeEp.id : null);
+      setActiveEpisodeId(activeEp ? activeEp.id : null);
+    } else {
+      setCurrentEpisodeId(null);
+      setActiveEpisodeId(null);
+    }
   };
 
   // à¤®à¥‡à¤¡à¤¿à¤•à¤² à¤¹à¤¿à¤¸à¥à¤Ÿà¥à¤°à¥€, à¤¡à¤¾à¤¯à¤—à¥à¤¨à¥‹à¤¸à¤¿à¤¸ à¤µ à¤Ÿà¥‚à¤¥ à¤•à¤‚à¤¡à¤¿à¤¶à¤¨à¥à¤¸ à¤¹à¤à¤¡à¤²à¤°à¥à¤¸
@@ -848,6 +864,8 @@ function ClinicalRecordsClientOnly() {
 
   const handleToggleSurface = (t: number, surface: string) => {
     const tStr = String(t);
+    setActiveTooth(t);
+    setActiveTooth(t);
     // ðŸ›¡ï¸ SQA RACE CONDITION FIX: Strict functional state update to prevent stale closures when rapidly tapping surfaces
     setOdontogramData((prev) => {
       const existingEntry = prev[tStr] || {};
@@ -904,7 +922,50 @@ function ClinicalRecordsClientOnly() {
     setIopaTeeth(combined);
   };
 
-  // à¤‡à¤®à¥à¤ªà¥à¤²à¤¾à¤‚à¤Ÿ à¤šà¥‡à¤•à¤²à¤¿à¤¸à¥à¤Ÿ à¤¹à¤à¤¡à¤²à¤°à¥à¤¸
+  // à¤‡à¤®à¥à¤ªà¥à¤²à¤¾à¤‚à¤Ÿ à¤šà¥‡à¤•à¤²à¤¿à¤¸à¥à¤Ÿ à¤¹à¤à¤¡à¤²à¤°à¥à¤¸ (CBCT / OPG / Exam à¤®à¤§à¥‚à¤¨ à¤¥à¥‡à¤Ÿ à¤‘à¤Ÿà¥‹-à¤¸à¤¿à¤‚à¤•à¤¸à¤¹)
+  const handleAutoSyncImplantChecklistFromCbct = (overwriteExisting: boolean = false) => {
+    let patReportNotes = "";
+    try {
+      const rawReps = localStorage.getItem("clinic_reports_data");
+      if (rawReps && selectedPatientId) {
+        const reps = JSON.parse(rawReps);
+        if (Array.isArray(reps)) {
+          patReportNotes = reps
+            .filter((r: any) => String(r.patientId) === String(selectedPatientId))
+            .map((r: any) => r.notes || "")
+            .join("\n");
+        }
+      }
+    } catch {}
+
+    const extracted = extractImplantPrereqsFromReportsAndExam({
+      reportNotesText: patReportNotes,
+      extraoralText: extraoralExam,
+      softTissueText: softTissueNotes,
+      perioText: periodontalNotes,
+    });
+
+    if (Object.keys(extracted).length === 0) return false;
+
+    setImplantChecklist((prev) =>
+      prev.map((item) => {
+        let matchedVal = extracted[item.id];
+        if (!matchedVal) {
+          const lbl = item.label.toLowerCase();
+          if (lbl.includes("misch") || lbl.includes("bone quality")) matchedVal = extracted["ht_2"];
+          else if (lbl.includes("bone quantity") || lbl.includes("ridge width")) matchedVal = extracted["ht_1"];
+          else if (lbl.includes("vital structures") || lbl.includes("safety zone")) matchedVal = extracted["ht_3"];
+          else if (lbl.includes("skeletal") || lbl.includes("ridge morphology")) matchedVal = extracted["ht_4"];
+        }
+        if (matchedVal && (overwriteExisting || !item.value.trim())) {
+          return { ...item, checked: true, value: matchedVal };
+        }
+        return item;
+      })
+    );
+    return true;
+  };
+
   const handleToggleChecklistItem = (id: string) => {
     setImplantChecklist(implantChecklist.map((item) => item.id === id ? { ...item, checked: !item.checked } : item));
   };
@@ -967,6 +1028,89 @@ function ClinicalRecordsClientOnly() {
         updated_at: new Date().toISOString(),
       });
     } catch (e) { }
+  };
+
+  // ðŸŒŸ AUTO-SYNC CBCT, OPG & CLINICAL EXAM FINDINGS INTO IMPLANT PRE-REQUISITES CHECKLIST
+  const handleSyncImplantChecklistFromCbctAndExam = (silent: boolean = false) => {
+    let cbctAndOpgNotes = "";
+    try {
+      const rawReps = localStorage.getItem("clinic_reports_data") || localStorage.getItem("clinic_reports");
+      if (rawReps && selectedPatientId) {
+        const reps = JSON.parse(rawReps);
+        if (Array.isArray(reps)) {
+          cbctAndOpgNotes = reps
+            .filter((r: any) => String(r.patientId) === String(selectedPatientId))
+            .map((r: any) => r.notes || "")
+            .join("\n");
+        }
+      }
+    } catch {}
+
+    const extractTag = (regex: RegExp): string => {
+      const m = cbctAndOpgNotes.match(regex);
+      return m && m[1] ? m[1].trim() : "";
+    };
+
+    const densityVal = extractTag(/Density:\s*([^|\n]+)/i);
+    const ridgeDefectVal = extractTag(/Ridge Defect:\s*([^|\n]+)/i);
+    const sinusFloorVal = extractTag(/Sinus Floor:\s*([^|\n]+)/i);
+    const safetyZoneVal = extractTag(/Safety Zone:\s*([^|\n]+)/i);
+    const sacVal = extractTag(/SAC:\s*([^|\n]+)/i);
+    const protocolVal = extractTag(/Protocol:\s*([^|\n]+)/i);
+    const cbctCustomNotes = extractTag(/[CBCT]:.*?Notes:\s*([^|\n]+)/i);
+    const opgMaxillaSinus = extractTag(/Maxilla\/Sinus:\s*([^|\n]+)/i);
+    const opgMandibleIan = extractTag(/Mandible\/IAN:\s*([^|\n]+)/i);
+    const opgImplantSite = extractTag(/Implant Site:\s*([^|\n]+)/i);
+
+    const quantityParts = [ridgeDefectVal, opgImplantSite, cbctCustomNotes].filter(Boolean).join(" Â· ");
+    const vitalParts = [sinusFloorVal, safetyZoneVal, opgMaxillaSinus, opgMandibleIan].filter(Boolean).join(" Â· ");
+    const skeletalParts = [sacVal, protocolVal].filter(Boolean).join(" Â· ");
+
+    let syncedCount = 0;
+    setImplantChecklist((prev) =>
+      prev.map((item) => {
+        const lbl = item.label.toLowerCase();
+        let newVal = item.value;
+
+        // 1. Hard Tissue - Bone Quantity (Height & Ridge Width)
+        if ((item.id === "ht_1" || lbl.includes("bone quantity") || lbl.includes("ridge width")) && quantityParts) {
+          newVal = quantityParts;
+        }
+        // 2. Hard Tissue - Bone Quality (Misch Density D1-D4)
+        else if ((item.id === "ht_2" || lbl.includes("bone quality") || lbl.includes("misch density")) && densityVal) {
+          newVal = densityVal;
+        }
+        // 3. Hard Tissue - Vital Structures (IAN / Foramen / Sinus)
+        else if ((item.id === "ht_3" || lbl.includes("vital structures") || lbl.includes("sinus")) && vitalParts) {
+          newVal = vitalParts;
+        }
+        // 4. Hard Tissue - Skeletal Relationships & Protocol
+        else if ((item.id === "ht_4" || lbl.includes("skeletal") || lbl.includes("ridge morphology")) && skeletalParts) {
+          newVal = skeletalParts;
+        }
+        // 5. Extra-Oral & Soft Tissue Cross-Sync from current Exam
+        else if ((item.id === "eo_1" || lbl.includes("facial symmetry")) && !newVal && extraoralExam) {
+          if (extraoralExam.toLowerCase().includes("symmetry")) newVal = extraoralExam;
+        } else if ((item.id === "eo_5" || lbl.includes("mouth opening")) && !newVal && extraoralExam.toLowerCase().includes("opening")) {
+          newVal = extraoralExam;
+        } else if ((item.id === "eo_6" || lbl.includes("parafunctional") || lbl.includes("habits")) && !newVal && habitsNotes) {
+          newVal = habitsNotes;
+        } else if ((item.id === "st_5" || lbl.includes("mucosal pathology")) && !newVal && softTissueNotes) {
+          newVal = softTissueNotes;
+        }
+
+        if (newVal && newVal !== item.value) {
+          syncedCount++;
+          return { ...item, checked: true, value: newVal };
+        }
+        return item;
+      })
+    );
+
+    if (!silent && syncedCount === 0) {
+      alert("à¤¯à¤¾ à¤°à¥à¤—à¥à¤£à¤¾à¤¸à¤¾à¤ à¥€ à¤…à¤¦à¥à¤¯à¤¾à¤ª à¤•à¥‹à¤£à¤¤à¤¾à¤¹à¥€ CBCT à¤•à¤¿à¤‚à¤µà¤¾ OPG à¤°à¤¿à¤ªà¥‹à¤°à¥à¤Ÿ à¤†à¤¢à¤³à¤²à¤¾ à¤¨à¤¾à¤¹à¥€.");
+    }
+    return syncedCount > 0;
   };
 
   // à¤¡à¥‡à¤Ÿà¤¾ à¤«à¥‡à¤š à¤µ à¤•à¥à¤²à¤¾à¤‰à¤¡ à¤¸à¤¿à¤‚à¤• - à¤†à¤§à¥€ à¤²à¥‹à¤•à¤² à¤¡à¥‡à¤Ÿà¤¾ à¤¨à¤‚à¤¤à¤° à¤•à¥à¤²à¤¾à¤‰à¤¡
@@ -1268,6 +1412,7 @@ function ClinicalRecordsClientOnly() {
 
   // à¤¸à¥‡à¤µà¥à¤¹ à¤¹à¤à¤¡à¤²à¤°
   const handleSaveClinicalRecord = async (targetDestination: "none" | "reports" | "treatment_plan" = "none") => {
+    if (isSavingExam) return;
     if (!selectedPatientId) {
       alert("à¤•à¥ƒà¤ªà¤¯à¤¾ à¤†à¤§à¥€ à¤°à¥à¤—à¥à¤£ à¤¨à¤¿à¤µà¤¡à¤¾.");
       return;
@@ -1285,6 +1430,7 @@ function ClinicalRecordsClientOnly() {
       return;
     }
 
+    setIsSavingExam(true);
     const allOrthoFindings = [
       ...orthodonticFindings,
       ...(otherOrthoFinding.trim() ? [otherOrthoFinding.trim()] : []),
@@ -1422,6 +1568,8 @@ function ClinicalRecordsClientOnly() {
       }
     } catch (e) {
       console.error("Cloud clinical record sync failed", e);
+    } finally {
+      setIsSavingExam(false);
     }
 
     if (targetDestination === "reports") {
@@ -1441,6 +1589,15 @@ function ClinicalRecordsClientOnly() {
           patientId: selectedPatientId,
           timestamp: Date.now(),
           teethData: odontogramData || {},
+          chiefComplaint: chiefComplaint.trim(),
+          hopi: historyOfPresentIllness.trim(),
+          extraoral: extraoralExam.trim(),
+          softTissue: softTissueNotes.trim(),
+          habits: habitsNotes.trim(),
+          periodontalNotes: periodontalNotes.trim(),
+          periodontalChartData: periodontalChartData || {},
+          maxillaState: maxillaArchState,
+          mandibleState: mandibleArchState,
         };
         localStorage.setItem("clinic_pending_odontogram_treatment_draft", JSON.stringify(odontDraftPayload));
       } catch (e) {
@@ -1676,8 +1833,22 @@ function ClinicalRecordsClientOnly() {
         });
       }
     });
+    try {
+      const rawReps = localStorage.getItem("clinic_reports_data");
+      if (rawReps && selectedPatientId) {
+        const reps = JSON.parse(rawReps);
+        if (Array.isArray(reps)) {
+          const patRepNotes = reps
+            .filter((r: any) => String(r.patientId) === String(selectedPatientId))
+            .map((r: any) => r.notes || "")
+            .join("\n");
+          const bloodAlerts = evaluateBloodReportSafety(patRepNotes);
+          alerts.push(...bloodAlerts);
+        }
+      }
+    } catch {}
     return alerts;
-  }, [selectedMedicalHistory]);
+  }, [selectedMedicalHistory, selectedPatientId]);
 
   const safeSearchTerm = ledgerSearch.toLowerCase().trim();
   const filteredRecords = records.filter((r) => {
@@ -1973,7 +2144,10 @@ function ClinicalRecordsClientOnly() {
               </button>
               <button
                 type="button"
-                onClick={() => setExamActiveTab("implant")}
+                onClick={() => {
+                  setExamActiveTab("implant");
+                  handleAutoSyncImplantChecklistFromCbct(false);
+                }}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${
                   examActiveTab === "implant"
                     ? "bg-sky-600 text-white shadow-xs"
@@ -3620,9 +3794,25 @@ function ClinicalRecordsClientOnly() {
                           Concise diagnostic matrix: Extra-Oral Aesthetics, Intra-Oral Space, Soft Tissue Biotype, and Hard Tissue Bone.
                         </p>
                       </div>
-                      <span className="text-xs font-bold text-sky-800 bg-sky-100 px-3 py-1 rounded-xl border border-sky-200 shrink-0 shadow-2xs">
-                        {implantChecklist.filter((i) => i.checked).length} / {implantChecklist.length} Evaluated
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const synced = handleAutoSyncImplantChecklistFromCbct(true);
+                            if (!synced) {
+                              alert("à¤¯à¤¾ à¤°à¥à¤—à¥à¤£à¤¾à¤¸à¤¾à¤ à¥€ à¤…à¤¦à¥à¤¯à¤¾à¤ª à¤•à¥‹à¤£à¤¤à¤¾à¤¹à¥€ CBCT à¤•à¤¿à¤‚à¤µà¤¾ OPG à¤°à¤¿à¤ªà¥‹à¤°à¥à¤Ÿ à¤†à¤¢à¤³à¤²à¤¾ à¤¨à¤¾à¤¹à¥€.");
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold shadow-2xs cursor-pointer transition"
+                          title="Sync Misch Bone Density, Sinus Floor (SA), Ridge Defect & IAN Safety Zone from CBCT/OPG"
+                        >
+                          <Sparkles className="size-3.5 text-amber-300" />
+                          <span>âš¡ Sync CBCT &amp; OPG Findings</span>
+                        </button>
+                        <span className="text-xs font-bold text-sky-800 bg-sky-100 px-3 py-1 rounded-xl border border-sky-200 shrink-0 shadow-2xs">
+                          {implantChecklist.filter((i) => i.checked).length} / {implantChecklist.length} Evaluated
+                        </span>
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
@@ -3759,7 +3949,13 @@ function ClinicalRecordsClientOnly() {
                   {/* ðŸŒŸ NEW 6-POINT PERIODONTAL VISUAL CHARTING */}
                   <PeriodontalChartWidget 
                     chartData={periodontalChartData} 
-                    setChartData={setPeriodontalChartData} 
+                    setChartData={setPeriodontalChartData}
+                    onSyncNotes={(compiledSummary) => {
+                      setPeriodontalNotes((prev) => {
+                        const cleanPrev = prev.replace(/\[6-Point Perio:.*?\]\s*/g, "").trim();
+                        return cleanPrev ? `${cleanPrev} | [6-Point Perio: ${compiledSummary}]` : `[6-Point Perio: ${compiledSummary}]`;
+                      });
+                    }}
                   />
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
                     <div className="space-y-4 flex flex-col justify-between">
@@ -4098,6 +4294,113 @@ function ClinicalRecordsClientOnly() {
               {/* TAB 6: DIAGNOSIS & TOOTH-WISE COMPACT PROGNOSIS */}
               {examActiveTab === "diagnosis" && (
                 <div className="space-y-4 pt-1">
+                  {/* ðŸ§  SMART MULTI-MODAL CLINICAL DECISION & AUTO-DIAGNOSIS ENGINE */}
+                  {(() => {
+                    let latestIopaText = "";
+                    try {
+                      const rawReps = localStorage.getItem("clinic_reports_data");
+                      if (rawReps && selectedPatientId) {
+                        const reps = JSON.parse(rawReps);
+                        if (Array.isArray(reps)) {
+                          const patReps = reps.filter((r: any) => String(r.patientId) === String(selectedPatientId));
+                          latestIopaText = patReps.map((r: any) => r.notes || "").join("\n");
+                        }
+                      }
+                    } catch {}
+
+                    const synthesis = synthesizeHolisticClinicalDiagnosis({
+                      chiefComplaint,
+                      hopi: historyOfPresentIllness,
+                      extraoral: extraoralExam,
+                      softTissue: softTissueNotes,
+                      habits: habitsNotes,
+                      periodontalNotes,
+                      occlusionNotes,
+                      orthodonticFindings,
+                      odontogramData,
+                      periodontalChartData,
+                      iopaReportNotes: latestIopaText,
+                      maxillaState: maxillaArchState,
+                      mandibleState: mandibleArchState,
+                    });
+
+                    return (
+                      <div className="rounded-2xl border-2 border-indigo-300 bg-gradient-to-r from-indigo-50/90 via-purple-50/70 to-white p-4 shadow-xs space-y-2.5">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-indigo-200/80 pb-2">
+                          <div>
+                            <span className="text-[10px] font-black uppercase tracking-wider text-indigo-700 flex items-center gap-1.5">
+                              <Sparkles className="size-3.5 text-amber-500" />
+                              Integrated Clinical Decision Engine (CC + HoPI + Extraoral + Soft Tissue + Perio + IOPA)
+                            </span>
+                            <h4 className="text-xs font-extrabold text-slate-900 mt-0.5">
+                              Auto-Synthesized Final Diagnosis &amp; Tooth-Wise Prognosis
+                            </h4>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (synthesis.diagnoses.length > 0) {
+                                setDiagnosisList((prev) => Array.from(new Set([...prev, ...synthesis.diagnoses])));
+                              }
+                              if (Object.keys(synthesis.prognosisMap).length > 0) {
+                                setPrognosisData((prev) => ({ ...prev, ...synthesis.prognosisMap }));
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-extrabold text-xs shadow-sm cursor-pointer transition shrink-0"
+                          >
+                            <Sparkles className="size-3.5 text-amber-300" />
+                            <span>âš¡ Auto-Fill Final Diagnosis &amp; Prognosis ({synthesis.diagnoses.length})</span>
+                          </button>
+                        </div>
+
+                        {synthesis.toothBreakdown.length > 0 ? (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                            {synthesis.toothBreakdown.map((tb) => {
+                              const fullDiagLabel = `#${tb.toothNo}: ${tb.diagnosis}`;
+                              const isApplied = diagnosisList.includes(fullDiagLabel);
+                              return (
+                                <div
+                                  key={tb.toothNo}
+                                  onClick={() => {
+                                    if (isApplied) {
+                                      setDiagnosisList(diagnosisList.filter((d) => d !== fullDiagLabel));
+                                    } else {
+                                      setDiagnosisList([...diagnosisList, fullDiagLabel]);
+                                    }
+                                  }}
+                                  className={`p-2.5 rounded-xl border transition cursor-pointer flex flex-col justify-between gap-1 ${
+                                    isApplied
+                                      ? "bg-indigo-600 text-white border-indigo-700 shadow-xs"
+                                      : "bg-white text-slate-800 border-indigo-200 hover:border-indigo-400"
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className={`font-mono font-black text-xs px-1.5 py-0.2 rounded ${isApplied ? "bg-white/20 text-white" : "bg-indigo-50 text-indigo-800"}`}>
+                                      Tooth #{tb.toothNo}
+                                    </span>
+                                    <span className={`text-[9.5px] font-bold ${isApplied ? "text-amber-200" : "text-emerald-700"}`}>
+                                      Rx: {tb.primary.procedure}
+                                    </span>
+                                  </div>
+                                  <p className="font-extrabold text-[11px] leading-snug">{tb.diagnosis}</p>
+                                  <span className={`text-[9.5px] italic ${isApplied ? "text-indigo-100" : "text-slate-500"}`}>
+                                    {tb.reasoning}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-slate-600 font-medium">
+                            {synthesis.diagnoses.length > 0
+                              ? `Detected Findings: ${synthesis.diagnoses.join(" | ")}`
+                              : "Mark teeth in Odontogram, Perio Chart, or History tabs to generate automated tooth-wise diagnosis."}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
+
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
                     {/* Definitive Diagnosis */}
                     <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-between">
@@ -6882,6 +7185,17 @@ export function ConsentsPage() {
       if (proceedToWorkdone) {
         setActivePatientId(pat.id);
         localStorage.setItem("clinic_active_patient_id", pat.id);
+        if (liveTreatmentItems.length > 0) {
+          localStorage.setItem(
+            "clinic_active_consent_treatment_items",
+            JSON.stringify({
+              patientId: String(pat.id),
+              date: safeDate,
+              items: liveTreatmentItems,
+              totalCost: liveTotalCost,
+            })
+          );
+        }
         if (currentEpisodeId) {
           localStorage.setItem("clinic_active_episode_id", currentEpisodeId);
         }
@@ -11685,10 +11999,10 @@ export const DEFAULT_IMPLANT_SYSTEMS: ImplantSystemMasterItem[] = [
 ];
 
 export const DEFAULT_FORMULARY_DROPDOWNS: FormularyDropdownsConfig = {
-  types: ["Tablet", "Capsule", "Syrup", "Mouthwash", "Gel", "Drops", "Paint", "Injection", "ToothPaste"],
+  types: ["Tablet", "Capsule", "Syrup", "Mouthwash", "Gel", "Drops", "Paint", "Injection", "ToothPaste", "Gargle", "Powder", "Spray"],
   frequencies: ["1-0-1", "1-1-1", "1-0-0", "0-0-1", "0-1-0", "SOS", "Stat"],
   durations: ["3 days", "5 days", "7 days", "10 days", "14 days", "As needed (SOS)", "1 Month"],
-  timings: ["After Food", "Before Food", "Anytime"],
+  timings: ["After Food", "Before Food", "Anytime", "Local Application", "After Brushing"],
 };
 
 const DEFAULT_FORMULARY_COLUMNS: FormularyColumnConfig[] = [];
@@ -12014,10 +12328,10 @@ export function MasterEntriesPage() {
       try {
         const parsed = JSON.parse(saved);
         return {
-          types: Array.isArray(parsed.types) && parsed.types.length > 0 ? parsed.types : DEFAULT_FORMULARY_DROPDOWNS.types,
-          frequencies: Array.isArray(parsed.frequencies) && parsed.frequencies.length > 0 ? parsed.frequencies : DEFAULT_FORMULARY_DROPDOWNS.frequencies,
-          durations: Array.isArray(parsed.durations) && parsed.durations.length > 0 ? parsed.durations : DEFAULT_FORMULARY_DROPDOWNS.durations,
-          timings: Array.isArray(parsed.timings) && parsed.timings.length > 0 ? parsed.timings : DEFAULT_FORMULARY_DROPDOWNS.timings,
+          types: Array.from(new Set([...(Array.isArray(parsed.types) ? parsed.types : []), ...DEFAULT_FORMULARY_DROPDOWNS.types])),
+          frequencies: Array.from(new Set([...(Array.isArray(parsed.frequencies) ? parsed.frequencies : []), ...DEFAULT_FORMULARY_DROPDOWNS.frequencies])),
+          durations: Array.from(new Set([...(Array.isArray(parsed.durations) ? parsed.durations : []), ...DEFAULT_FORMULARY_DROPDOWNS.durations])),
+          timings: Array.from(new Set([...(Array.isArray(parsed.timings) ? parsed.timings : []), ...DEFAULT_FORMULARY_DROPDOWNS.timings])),
         };
       } catch {}
     }
@@ -12076,26 +12390,47 @@ export function MasterEntriesPage() {
   });
 
   const normalizeMedicineRecord = (raw: any, idx: number): MasterMedicineRecord => {
-    const dosageVal = raw.dosage || raw.strength || "Standard";
+    const defaultMatch = DEFAULT_MASTER_MEDICINES.find(
+      (d) => (d.name || "").trim().toLowerCase() === String(raw.name || "").trim().toLowerCase()
+    );
+    const rawStrength = String(raw.strength || "").trim();
+    const rawDosage = String(raw.dosage || "").trim();
+
+    const strengthVal =
+      rawStrength && rawStrength.toLowerCase() !== "standard"
+        ? rawStrength
+        : defaultMatch?.strength && defaultMatch.strength.toLowerCase() !== "standard"
+          ? defaultMatch.strength
+          : rawDosage && rawDosage.toLowerCase() !== "standard"
+            ? rawDosage
+            : "";
+
+    const dosageVal =
+      rawDosage && rawDosage.toLowerCase() !== "standard"
+        ? rawDosage
+        : defaultMatch?.dosage && defaultMatch.dosage.toLowerCase() !== "standard"
+          ? defaultMatch.dosage
+          : strengthVal;
+
     const freqVal = raw.freq || raw.frequency || "1-0-1";
-    const specInst = raw.specificInstructions ?? raw.instructions ?? "";
-    const timingVal = raw.timing || "After Food";
-    const custom: Record<string, string> = { ...(raw.customFields || {}) };
-    const rawInteractions = raw["drugInteractions"] || raw.drugInteractions;
+    const specInst = raw.specificInstructions ?? raw.instructions ?? defaultMatch?.specificInstructions ?? "";
+    const timingVal = raw.timing || defaultMatch?.timing || "After Food";
+    const custom: Record<string, string> = { ...(defaultMatch?.customFields || {}), ...(raw.customFields || {}) };
+    const rawInteractions = raw["drugInteractions"] || raw.drugInteractions || defaultMatch?.drugInteractions;
     if (rawInteractions && !custom["drugInteractions"]) {
       custom["drugInteractions"] = rawInteractions;
     }
     return {
       id: raw.id || `med_${Date.now()}_${idx}`, name: raw.name || "", type: raw.type || "Tablet",
-      dosage: dosageVal, strength: dosageVal, freq: freqVal, frequency: freqVal, duration: raw.duration || "5 days",
+      dosage: dosageVal, strength: strengthVal, freq: freqVal, frequency: freqVal, duration: raw.duration || "5 days",
       timing: timingVal, specificInstructions: specInst, instructions: specInst,
-      therapeuticCategory: raw.therapeuticCategory || "",
-      baseDosePerKg: raw.baseDosePerKg || "",
-      maximumDose: raw.maximumDose || "",
+      therapeuticCategory: raw.therapeuticCategory || defaultMatch?.therapeuticCategory || "",
+      baseDosePerKg: raw.baseDosePerKg || defaultMatch?.baseDosePerKg || "",
+      maximumDose: raw.maximumDose || defaultMatch?.maximumDose || "",
       drugInteractions: rawInteractions || custom["drugInteractions"] || "",
-      calcDosePerKg: raw.calcDosePerKg ? Number(raw.calcDosePerKg) : undefined,
-      calcContentMg: raw.calcContentMg ? Number(raw.calcContentMg) : undefined,
-      calcVolumeMl: raw.calcVolumeMl ? Number(raw.calcVolumeMl) : undefined,
+      calcDosePerKg: raw.calcDosePerKg ? Number(raw.calcDosePerKg) : defaultMatch?.calcDosePerKg,
+      calcContentMg: raw.calcContentMg ? Number(raw.calcContentMg) : defaultMatch?.calcContentMg,
+      calcVolumeMl: raw.calcVolumeMl ? Number(raw.calcVolumeMl) : defaultMatch?.calcVolumeMl,
       customFields: custom,
     };
   };
@@ -12183,10 +12518,10 @@ export function MasterEntriesPage() {
             if (row.key === "formulary_columns" && Array.isArray(row.value)) { setFormularyColumns(row.value); localStorage.setItem(FORMULARY_COLUMNS_KEY, JSON.stringify(row.value)); }
             if (row.key === "formulary_dropdowns" && row.value && typeof row.value === "object") {
               const mergedDropdowns: FormularyDropdownsConfig = {
-                types: Array.isArray(row.value.types) && row.value.types.length > 0 ? row.value.types : DEFAULT_FORMULARY_DROPDOWNS.types,
-                frequencies: Array.isArray(row.value.frequencies) && row.value.frequencies.length > 0 ? row.value.frequencies : DEFAULT_FORMULARY_DROPDOWNS.frequencies,
-                durations: Array.isArray(row.value.durations) && row.value.durations.length > 0 ? row.value.durations : DEFAULT_FORMULARY_DROPDOWNS.durations,
-                timings: Array.isArray(row.value.timings) && row.value.timings.length > 0 ? row.value.timings : DEFAULT_FORMULARY_DROPDOWNS.timings,
+                types: Array.from(new Set([...(Array.isArray(row.value.types) ? row.value.types : []), ...DEFAULT_FORMULARY_DROPDOWNS.types])),
+                frequencies: Array.from(new Set([...(Array.isArray(row.value.frequencies) ? row.value.frequencies : []), ...DEFAULT_FORMULARY_DROPDOWNS.frequencies])),
+                durations: Array.from(new Set([...(Array.isArray(row.value.durations) ? row.value.durations : []), ...DEFAULT_FORMULARY_DROPDOWNS.durations])),
+                timings: Array.from(new Set([...(Array.isArray(row.value.timings) ? row.value.timings : []), ...DEFAULT_FORMULARY_DROPDOWNS.timings])),
               };
               setFormularyDropdowns(mergedDropdowns); localStorage.setItem(FORMULARY_DROPDOWNS_KEY, JSON.stringify(mergedDropdowns));
             }
@@ -12408,8 +12743,9 @@ export function MasterEntriesPage() {
     await saveProceduresList(updated);
   };
 
-  const handleDeleteProcedure = async (idx: number) => {
-    const updated = procedures.filter((_, i) => i !== idx);
+  const handleDeleteProcedure = async (targetName: string) => {
+    if (!confirm(`Delete "${targetName}" from Master Procedures?`)) return;
+    const updated = procedures.filter((p) => p.name !== targetName);
     await saveProceduresList(updated);
   };
 
@@ -12678,14 +13014,38 @@ export function MasterEntriesPage() {
 
   const handleSaveMedicine = async () => {
     if (!medName.trim()) { alert("Please enter the Medicine Name."); return; }
-    const cleanDosage = medDosage.trim() || "Standard";
+    const cleanContent = medDosage.trim().toLowerCase() === "standard" ? "" : medDosage.trim();
+    const defaultSingleDose =
+      medType === "Powder"
+        ? "1 Scoop / As directed"
+        : medType === "Gel" || medType === "Paint" || medType === "Paste" || medType === "Spray"
+        ? "Apply locally"
+        : medType === "Mouthwash"
+          ? "10 ml"
+          : medType === "ToothPaste"
+            ? "Pea-sized amount"
+            : medType === "Syrup"
+              ? "5 ml"
+              : medType === "Capsule"
+                ? "1 Cap"
+                : "1 Tab";
     const cleanInst = medSpecificInstructions.trim();
     const record: MasterMedicineRecord = {
       id: editingMedIndex !== null ? medicines[editingMedIndex].id : `med_${Date.now()}`,
-      name: medName.trim(), type: medType, dosage: cleanDosage, strength: cleanDosage, freq: medFreq, frequency: medFreq,
-      duration: medDuration, timing: medTiming, specificInstructions: cleanInst, instructions: cleanInst,
-      therapeuticCategory: medTherapeuticCategory.trim(), baseDosePerKg: medBaseDosePerKg.trim(),
-      maximumDose: medMaximumDose.trim(), drugInteractions: medDrugInteractions.trim(),
+      name: medName.trim(),
+      type: medType,
+      dosage: cleanContent || defaultSingleDose,
+      strength: cleanContent,
+      freq: medFreq,
+      frequency: medFreq,
+      duration: medDuration,
+      timing: medTiming,
+      specificInstructions: cleanInst,
+      instructions: cleanInst,
+      therapeuticCategory: medTherapeuticCategory.trim(),
+      baseDosePerKg: medBaseDosePerKg.trim(),
+      maximumDose: medMaximumDose.trim(),
+      drugInteractions: medDrugInteractions.trim(),
       calcDosePerKg: medCalcDosePerKg !== "" ? Number(medCalcDosePerKg) : undefined,
       calcContentMg: medCalcContentMg !== "" ? Number(medCalcContentMg) : undefined,
       calcVolumeMl: medCalcVolumeMl !== "" ? Number(medCalcVolumeMl) : undefined,
@@ -12699,7 +13059,13 @@ export function MasterEntriesPage() {
 
   const handleStartEditMedicine = (idx: number) => {
     const m = medicines[idx];
-    setEditingMedIndex(idx); setMedName(m.name || ""); setMedType(m.type || "Tablet"); setMedDosage(m.dosage || m.strength || "");
+    const cleanEditStrength =
+      m.strength && m.strength.toLowerCase() !== "standard"
+        ? m.strength
+        : m.dosage && m.dosage.toLowerCase() !== "standard"
+          ? m.dosage
+          : "";
+    setEditingMedIndex(idx); setMedName(m.name || ""); setMedType(m.type || "Tablet"); setMedDosage(cleanEditStrength);
     setMedFreq(m.freq || m.frequency || "1-0-1"); setMedDuration(m.duration || "5 days"); setMedTiming(m.timing || "After Food");
     setMedSpecificInstructions(m.specificInstructions ?? m.instructions ?? ""); setMedTherapeuticCategory(m.therapeuticCategory || "");
     setMedBaseDosePerKg(m.baseDosePerKg || ""); setMedMaximumDose(m.maximumDose || ""); setMedDrugInteractions(m.drugInteractions || "");
@@ -14668,7 +15034,7 @@ export function MasterEntriesPage() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => handleDeleteProcedure(idx)}
+                                  onClick={() => handleDeleteProcedure(p.name)}
                                   className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer"
                                 >
                                   <Trash2 className="size-3.5" />
@@ -14742,13 +15108,13 @@ export function MasterEntriesPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Strength / Dosage</label>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Drug Content / Strength</label>
                   <input
                     type="text"
-                    placeholder="à¤‰à¤¦à¤¾. 625 mg, 500 mg..."
+                    placeholder="à¤‰à¤¦à¤¾. Amoxicillin 500mg + Clav 125mg..."
                     value={medDosage}
                     onChange={(e) => setMedDosage(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-blue-600 shadow-2xs"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium outline-none focus:border-blue-600 shadow-2xs"
                   />
                 </div>
               </div>
@@ -14829,44 +15195,69 @@ export function MasterEntriesPage() {
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600">
                   <tr>
-                    <th className="px-4 py-3">Drug Name</th>
+                    <th className="px-3.5 py-3 w-12 text-center">#</th>
+                    <th className="px-4 py-3">Drug Name &amp; Content</th>
                     <th className="px-4 py-3">Type</th>
                     <th className="px-4 py-3">Frequency</th>
                     <th className="px-4 py-3">Duration</th>
-                    <th className="px-4 py-3">Timing</th>
+                    <th className="px-4 py-3">Timing &amp; Instructions</th>
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
                   {medicines
-                    .filter((m) => m.name.toLowerCase().includes(medSearch.toLowerCase()))
-                    .map((m, idx) => (
-                      <tr key={m.id || idx} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="px-4 py-2.5 font-bold text-slate-900">{m.name}</td>
-                        <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100 font-bold">{m.type}</span></td>
-                        <td className="px-4 py-2.5 font-mono text-slate-600">{m.freq || m.frequency}</td>
-                        <td className="px-4 py-2.5 text-slate-600">{m.duration}</td>
-                        <td className="px-4 py-2.5 text-slate-600">{m.timing}</td>
-                        <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => handleStartEditMedicine(idx)}
-                              className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 cursor-pointer"
-                            >
-                              <Edit2 className="size-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteMedicine(idx)}
-                              className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                    .filter((m) =>
+                      m.name.toLowerCase().includes(medSearch.toLowerCase()) ||
+                      (m.strength || "").toLowerCase().includes(medSearch.toLowerCase())
+                    )
+                    .map((m, idx) => {
+                      const realIdx = medicines.findIndex((orig) => orig.id === m.id && orig.name === m.name);
+                      const targetIdx = realIdx >= 0 ? realIdx : idx;
+                      const displayContent =
+                        m.strength && m.strength.toLowerCase() !== "standard"
+                          ? m.strength
+                          : m.dosage && m.dosage.toLowerCase() !== "standard"
+                            ? m.dosage
+                            : "";
+                      return (
+                        <tr key={m.id || idx} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="px-3.5 py-2.5 font-mono text-center text-slate-400 font-bold">{idx + 1}</td>
+                          <td className="px-4 py-2.5">
+                            <div className="font-bold text-slate-900">{m.name}</div>
+                            {displayContent && (
+                              <div className="text-[10.5px] text-slate-500 font-medium mt-0.5">{displayContent}</div>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100 font-bold">{m.type}</span></td>
+                          <td className="px-4 py-2.5 font-mono text-slate-600">{m.freq || m.frequency}</td>
+                          <td className="px-4 py-2.5 text-slate-600">{m.duration}</td>
+                          <td className="px-4 py-2.5 text-slate-600">
+                            <div className="font-semibold text-slate-700">{m.timing}</div>
+                            {(m.specificInstructions || m.instructions) && (
+                              <div className="text-[10px] text-slate-400 truncate max-w-xs">{m.specificInstructions || m.instructions}</div>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditMedicine(targetIdx)}
+                                className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 cursor-pointer"
+                              >
+                                <Edit2 className="size-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteMedicine(targetIdx)}
+                                className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                 </tbody>
               </table>
             </div>
@@ -16681,6 +17072,7 @@ import { BloodReportWidget } from "@/components/BloodReportWidget";
 import { OpgInterpretationWidget } from "@/components/OpgInterpretationWidget";
 import { CbctInterpretationWidget } from "@/components/CbctInterpretationWidget";
 import { RvgAutoBridge } from "@/components/RvgAutoBridge";
+import { extractImplantPrereqsFromReportsAndExam } from "@/lib/clinicalDecisionRules";
 
 
 
@@ -17074,6 +17466,63 @@ export function ReportsPage() {
       const updatedList = await syncReportsFromCloud();
       setReports(updatedList);
 
+      // ðŸ”— REVERSE AUTO-SYNC: CBCT / OPG à¤®à¤§à¥€à¤² à¤¬à¥‹à¤¨ à¤¡à¥‡à¤¨à¥à¤¸à¤¿à¤Ÿà¥€, à¤¸à¤¾à¤¯à¤¨à¤¸ à¤µ à¤¨à¤°à¥à¤µà¥à¤¹ à¤¸à¥‡à¤«à¥à¤Ÿà¥€ à¤¨à¤¿à¤·à¥à¤•à¤°à¥à¤· à¤¥à¥‡à¤Ÿ à¤°à¥à¤—à¥à¤£à¤¾à¤šà¥à¤¯à¤¾ Clinical Record à¤®à¤§à¥€à¤² Implant Pre-requisites à¤®à¤§à¥à¤¯à¥‡ à¤¸à¤¿à¤‚à¤• à¤•à¤°à¤£à¥‡
+      if (activeNotesCompiled.includes("[CBCT]:") || activeNotesCompiled.includes("[OPG]:") || activeNotesCompiled.includes("Proximity:")) {
+        try {
+          const extracted = extractImplantPrereqsFromReportsAndExam({
+            reportNotesText: activeNotesCompiled,
+          });
+          const labelMap: Record<string, string> = {
+            ht_1: "Bone Quantity - Height & Ridge Width (CBCT)",
+            ht_2: "Bone Quality - Misch Density (D1 / D2 / D3 / D4)",
+            ht_3: "Vital Structures Safety Zone (IAN / Foramen / Sinus)",
+            ht_4: "Skeletal Relationships - VDO & Ridge Morphology",
+          };
+          const syncedEntries = Object.entries(labelMap)
+            .filter(([k]) => Boolean(extracted[k]))
+            .map(([k, lbl]) => `${lbl}: ${extracted[k]}`);
+
+          if (syncedEntries.length > 0) {
+            const rawRecs = localStorage.getItem("clinic_clinical_records_data");
+            if (rawRecs) {
+              const recsList = JSON.parse(rawRecs);
+              if (Array.isArray(recsList)) {
+                const targetRecIdx = recsList.findIndex(
+                  (r: any) =>
+                    String(r.patientId) === String(patId) &&
+                    (!currentEpisodeId || !r.episodeId || String(r.episodeId) === String(currentEpisodeId))
+                );
+                if (targetRecIdx >= 0) {
+                  const targetRec = { ...recsList[targetRecIdx] };
+                  let curNotes = targetRec.clinicalNotes || "";
+                  const existingMatch = curNotes.match(/\[Implant Pre-requisites:\s*([^\]]+)\]/i);
+                  let mergedPairs = [...syncedEntries];
+                  if (existingMatch && existingMatch[1]) {
+                    const oldPairs = existingMatch[1].split(";").map((s: string) => s.trim()).filter(Boolean);
+                    oldPairs.forEach((op: string) => {
+                      const opLbl = op.split(":")[0]?.trim().toLowerCase();
+                      if (opLbl && !mergedPairs.some((mp) => mp.toLowerCase().startsWith(opLbl))) {
+                        mergedPairs.push(op);
+                      }
+                    });
+                    curNotes = curNotes.replace(/\[Implant Pre-requisites:\s*[^\]]+\]/i, `[Implant Pre-requisites: ${mergedPairs.join("; ")}]`);
+                  } else {
+                    const tagStr = `[Implant Pre-requisites: ${mergedPairs.join("; ")}]`;
+                    curNotes = curNotes ? `${curNotes} | ${tagStr}` : tagStr;
+                  }
+                  targetRec.clinicalNotes = curNotes;
+                  recsList[targetRecIdx] = targetRec;
+                  localStorage.setItem("clinic_clinical_records_data", JSON.stringify(recsList));
+                  window.dispatchEvent(new Event("clinic_clinical_records_changed"));
+                }
+              }
+            }
+          }
+        } catch (syncErr) {
+          console.warn("CBCT to Implant Pre-requisites auto-sync warning:", syncErr);
+        }
+      }
+
       setActivePatientId(patId);
       if (typeof window !== "undefined") {
         localStorage.setItem("clinic_active_patient_id", patId);
@@ -17119,10 +17568,10 @@ export function ReportsPage() {
     }
 
     if (!safeSearchTerm) return true;
-    const pat = patients.find((p) => String(p.id) === String(r.patientId)) || patients[0];
+    const pat = findPatientMatch(patients, r.patientId);
     return (
-      (pat?.name || "").toLowerCase().includes(safeSearchTerm) ||
-      (pat?.registrationId || "").toLowerCase().includes(safeSearchTerm) ||
+      (pat?.name || r.patientName || "").toLowerCase().includes(safeSearchTerm) ||
+      (pat?.registrationId || r.registrationId || "").toLowerCase().includes(safeSearchTerm) ||
       (r.reportType || "").toLowerCase().includes(safeSearchTerm) ||
       (r.date || "").includes(safeSearchTerm) ||
       (r.episodeId || "").toLowerCase().includes(safeSearchTerm) ||
@@ -17236,7 +17685,7 @@ export function ReportsPage() {
                 </tr>
               ) : (
                 filteredReports.map((rep, index) => {
-                  const pat = patients.find((p) => String(p.id) === String(rep.patientId)) || patients[0];
+                  const pat = findPatientMatch(patients, rep.patientId);
                   const hasFiles = Boolean(rep.fileUrls && rep.fileUrls.length > 0);
                   return (
                     <tr key={rep.id} className="hover:bg-slate-50/80 transition-colors">
@@ -17784,7 +18233,7 @@ export function ReportsPage() {
 
             {(() => {
               const safePts = Array.isArray(patients) ? patients : [];
-              const pat = safePts.find((p) => String(p.id) === String(viewingReport.patientId)) || safePts[0];
+              const pat = findPatientMatch(safePts, viewingReport.patientId);
               
               // ðŸŒŸ SQA FIX: Strip away [IOPA_Draft] or any raw JSON tag from displayed notes
               let cleanNotesDisplay = viewingReport.notes || "";
@@ -19043,6 +19492,8 @@ export interface LocalProcedureRow {
   procedure: string;
   cost: number;
   findingSummary?: string;
+  provisionalDiagnosis?: string;
+  alternatives?: { procedure: string; defaultCost: number; category: string }[];
 }
 
 export interface LocalTreatmentPlanRecord {
@@ -19410,48 +19861,88 @@ function TreatmentPlanClientOnly() {
 
   const populateRowsFromOdontogram = (patientId: string) => {
     let activeOdontData: Record<string, any> = {};
+    let holisticCtx: any = {};
 
     try {
       const draftRaw = localStorage.getItem("clinic_pending_odontogram_treatment_draft");
       if (draftRaw) {
         const draft = JSON.parse(draftRaw);
-        if (String(draft.patientId) === String(patientId) && draft.teethData) {
-          activeOdontData = draft.teethData;
+        if (String(draft.patientId) === String(patientId)) {
+          if (draft.teethData) activeOdontData = draft.teethData;
+          holisticCtx = draft;
         }
       }
     } catch (e) {
       console.error("Draft read error:", e);
     }
 
-    if (Object.keys(activeOdontData).length === 0) {
-      try {
-        const rawRecs = localStorage.getItem("clinic_clinical_records_data");
-        if (rawRecs) {
-          const recs = JSON.parse(rawRecs);
-          const pRec = recs.find((r: any) => String(r.patientId) === String(patientId));
-          if (pRec && pRec.odontogramData) {
+    try {
+      const rawRecs = localStorage.getItem("clinic_clinical_records_data");
+      if (rawRecs) {
+        const recs = JSON.parse(rawRecs);
+        const pRec = recs.find((r: any) => String(r.patientId) === String(patientId));
+        if (pRec) {
+          if (Object.keys(activeOdontData).length === 0 && pRec.odontogramData) {
             activeOdontData = pRec.odontogramData;
           }
+          holisticCtx = {
+            chiefComplaint: holisticCtx.chiefComplaint || pRec.chiefComplaint || "",
+            hopi: holisticCtx.hopi || pRec.historyOfPresentIllness || "",
+            extraoral: holisticCtx.extraoral || pRec.extraoralExamination || "",
+            softTissue: holisticCtx.softTissue || pRec.softTissueExamination || "",
+            periodontalNotes: holisticCtx.periodontalNotes || pRec.periodontalStatus || "",
+            periodontalChartData: holisticCtx.periodontalChartData || pRec.periodontalChartData || {},
+          };
         }
-      } catch (e) {
-        console.error("Clinical record read error:", e);
       }
+    } catch (e) {
+      console.error("Clinical record read error:", e);
     }
 
-    const chartedKeys = Object.keys(activeOdontData)
-      .filter((k) => activeOdontData[k]?.selected)
-      .sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
+    let latestIopaText = "";
+    try {
+      const rawReps = localStorage.getItem("clinic_reports_data");
+      if (rawReps) {
+        const reps = JSON.parse(rawReps);
+        if (Array.isArray(reps)) {
+          latestIopaText = reps
+            .filter((r: any) => String(r.patientId) === String(patientId))
+            .map((r: any) => r.notes || "")
+            .join("\n");
+        }
+      }
+    } catch {}
+
+    const perioChartMap = holisticCtx.periodontalChartData || {};
+    const allToothKeys = new Set<string>([
+      ...Object.keys(activeOdontData).filter((k) => activeOdontData[k]?.selected),
+      ...Object.keys(perioChartMap).filter((k) => {
+        const d = perioChartMap[k];
+        const maxPd = Array.isArray(d?.pd) ? Math.max(0, ...d.pd.map((v: any) => Number(v) || 0)) : 0;
+        return maxPd >= 4 || d?.mobility || d?.furcation;
+      }),
+    ]);
+
+    const chartedKeys = Array.from(allToothKeys).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
 
     if (chartedKeys.length > 0) {
       const generatedRows: LocalProcedureRow[] = [];
 
       chartedKeys.forEach((toothStr, idx) => {
-        const toothFinding = activeOdontData[toothStr] || {};
-        // ðŸ§  à¤•à¥‰à¤² à¤•à¥à¤²à¤¿à¤¨à¤¿à¤•à¤² à¤¡à¤¿à¤¸à¤¿à¤œà¤¨ à¤‡à¤‚à¤œà¤¿à¤¨
-        const resolved = resolveClinicalTreatmentOptions(toothStr, toothFinding, proceduresMaster);
+        const toothFinding = activeOdontData[toothStr] || { selected: true };
+        const resolved = resolveClinicalTreatmentOptions(toothStr, toothFinding, proceduresMaster, {
+          chiefComplaint: holisticCtx.chiefComplaint,
+          hopi: holisticCtx.hopi,
+          extraoral: holisticCtx.extraoral,
+          softTissue: holisticCtx.softTissue,
+          periodontalStatus: holisticCtx.periodontalNotes,
+          perioChartTooth: perioChartMap[toothStr],
+          iopaText: latestIopaText,
+        });
 
-        // ðŸŒŸ SQA FIX: 100% Strict Live Master Matching for Exact Procedure Cost
-        const matchedProc = proceduresMaster.find(m => (m.name || "").trim().toLowerCase() === (resolved.primary.procedure || "").trim().toLowerCase());
+        const matchedProc = proceduresMaster.find(
+          (m) => (m.name || "").trim().toLowerCase() === (resolved.primary.procedure || "").trim().toLowerCase()
+        );
         const liveCost = matchedProc ? matchedProc.cost : resolved.primary.defaultCost;
 
         const summaryText = `${toothFinding.notes || ""} ${Array.isArray(toothFinding.cariousSurfaces) ? toothFinding.cariousSurfaces.join(",") : ""} ${toothFinding.tender ? "Tender" : ""}`.trim();
@@ -19462,6 +19953,8 @@ function TreatmentPlanClientOnly() {
           procedure: resolved.primary.procedure,
           cost: liveCost,
           findingSummary: summaryText || resolved.primary.procedure,
+          provisionalDiagnosis: resolved.provisionalDiagnosis,
+          alternatives: resolved.alternatives,
         });
       });
 
@@ -20064,8 +20557,8 @@ function TreatmentPlanClientOnly() {
       
       const updatedPatients = patients.map((p) => {
         if (String(p.id) === String(patId)) {
-          const consult = (p as any).isComplimentary || (p as any).waiveConsultation ? 0 : (Number((p as any).consultationFee) || 200);
-          const iopa = (p as any).waiveIopa ? 0 : (Number((p as any).iopaCharges) || 0);
+          const consult = (p as any).isComplimentary || (p as any).waiveConsultation ? 0 : Number((p as any).consultationFee ?? 200);
+          const iopa = (p as any).waiveIopa ? 0 : Number((p as any).iopaCharges ?? 0);
           // ðŸ›¡ï¸ SQA FINANCIAL LEDGER SYNC FIX: Sum other episodes' treatment plans so multi-episode historical charges are never wiped out
           const otherPlansCost = treatmentPlans
             .filter((tp) => String(tp.patientId) === String(patId) && tp.id !== planId && (currentEpisodeId ? tp.episodeId !== currentEpisodeId : true))
@@ -20674,6 +21167,33 @@ function TreatmentPlanClientOnly() {
                                   </span>
                                 )}
                               </div>
+                              {(row.provisionalDiagnosis || (row.alternatives && row.alternatives.length > 0)) && (
+                                <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[10px]">
+                                  {row.provisionalDiagnosis && (
+                                    <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-900 border border-indigo-200 font-bold">
+                                      ðŸ©º {row.provisionalDiagnosis}
+                                    </span>
+                                  )}
+                                  {row.alternatives &&
+                                    row.alternatives.map((alt) => {
+                                      const matchedAlt = proceduresMaster.find(
+                                        (m) => m.name.trim().toLowerCase() === alt.procedure.trim().toLowerCase()
+                                      );
+                                      const altCost = matchedAlt ? matchedAlt.cost : alt.defaultCost;
+                                      return (
+                                        <button
+                                          key={alt.procedure}
+                                          type="button"
+                                          onClick={() => handleProcedureSelect(row.id, { name: alt.procedure, cost: altCost })}
+                                          className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-blue-900 border border-slate-200 font-semibold cursor-pointer transition"
+                                          title="Click to switch to this alternative option"
+                                        >
+                                          â‡„ {alt.procedure} (â‚¹{altCost})
+                                        </button>
+                                      );
+                                    })}
+                                </div>
+                              )}
 
                               {/* Predictive Multi-Word Search Dropdown */}
                               {activeDropdownRowId === row.id && (
@@ -21285,6 +21805,7 @@ function TreatmentPlanClientOnly() {
                 handleToothNoChange(toothModalTargetRowId, teethStr);
               }
             }
+            setToothModalTargetRowId(null);
           }}
         />
       )}

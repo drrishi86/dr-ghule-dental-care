@@ -39,7 +39,7 @@ function PublicViewBillPage() {
         const { data: billData, error: billError } = await supabase
           .from("bills")
           .select("*")
-          .or(`bill_no.eq.${billId},id.eq.${billId}`)
+          .eq("id", billId) // 🛡️ SQA IDOR FIX: Only allow UUID for public access to prevent sequence guessing
           .maybeSingle();
 
         let currentBill = billData;
@@ -48,7 +48,7 @@ function PublicViewBillPage() {
             const raw = localStorage.getItem("clinic_bills_data");
             const localBills = raw ? JSON.parse(raw) : [];
             currentBill = localBills.find(
-              (b: any) => b.billNo === billId || b.id === billId || b.bill_no === billId
+              (b: any) => String(b.id) === String(billId)
             );
           } catch {}
         }

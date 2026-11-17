@@ -3387,8 +3387,17 @@ function savePendingSyncQueue(queue: SyncQueueItem[]): void {
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(queue));
-  } catch (e) {
-    console.error("Failed to save sync queue:", e);
+  } catch (e: any) {
+    // 🛡️ SQA CATASTROPHIC FAILURE FIX: Handle 5MB Quota Exceeded gracefully
+    if (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED") {
+      console.error("🚨 LocalStorage Quota Exceeded! Dropping oldest heavy payloads (Base64 Scans) to prevent White Screen of Death.");
+      if (queue.length > 0) {
+        queue.shift(); // Drop the oldest item
+        savePendingSyncQueue(queue); // Retry recursively
+      }
+    } else {
+      console.error("Failed to save sync queue:", e);
+    }
   }
 }
 

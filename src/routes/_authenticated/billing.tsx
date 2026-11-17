@@ -1206,8 +1206,12 @@ function BillingClientOnly() {
         queue.push({ id: `q_${Date.now()}`, table: "receipts", payload: fastRecPayload, timestamp: Date.now() });
         localStorage.setItem("clinic_pending_sync_queue", JSON.stringify(queue));
       }
-      const newPaidTotal = priorPaid + collectNum;
-      const newBalDue = Math.max(0, billTot - newPaidTotal);
+      // 🛡️ SQA RACE CONDITION FIX: Fetch absolute latest bill state before updating ledger to prevent concurrent overwrite from Reception & Doctor
+      const { data: liveBill } = await supabase.from("bills").select("paid_amount, total_amount").eq("id", fastCollectBill.id).single();
+      const actualPriorPaid = liveBill ? Number(liveBill.paid_amount || 0) : priorPaid;
+      const actualBillTot = liveBill ? Number(liveBill.total_amount || 0) : billTot;
+      const newPaidTotal = actualPriorPaid + collectNum;
+      const newBalDue = Math.max(0, actualBillTot - newPaidTotal);
 
       let updatedInstallmentsForFastBill = Array.isArray(fastCollectBill.installments) ? [...fastCollectBill.installments] : [];
       if (updatedInstallmentsForFastBill.length > 0) {
@@ -1343,7 +1347,7 @@ function BillingClientOnly() {
       : "";
     const iopaString = bill.iopaFee ? `• IOPA Radiographs: ₹${bill.iopaFee}\n` : "";
 
-    const safeBillToken = bill.id || billNum;
+    const safeBillToken = bill.id; // 🛡️ SQA IDOR FIX: Enforce unguessable UUID token
     const liveBillUrl = `https://dr-ghule-dental-care.vercel.app/view-bill/${encodeURIComponent(safeBillToken)}`;
 
     let message = "";

@@ -4,6 +4,15 @@ type SyncTask = () => Promise<any>;
 
 class DatabaseSyncGuard {
   private isSyncing: boolean = false;
+  
+  // 🛡️ SQA MULTI-TAB FIX: Prevent network flooding across multiple browser tabs
+  private acquireCrossTabLock(): boolean {
+    if (typeof window === "undefined") return true;
+    const lastSync = parseInt(localStorage.getItem("clinic_last_sync_time") || "0", 10);
+    if (Date.now() - lastSync < 5000) return false; // Locked by another tab recently
+    localStorage.setItem("clinic_last_sync_time", Date.now().toString());
+    return true;
+  }
   private queue: Array<{ taskId: string; resolve: (val: any) => void; reject: (err: any) => void; fn: () => Promise<any> }> = [];
 
   constructor() {
@@ -52,6 +61,8 @@ class DatabaseSyncGuard {
   }
 
   private async processNextInQueue() {
+    if (!this.acquireCrossTabLock()) return; // 🛡️ Abort if another tab is already syncing
+
     if (this.queue.length === 0) {
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("clinic_sync_queue_cleared"));
