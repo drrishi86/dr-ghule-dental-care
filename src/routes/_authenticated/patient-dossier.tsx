@@ -125,25 +125,23 @@ export default function PatientDossierPage() {
       const patId = String(pat.id).trim();
       const patReg = String(pat.registrationId || (pat as any).reg_number || "").trim();
 
-      const allExams = readStorageArray("clinic_clinical_records_data");
-      setClinicalRecords(allExams.filter((r) => {
-        const rId = String(r.patientId || r.patient_id || "").trim();
-        return rId === patId || (patReg && rId === patReg);
-      }));
+      // 🌟 SQA FIX: Added strict multi-key matching (UUID + Registration ID) for all modules to prevent data invisibility
+      const checkRecordMatch = (r: any) => {
+        const rPatId = String(r.patientId || r.patient_id || "").trim();
+        const rRegId = String(r.registrationId || r.registration_id || (r as any).reg_number || "").trim();
+        return rPatId === patId || (patReg && (rPatId === patReg || rRegId === patReg));
+      };
 
-      const allReps = readStorageArray("clinic_reports_data");
-      setReports(allReps.filter((r) => {
-        const rId = String(r.patientId || r.patient_id || "").trim();
-        return rId === patId || (patReg && rId === patReg);
-      }));
-
-      setPrescriptions(readStorageArray("clinic_prescriptions_data").filter((r) => String(r.patientId || r.patient_id) === patId));
-      setTreatmentPlans(readStorageArray("clinic_treatment_plans_data").filter((r) => String(r.patientId || r.patient_id) === patId));
-      setConsents(readStorageArray("clinic_consents_data").filter((r) => String(r.patientId || r.patient_id) === patId));
-      setWorkdone(readStorageArray("clinic_workdone_data").filter((r) => String(r.patientId || r.patient_id) === patId));
-      setBills(readStorageArray("clinic_bills_data").filter((r) => String(r.patientId || r.patient_id) === patId));
-      setReceipts(readStorageArray("clinic_receipts_data").filter((r) => String(r.patientId || r.patient_id) === patId));
-      setLabOrders(readStorageArray("clinic_lab_orders_data").filter((r) => String(r.patientId || r.patient_id) === patId));
+      setClinicalRecords(readStorageArray("clinic_clinical_records_data").filter(checkRecordMatch));
+      setReports(readStorageArray("clinic_reports_data").filter(checkRecordMatch));
+      setPrescriptions(readStorageArray("clinic_prescriptions_data").filter(checkRecordMatch));
+      setTreatmentPlans(readStorageArray("clinic_treatment_plans_data").filter(checkRecordMatch));
+      setConsents(readStorageArray("clinic_consents_data").filter(checkRecordMatch));
+      setWorkdone(readStorageArray("clinic_workdone_data").filter(checkRecordMatch));
+      setBills(readStorageArray("clinic_bills_data").filter(checkRecordMatch));
+      setReceipts(readStorageArray("clinic_receipts_data").filter(checkRecordMatch));
+      setLabOrders(readStorageArray("clinic_lab_orders_data").filter(checkRecordMatch));
+      
     } catch (e) {
       console.error("Error loading patient records:", e);
     }
