@@ -21,6 +21,7 @@ import {
   syncBillsFromCloud,
   syncReceiptsFromCloud,
   syncLabOrdersFromCloud,
+  safeGetItem, // 🌟 SQA FIX: Import IndexedDB safe getter
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { getClinicLocalDate } from "@/lib/clinicalDecisionRules";
@@ -54,7 +55,8 @@ export default function PatientDossierPage() {
   const readStorageArray = (key: string): any[] => {
     if (typeof window === "undefined") return [];
     try {
-      const data = localStorage.getItem(key);
+      // 🌟 SQA FIX: Read from memory cache/IndexedDB, not raw localStorage!
+      const data = safeGetItem(key);
       if (!data) return [];
       const parsed = JSON.parse(data);
       return Array.isArray(parsed) ? parsed : [];
@@ -125,7 +127,7 @@ export default function PatientDossierPage() {
       const patId = String(pat.id).trim();
       const patReg = String(pat.registrationId || (pat as any).reg_number || "").trim();
 
-      // 🌟 SQA FIX: Added strict multi-key matching (UUID + Registration ID) for all modules to prevent data invisibility
+      // 🌟 SQA FIX: Strict multi-key matching (UUID + Registration ID) for robust visibility
       const checkRecordMatch = (r: any) => {
         const rPatId = String(r.patientId || r.patient_id || "").trim();
         const rRegId = String(r.registrationId || r.registration_id || (r as any).reg_number || "").trim();
@@ -141,7 +143,6 @@ export default function PatientDossierPage() {
       setBills(readStorageArray("clinic_bills_data").filter(checkRecordMatch));
       setReceipts(readStorageArray("clinic_receipts_data").filter(checkRecordMatch));
       setLabOrders(readStorageArray("clinic_lab_orders_data").filter(checkRecordMatch));
-      
     } catch (e) {
       console.error("Error loading patient records:", e);
     }
