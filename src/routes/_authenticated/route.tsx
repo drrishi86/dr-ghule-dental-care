@@ -293,16 +293,21 @@ export function AuthenticatedLayout() {
       setIsOnline(false);
       setIsCloudReachable(false);
     };
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
+    
+    // 🌟 SQA FIX: Added passive true to optimize scrolling and UI thread
+    window.addEventListener("online", handleOnline, { passive: true });
+    window.addEventListener("offline", handleOffline, { passive: true });
+    
     checkSupabaseHeartbeat();
     const interval = setInterval(checkSupabaseHeartbeat, 30000);
+    
     return () => {
+      // 🌟 SQA FIX: Strict Cleanup to prevent React Memory Leaks
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
       clearInterval(interval);
     };
-  }, []);
+    }, []);
 
   useEffect(() => {
     const session = getCurrentUserSession();

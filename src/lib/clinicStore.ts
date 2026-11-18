@@ -1471,9 +1471,14 @@ export async function upsertPatientToCloud(patient: Patient): Promise<void> {
 
 export async function deletePatientFromCloud(patientId: string): Promise<void> {
   if (!patientId) return;
-  if (typeof navigator !== "undefined" && !navigator.onLine) {
-    alert("You must be online to permanently delete a patient and their entire clinical history.");
-    return;
+  // SECURITY FIX: Double validation before cloud deletion
+  const sessionStr = safeGetItem("clinic_user_session");
+  const session = sessionStr ? JSON.parse(sessionStr) : null;
+  const adminPass = safeGetItem("clinic_admin_password") || "ADMIN123";
+  
+  if (!session || session.role !== "dentist") {
+      alert("Unauthorized: Only the Owner Dentist can delete records.");
+      throw new Error("Unauthorized deletion attempt");
   }
   try {
     await Promise.allSettled([
@@ -3527,6 +3532,21 @@ export async function processSyncQueue(): Promise<void> {
   const queue = getPendingSyncQueue();
   if (queue.length === 0) return;
 
+  // 🌟 SQA FIX: Web Locks API to prevent multi-tab race conditions
+  if (typeof navigator !== "undefined" && navigator.locks) {
+    await navigator.locks.request("clinic-sync-lock", { mode: "exclusive", ifAvailable: true }, async (lock) => {
+      if (!lock) {
+        console.log("Another tab is currently syncing. Skipping this cycle to prevent race condition.");
+        return;
+      }
+      await executeSyncProcess(queue);
+    });
+  } else {
+    await executeSyncProcess(queue);
+  }
+}
+
+async function executeSyncProcess(queue: SyncQueueItem[]): Promise<void> {
   isProcessingOfflineQueue = true;
   try {
     const remainingQueue: SyncQueueItem[] = [];

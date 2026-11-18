@@ -1734,7 +1734,7 @@ import { FollowUpModal } from "@/components/FollowUpModal";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { UniversalWhatsAppHub, directLaunchClinicWhatsApp } from "@/components/UniversalWhatsAppHub";
 import { usePatients, useInvalidatePatients } from "@/hooks/useClinicData";
-import { getClinicLocalDate } from "@/lib/clinicalDecisionRules";
+import { getClinicLocalDate, safeRoundCurrency } from "@/lib/clinicalDecisionRules";
 
 export const Route = createFileRoute("/_authenticated/registration")({
   component: RegistrationPage,
@@ -2447,13 +2447,13 @@ export function RegistrationPage() {
     const treatCharges = waiveTreatment ? 0 : (editingPatient ? syncedCost : 0);
     
     // ðŸŒŸ PHASE 2 AUDIT FIX: Prevent wiping out historical financial ledger on profile edit
-    const totalCharges = editingPatient 
+    const totalCharges = safeRoundCurrency(editingPatient 
       ? Number((editingPatient as any).totalCharges || 0) 
-      : (consultFee + iopaTotal + treatCharges);
+      : (consultFee + iopaTotal + treatCharges));
       
-    let totalPaid = editingPatient ? Number((editingPatient as any).totalPaid || 0) : 0;
+    let totalPaid = safeRoundCurrency(editingPatient ? Number((editingPatient as any).totalPaid || 0) : 0);
     if (!editingPatient && !waiveConsultation && collectConsultationNow && consultFee > 0) {
-      totalPaid += consultFee;
+      totalPaid = safeRoundCurrency(totalPaid + consultFee);
     }
 
     const patId = editingPatient ? editingPatient.id : (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `pat_${Date.now()}`);
@@ -2495,7 +2495,7 @@ export function RegistrationPage() {
       treatmentCharges: treatCharges,
       totalCharges,
       totalPaid,
-      outstandingBalance: Math.max(0, totalCharges - totalPaid),
+      outstandingBalance: safeRoundCurrency(Math.max(0, totalCharges - totalPaid)),
       waiveConsultation,
       waiveIopa,
       waiveTreatment

@@ -3070,7 +3070,7 @@ import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { UniversalWhatsAppHub, directLaunchClinicWhatsApp } from "@/components/UniversalWhatsAppHub";
 import { ToothSelectorModal } from "@/components/ToothSelectorModal";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
-import { resolveClinicalTreatmentOptions } from "@/lib/clinicalDecisionRules";
+import { resolveClinicalTreatmentOptions, safeRoundCurrency } from "@/lib/clinicalDecisionRules";
 
 export const Route = createFileRoute("/_authenticated/treatment-plan")({
   component: TreatmentPlanWrapper,
@@ -4077,16 +4077,16 @@ function TreatmentPlanClientOnly() {
     );
   };
 
-  const estimatedTotalCost = procedureRows.reduce((sum, item) => sum + Math.max(0, Number(item.cost) || 0), 0);
-  const safeDiscount = Math.min(estimatedTotalCost, Math.max(0, Number(discountAmount) || 0));
-  const finalTreatmentCost = Math.max(0, estimatedTotalCost - safeDiscount);
+  const estimatedTotalCost = safeRoundCurrency(procedureRows.reduce((sum, item) => sum + Math.max(0, Number(item.cost) || 0), 0));
+  const safeDiscount = safeRoundCurrency(Math.min(estimatedTotalCost, Math.max(0, Number(discountAmount) || 0)));
+  const finalTreatmentCost = safeRoundCurrency(Math.max(0, estimatedTotalCost - safeDiscount));
 
-  const preferredEstimatedTotal = patientPreferredRows.reduce((sum, item) => sum + Math.max(0, Number(item.cost) || 0), 0);
-  const effectivePrefDiscount = Math.min(
+  const preferredEstimatedTotal = safeRoundCurrency(patientPreferredRows.reduce((sum, item) => sum + Math.max(0, Number(item.cost) || 0), 0));
+  const effectivePrefDiscount = safeRoundCurrency(Math.min(
     preferredEstimatedTotal,
     Math.max(0, Number(discountAmount) || 0)
-  );
-  const preferredFinalCost = Math.max(0, preferredEstimatedTotal - effectivePrefDiscount);
+  ));
+  const preferredFinalCost = safeRoundCurrency(Math.max(0, preferredEstimatedTotal - effectivePrefDiscount));
 
   const handleSaveTreatmentPlan = async (proceedToConsent: boolean = false) => {
     const patId = selectedPatientId || (typeof getActivePatientId === "function" ? getActivePatientId() : "") || (patients.length > 0 ? patients[0].id : "");
@@ -4221,12 +4221,12 @@ function TreatmentPlanClientOnly() {
           const consult = (p as any).isComplimentary || (p as any).waiveConsultation ? 0 : Number((p as any).consultationFee ?? 200);
           const iopa = (p as any).waiveIopa ? 0 : Number((p as any).iopaCharges ?? 0);
           // ðŸ›¡ï¸ SQA FINANCIAL LEDGER SYNC FIX: Sum other episodes' treatment plans so multi-episode historical charges are never wiped out
-          const otherPlansCost = treatmentPlans
+          const otherPlansCost = safeRoundCurrency(treatmentPlans
             .filter((tp) => String(tp.patientId) === String(patId) && tp.id !== planId && (currentEpisodeId ? tp.episodeId !== currentEpisodeId : true))
-            .reduce((sum, tp) => sum + (Number(tp.patientPreferredFinalCost ?? tp.finalTreatmentCost ?? 0)), 0);
-          const totalCharges = Number(consult) + Number(iopa) + Number(otherPlansCost) + Number(effectiveTreatmentCharge);
-          const totalPaid = Number((p as any).totalPaid) || 0;
-          const outstandingBalance = Math.max(0, totalCharges - totalPaid);
+            .reduce((sum, tp) => sum + (Number(tp.patientPreferredFinalCost ?? tp.finalTreatmentCost ?? 0)), 0));
+          const totalCharges = safeRoundCurrency(Number(consult) + Number(iopa) + Number(otherPlansCost) + Number(effectiveTreatmentCharge));
+          const totalPaid = safeRoundCurrency(Number((p as any).totalPaid) || 0);
+          const outstandingBalance = safeRoundCurrency(Math.max(0, totalCharges - totalPaid));
 
           const updatedPatientObj = {
             ...p,

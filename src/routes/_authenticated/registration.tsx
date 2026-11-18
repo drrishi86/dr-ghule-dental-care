@@ -866,25 +866,10 @@ export function RegistrationPage() {
         amount: consultFee,
         modeOfPayment: "Cash",
       };
-      const curReceipts = Array.isArray(receipts) ? receipts : [];
-      const updatedReceipts = [initialReceiptObj, ...curReceipts];
-      setReceipts(updatedReceipts);
-      localStorage.setItem("clinic_receipts_data", JSON.stringify(updatedReceipts));
-      supabase.from("receipts").upsert({
-        id: initialReceiptObj.id,
-        receipt_no: initialReceiptObj.receiptNo,
-        bill_no: billNo,
-        patient_id: patId,
-        patient_name: initialReceiptObj.patientName,
-        registration_id: initialReceiptObj.registrationId,
-        date: initialReceiptObj.date,
-        amount: initialReceiptObj.amount,
-        mode_of_payment: initialReceiptObj.modeOfPayment,
-      }).then();
     }
     await upsertPatientToCloud(patientRecord);
 
-    // 🌟 फक्त नवीन पेशंट नोंदणी वेळीच प्रारंभिक मास्टर बिल तयार करा (Edit करताना जुने बिल पुसू नका!)
+    // 🌟 SQA FIX: Atomic Financial Ledger Save (Orphaned Receipt Prevention)
     if (!editingPatient) {
       try {
         const savedBills = localStorage.getItem("clinic_bills_data");
@@ -910,9 +895,18 @@ export function RegistrationPage() {
           receipts: initialReceiptObj ? [initialReceiptObj] : [],
         };
 
+        // १. पावती आणि बिल दोन्ही लोकल मेमरीमध्ये एकाच वेळी (Atomically) सेट करा
+        if (initialReceiptObj) {
+          const curReceipts = Array.isArray(receipts) ? receipts : [];
+          const updatedReceipts = [initialReceiptObj, ...curReceipts];
+          setReceipts(updatedReceipts);
+          localStorage.setItem("clinic_receipts_data", JSON.stringify(updatedReceipts));
+        }
+
         billsList = [initialMasterBill, ...billsList.filter((b: any) => String(b.patientId) !== String(patId))];
         localStorage.setItem("clinic_bills_data", JSON.stringify(billsList));
 
+        // २. लोकल सेव्ह यशस्वी झाल्यावरच क्लाउड सिंक रांगेत टाका
         supabase.from("bills").upsert({
           id: initialMasterBill.id,
           bill_no: initialMasterBill.billNo,
@@ -931,11 +925,26 @@ export function RegistrationPage() {
           receipts: initialMasterBill.receipts,
         }).then();
 
+        if (initialReceiptObj) {
+          supabase.from("receipts").upsert({
+            id: initialReceiptObj.id,
+            receipt_no: initialReceiptObj.receiptNo,
+            bill_no: initialMasterBill.billNo,
+            patient_id: patId,
+            patient_name: initialReceiptObj.patientName,
+            registration_id: initialReceiptObj.registrationId,
+            date: initialReceiptObj.date,
+            amount: initialReceiptObj.amount,
+            mode_of_payment: initialReceiptObj.modeOfPayment,
+          }).then();
+        }
+
+        // ३. सर्वात शेवटी UI अपडेट इव्हेंट्स फायर करा
         window.dispatchEvent(new Event("clinic_bills_updated"));
         window.dispatchEvent(new Event("clinic_receipts_updated"));
         window.dispatchEvent(new Event("storage"));
       } catch (billSyncErr) {
-        console.error("Initial bill auto-sync failed:", billSyncErr);
+        console.error("Initial bill atomic sync failed:", billSyncErr);
       }
     }
     
