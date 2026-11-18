@@ -20,7 +20,9 @@ import {
   uploadClinicAssetToStorage,
   isSlotConflictingWithConsultant,
   classifyProcedureText,
-  upsertPatientToCloud
+  upsertPatientToCloud,
+  safeGetItem,
+  hydrateClinicStore
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
@@ -353,7 +355,8 @@ function WorkdoneClientOnly() {
 
   const [labOrders, setLabOrders] = useState<LabOrderRecord[]>(() => {
     try {
-      const saved = localStorage.getItem(LAB_ORDERS_KEY);
+      // 🌟 SQA FIX: Use safeGetItem to read from IndexedDB/Memory instead of raw localStorage
+      const saved = safeGetItem(LAB_ORDERS_KEY);
       const parsed = saved ? JSON.parse(saved) : [];
       return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
     } catch { return []; }
@@ -715,6 +718,13 @@ function WorkdoneClientOnly() {
           setWorkdoneRecords(finalMerged);
           localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(finalMerged));
         }
+
+        // 🌟 SQA FIX: Also sync Lab Orders from cloud when loading the workspace
+        const freshLabOrders = await syncLabOrdersFromCloud();
+        if (Array.isArray(freshLabOrders) && freshLabOrders.length > 0) {
+           setLabOrders(freshLabOrders);
+        }
+
       } catch (err) {
         console.error("Cloud fetch network error, retaining local items:", err);
       } finally {
