@@ -41,3 +41,7 @@ Audit_Fix_Backup_*/
 Missing_Audit_Export/
 Gemini_Clean_Export/
 Code_Part_*.txt
+
+_audit_backup_*/
+Core_Audit_Export/
+

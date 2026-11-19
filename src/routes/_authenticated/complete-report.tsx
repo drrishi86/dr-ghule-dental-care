@@ -326,7 +326,10 @@ _Dr. Hrishikesh Ghule / Dr. Ashwini Ghule_`;
     // थेट Universal WhatsApp API द्वारे सुरक्षित नवीन विंडोमध्ये उघडणे
     const liveDossierUrl = `https://dr-ghule-dental-care.vercel.app/view-dossier/${patient.id}`;
     
-    const finalDossierMessage = `${dossierSummaryText}
+    const safeSummary = dossierSummaryText.length > 1550
+      ? dossierSummaryText.slice(0, 1550) + "...\n[Full history available in PDF link below]"
+      : dossierSummaryText;
+    const finalDossierMessage = `${safeSummary}
 
 📄 *संपूर्ण केस शीट व अधिकृत रिपोर्ट पाहण्यासाठी / PDF डाउनलोड करा:*
 ${liveDossierUrl}`;

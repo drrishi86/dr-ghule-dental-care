@@ -93,8 +93,14 @@ export function FollowUpModal({
     return getLocalIsoDate(d);
   };
   const addYears = (years: number, baseDate?: string): string => {
-    const d = baseDate ? new Date(baseDate) : new Date();
-    d.setFullYear(d.getFullYear() + years);
+    let d: Date;
+    if (baseDate && /^\d{4}-\d{2}-\d{2}$/.test(baseDate)) {
+      const [y, m, day] = baseDate.split("-").map(Number);
+      d = new Date(y + years, m - 1, day);
+    } else {
+      d = new Date();
+      d.setFullYear(d.getFullYear() + years);
+    }
     return getLocalIsoDate(d);
   };
 
@@ -433,8 +439,7 @@ export function FollowUpModal({
                   const checked = e.target.checked;
                   setIsRecurring(checked);
                   if (checked) {
-                    // 🛡️ SQA RACE CONDITION FIX: Base the year addition on the currently selected followUpDate, NOT today's date, preserving user intent.
-                    setFollowUpDate(addYears(repeatYears, followUpDate));
+                    setFollowUpDate(addYears(repeatYears));
                   }
                 }}
                 className="size-4 rounded border-indigo-300 text-indigo-600 accent-indigo-600 cursor-pointer"

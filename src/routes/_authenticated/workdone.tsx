@@ -700,7 +700,7 @@ function WorkdoneClientOnly() {
             procedureDone: d.procedure_done || d.procedureDone || d.clinical_notes || "Dental Treatment",
             clinicalNotes: d.clinical_notes || d.clinicalNotes || d.procedure_done || "",
             nextAppointmentDate: d.next_appointment_date || d.nextAppointmentDate || undefined,
-            nextAppointmentsSlot: d.next_appointment_slot || d.nextAppointmentsSlot || undefined,
+            nextAppointmentSlot: d.next_appointment_slot || d.nextAppointmentSlot || d.nextAppointmentsSlot || undefined,
             status: d.status || "Completed",
             performedBy: d.performed_by || d.performedBy || "Dr. Hrishikesh Ghule",
             workLogRows: Array.isArray(d.work_log_rows) ? d.work_log_rows : []
@@ -2109,17 +2109,15 @@ function WorkdoneClientOnly() {
     const canvas = canvasRef.current;
     if (canvas && typeof window !== "undefined") {
       try {
-        canvas.toBlob(async (blob) => {
-          if (blob) {
-            const publicUrl = await uploadClinicAssetToStorage(blob, "shades");
-            if (publicUrl) {
-              setDrawnShadeDataUrl(publicUrl);
-            } else {
-              const dataUrl = canvas.toDataURL("image/png");
-              setDrawnShadeDataUrl(dataUrl);
-            }
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), "image/png"));
+        if (blob) {
+          const publicUrl = await uploadClinicAssetToStorage(blob, "shades");
+          if (publicUrl) {
+            setDrawnShadeDataUrl(publicUrl);
+          } else {
+            setDrawnShadeDataUrl(canvas.toDataURL("image/png"));
           }
-        }, "image/png");
+        }
       } catch (err) {
         console.error("Canvas export exception:", err);
       }
@@ -5550,6 +5548,38 @@ function WorkdoneClientOnly() {
               >
                 पूर्ण झाले (Done)
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Custom Clinical Module Creator Modal */}
+      {isCreatingNewModule && (
+        <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl border border-slate-200 space-y-3 text-xs font-sans">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 className="text-sm font-extrabold text-slate-900">Create Custom Clinical Suite</h3>
+              <button type="button" onClick={() => setIsCreatingNewModule(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer"><X className="size-4" /></button>
+            </div>
+            <div className="space-y-2">
+              <input
+                type="text"
+                placeholder="Module Name (e.g. Veneer Bonding, Sinus Lift)"
+                value={newModuleName}
+                onChange={(e) => setNewModuleName(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold outline-none focus:border-indigo-600"
+              />
+              <input
+                type="text"
+                placeholder="First Clinical Step..."
+                value={newModuleFirstStep}
+                onChange={(e) => setNewModuleFirstStep(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none focus:border-indigo-600"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button type="button" onClick={() => setIsCreatingNewModule(false)} className="px-3 py-1.5 rounded-xl border border-slate-200 font-bold text-slate-600 cursor-pointer">Cancel</button>
+              <button type="button" onClick={handleCreateNewModule} className="px-4 py-1.5 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-700 cursor-pointer">Create Module</button>
             </div>
           </div>
         </div>

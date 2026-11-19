@@ -1265,10 +1265,17 @@ function TreatmentPlanClientOnly() {
               const paidAmt = Number(tb.paidAmount ?? tb.paid_amount ?? 0);
               const newDue = safeRoundCurrency(Math.max(0, newTotal - paidAmt));
               const newStatus = newDue === 0 && newTotal > 0 ? "Paid" : paidAmt > 0 ? "Partial" : newTotal === 0 ? "Paid" : "Unpaid";
-              allBills[targetBillIdx] = { ...tb, treatmentsTotal: grossTx, discount: effDisc, totalAmount: newTotal, balanceDue: newDue, status: newStatus };
+              const syncedPlanItems = (hasValidPref ? prefRowsToSave : rowsToSave).map((pr, idx) => ({
+                id: pr.id || `tp_it_${Date.now()}_${idx}`,
+                treatmentName: `${pr.procedure}${pr.toothNo ? ` (#${pr.toothNo})` : ""}`,
+                phase: "Full Package",
+                cost: Number(pr.cost) || 0,
+                qty: 1,
+              }));
+              allBills[targetBillIdx] = { ...tb, items: syncedPlanItems, treatmentsTotal: grossTx, discount: effDisc, totalAmount: newTotal, balanceDue: newDue, status: newStatus };
               localStorage.setItem("clinic_bills_data", JSON.stringify(allBills));
               supabase.from("bills").update({
-                treatments_total: grossTx, discount: effDisc, total_amount: newTotal, balance_due: newDue, outstanding_balance: newDue, status: newStatus,
+                items: syncedPlanItems, treatments_total: grossTx, discount: effDisc, total_amount: newTotal, balance_due: newDue, outstanding_balance: newDue, status: newStatus,
               }).eq("id", tb.id).then();
             }
           }

@@ -27,8 +27,47 @@ function initDB(): Promise<IDBDatabase> {
   });
 }
 
+let _clinicStorageBridgeInstalled = false;
+let _clinicBridgeBypass = false;
+
+function installClinicStorageBridge(): void {
+  if (typeof window === "undefined" || _clinicStorageBridgeInstalled) return;
+  _clinicStorageBridgeInstalled = true;
+  const origSetItem = Storage.prototype.setItem;
+  const origRemoveItem = Storage.prototype.removeItem;
+
+  Storage.prototype.setItem = function (key: string, value: string) {
+    if (this === window.localStorage && !_clinicBridgeBypass && typeof key === "string" && key.startsWith("clinic_")) {
+      IN_MEMORY_CACHE[key] = String(value);
+      initDB().then((db) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).put(String(value), key);
+      }).catch(() => {});
+      try {
+        origSetItem.call(this, key, value);
+      } catch {
+        // Safely absorbed in RAM + IndexedDB if 5MB localStorage quota is full
+      }
+      return;
+    }
+    origSetItem.call(this, key, value);
+  };
+
+  Storage.prototype.removeItem = function (key: string) {
+    if (this === window.localStorage && !_clinicBridgeBypass && typeof key === "string" && key.startsWith("clinic_")) {
+      delete IN_MEMORY_CACHE[key];
+      initDB().then((db) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).delete(key);
+      }).catch(() => {});
+    }
+    origRemoveItem.call(this, key);
+  };
+}
+
 export async function hydrateClinicStore(): Promise<void> {
   if (typeof window === "undefined") return;
+  installClinicStorageBridge();
   try {
     const db = await initDB();
     const tx = db.transaction(STORE_NAME, "readonly");
@@ -102,9 +141,15 @@ export function safeSetItem(key: string, value: string): void {
       key === "clinic_portal_unlocked" ||
       value.length < 400000
     ) {
-      window.localStorage.setItem(key, value);
+      _clinicBridgeBypass = true;
+      try {
+        window.localStorage.setItem(key, value);
+      } finally {
+        _clinicBridgeBypass = false;
+      }
     }
   } catch {
+    _clinicBridgeBypass = false;
     // 5MB quota पूर्ण भरल्यास डेटा IndexedDB + RAM मध्ये सुरक्षित राहील
   }
 }
@@ -1489,10 +1534,10 @@ export async function deletePatientFromCloud(patientId: string): Promise<void> {
   // SECURITY FIX: Double validation before cloud deletion
   const sessionStr = safeGetItem("clinic_user_session");
   const session = sessionStr ? JSON.parse(sessionStr) : null;
-  const adminPass = safeGetItem("clinic_admin_password") || "ADMIN123";
-  
-  if (!session || session.role !== "dentist") {
-      alert("Unauthorized: Only the Owner Dentist can delete records.");
+  const { data: authData } = await supabase.auth.getSession();
+
+  if (!authData?.session || !session || String(session.role || "").toLowerCase() !== "dentist") {
+      alert("Unauthorized: Active Dentist login session required to delete records.");
       throw new Error("Unauthorized deletion attempt");
   }
   try {

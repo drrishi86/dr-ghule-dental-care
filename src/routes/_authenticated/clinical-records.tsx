@@ -1541,7 +1541,7 @@ function ClinicalRecordsClientOnly() {
     if (activePat) {
       const updatedPat: any = {
         ...activePat,
-        medicalHistory: selectedMedicalHistory,
+        medicalHistory: Array.isArray(selectedMedicalHistory) ? selectedMedicalHistory.join(", ") : String(selectedMedicalHistory || ""),
         chartedTeeth: currentChartedTeeth,
         treatmentCharges: activePat.treatmentCharges ?? 0,
       };

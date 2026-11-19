@@ -55,7 +55,7 @@ export function ConsultantPayoutsManager() {
       if (doc && doc !== "Dr. Hrishikesh Ghule" && doc !== "Dr. Ashwini Shep Ghule") {
         const patId = String(item.patient_id || item.patientId || "");
         const tooth = String(item.tooth || item.tooth_no || item.toothNo || "");
-        const proc = String(item.procedure || item.treatment || "");
+        const proc = String(item.procedure_done || item.procedureDone || item.procedure || item.treatment || "");
 
         // १. जर वर्कडोन आयटममध्ये थेट चार्ज असेल तर तो वापरा
         const directCost = Number(item.cost || item.charges || item.amount || 0);

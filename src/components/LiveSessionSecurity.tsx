@@ -109,16 +109,19 @@ export function LiveSessionSecurity() {
         }
 
         const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
-        await supabase.from("clinic_active_sessions").upsert({
-          id: did,
+        const baseSessionPayload = {
           user_name: userName,
           role: role,
           device_type: devType,
           browser: userAgent.includes("Chrome") ? "Chrome" : "Safari/Other",
           last_active: new Date().toISOString(),
           is_authorized: isAuth,
-          is_revoked: false,
-        });
+        };
+        if (data) {
+          await supabase.from("clinic_active_sessions").update(baseSessionPayload).eq("id", did).eq("is_revoked", false);
+        } else {
+          await supabase.from("clinic_active_sessions").insert({ id: did, ...baseSessionPayload, is_revoked: false });
+        }
       } catch (err) {
         console.error("Heartbeat error", err);
       }
@@ -268,7 +271,7 @@ export function LiveSessionSecurity() {
                   </div>
                 </div>
 
-                {currentUser?.role !== "receptionist" && (
+                {String(currentUser?.role || "").toLowerCase() === "dentist" && (
                   <button
                     type="button"
                     onClick={() => handleRevokeSession(s.id, s.user_name)}

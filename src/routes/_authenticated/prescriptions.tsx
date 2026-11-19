@@ -1114,11 +1114,20 @@ export function PrescriptionsPage() {
     // B. सिरप, ड्रॉप्स आणि १२ वर्षांखालील बालके (Exact Weight-Based Dose)
     else if (ptWeight > 0 && (assignedType === "Syrup" || assignedType === "Drops" || assignedType === "Suspension" || ptAge < 12)) {
       
-      // १. जर मास्टर फॉर्म्युलरीमध्ये mg/kg आणि concentration आधीच डिफाइन असेल
+      // १. जर मास्टर फॉर्म्युलरीमध्ये mg/kg आणि concentration आधीच डिफाइन असेल (Per-Dose vs Per-Day + Adult Ceiling Cap)
       if (med.calcDosePerKg && med.calcDosePerKg > 0 && med.calcContentMg && med.calcVolumeMl) {
-        const dailyMg = ptWeight * med.calcDosePerKg;
-        const singleDoseMg = dailyMg / dosesPerDay;
-        const calculatedVolume = (singleDoseMg / med.calcContentMg) * med.calcVolumeMl;
+        const isPerDoseSpec = /mg\/kg\/dose/i.test(med.baseDosePerKg || "");
+        let rawSingleDoseMg = isPerDoseSpec
+          ? ptWeight * med.calcDosePerKg
+          : (ptWeight * med.calcDosePerKg) / dosesPerDay;
+        let maxSingleCapMg = 500;
+        if (medNameLower.includes("cetzine") || medNameLower.includes("cetirizine")) maxSingleCapMg = 10;
+        else if (medNameLower.includes("rantac") || medNameLower.includes("ranitidine")) maxSingleCapMg = 150;
+        else if (medNameLower.includes("zifi") || medNameLower.includes("cefixime")) maxSingleCapMg = 200;
+        else if (medNameLower.includes("meftal") || medNameLower.includes("meftagesic")) maxSingleCapMg = 250;
+        else if (medNameLower.includes("ibugesic") || medNameLower.includes("ibuprofen") || medNameLower.includes("flagyl") || medNameLower.includes("metronidazole")) maxSingleCapMg = 400;
+        const safeSingleDoseMg = Math.min(maxSingleCapMg, rawSingleDoseMg);
+        const calculatedVolume = (safeSingleDoseMg / med.calcContentMg) * med.calcVolumeMl;
         finalAutoDosage = `${calculatedVolume.toFixed(1)} ml`;
       } 
       // २. क्लिनिकल ब्रँड-स्पेसिफिक फॉर्म्युलेशन नियम (Instagram / IAP Standards)

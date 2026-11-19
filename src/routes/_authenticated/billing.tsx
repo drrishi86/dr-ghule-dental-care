@@ -1261,43 +1261,49 @@ function BillingClientOnly() {
       });
       setBills(updatedBills);
       localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updatedBills));
-      await supabase.from("bills").update({
+      const fastBillPatch = {
         paid_amount: newPaidTotal,
         balance_due: newBalDue,
         outstanding_balance: newBalDue,
         status: newBalDue === 0 ? "Paid" : "Partial",
         receipts: updatedFastReceipts,
         installments: updatedInstallmentsForFastBill,
-      }).eq("id", fastCollectBill.id);
+      };
+      try {
+        const { error: fbErr } = await supabase.from("bills").update(fastBillPatch).eq("id", fastCollectBill.id);
+        if (fbErr) throw fbErr;
+      } catch {
+        const qRaw = localStorage.getItem("clinic_pending_sync_queue");
+        const queue = qRaw ? JSON.parse(qRaw) : [];
+        queue.push({ id: `q_${Date.now()}_fb`, table: "bills", payload: { id: fastCollectBill.id, bill_no: actualBillNo, patient_id: fastCollectBill.patientId, ...fastBillPatch }, timestamp: Date.now() });
+        localStorage.setItem("clinic_pending_sync_queue", JSON.stringify(queue));
+      }
 
       const activePat = patients.find(p => String(p.id) === String(fastCollectBill.patientId));
       if (activePat) {
-        // 🛡️ SQA DATA-LOSS FIX: Fetch the absolute latest patient snapshot before writing financial overwrites
-        const { data: latestPatData } = await supabase.from("patients").select("*").eq("id", activePat.id).single();
-        
         const patAllBills = updatedBills.filter(b => String(b.patientId) === String(activePat.id));
-        // 🛡️ SQA FINANCIAL LEDGER FIX: Enforce exact decimal rounding to prevent floating-point desync
-        const exactTotalCharges = Math.round(patAllBills.reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0) * 100) / 100;
-        const exactTotalPaid = Math.round(patAllBills.reduce((sum, b) => sum + (Number(b.paidAmount) || 0), 0) * 100) / 100;
-        const safeOutstanding = Math.max(0, exactTotalCharges - exactTotalPaid);
+        const exactTotalCharges = safeRoundCurrency(patAllBills.reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0));
+        const exactTotalPaid = safeRoundCurrency(patAllBills.reduce((sum, b) => sum + (Number(b.paidAmount) || 0), 0));
+        const safeOutstanding = safeRoundCurrency(Math.max(0, exactTotalCharges - exactTotalPaid));
 
-        const mergedPat = {
+        const mergedPat: Patient = {
           ...activePat,
-          ...(latestPatData || {}),
           totalCharges: exactTotalCharges,
           totalPaid: exactTotalPaid,
           outstandingBalance: safeOutstanding
         };
         
         const updatedPts = patients.map(p => String(p.id) === String(mergedPat.id) ? mergedPat : p);
-        setPatients(updatedPts as any);
+        setPatients(updatedPts);
         try { localStorage.setItem("clinic_patients_data", JSON.stringify(updatedPts)); } catch {}
         
-        await supabase.from("patients").update({
-          total_charges: exactTotalCharges,
-          total_paid: exactTotalPaid,
-          outstanding_balance: safeOutstanding
-        }).eq("id", mergedPat.id);
+        try {
+          await supabase.from("patients").update({
+            total_charges: exactTotalCharges,
+            total_paid: exactTotalPaid,
+            outstanding_balance: safeOutstanding
+          }).eq("id", mergedPat.id);
+        } catch {}
         
         window.dispatchEvent(new Event("clinic_active_patient_changed"));
       }
@@ -1528,11 +1534,19 @@ function BillingClientOnly() {
         }
 
         const episodeReceipts = updatedReceiptsList.filter(
-          (r) => r && String(r.patientId || r.patient_id) === String(patId) &&
-            (r.billNo === actualBillNo || (r as any).bill_no === actualBillNo || historicalReceipts.some(hr => hr.id === r.id) || !r.billNo)
+          (r) => {
+            if (!r || String(r.patientId || r.patient_id) !== String(patId)) return false;
+            const rBNo = String(r.billNo || (r as any).bill_no || "");
+            const rEp = String(r.episodeId || (r as any).episode_id || "");
+            if (rBNo) return rBNo === String(actualBillNo);
+            if (historicalReceipts.some(hr => hr.id === r.id)) return true;
+            return !currentEpisodeId || !rEp || rEp === String(currentEpisodeId);
+          }
         ).map(r => ({ ...r, billNo: actualBillNo, episodeId: currentEpisodeId || r.episodeId }));
         
         updatedReceiptsList = updatedReceiptsList.map(r => episodeReceipts.find(er => er.id === r.id) || r);
+        setReceipts(updatedReceiptsList);
+        try { localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceiptsList)); } catch { }
         
         const updatedEpisodePaid = safeRoundCurrency(episodeReceipts.reduce((s, r) => s + (Number(r?.amount) || 0), 0));
         const updatedBalanceDue = safeRoundCurrency(Math.max(0, totalAmount - updatedEpisodePaid));

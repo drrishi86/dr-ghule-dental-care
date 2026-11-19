@@ -299,8 +299,9 @@ export const directLaunchClinicWhatsApp = async (
 
   // 🛡️ FINANCIAL SECURITY FIX: NEVER trust client-side extraData for balances.
   // ALWAYS force a fresh live fetch from Supabase to guarantee ledger accuracy.
+  const preOpenedWin = typeKey === "due_reminder" ? window.open("", "_blank") : null;
   let liveDue = 0;
-if (typeKey === "due_reminder") {
+  if (typeKey === "due_reminder") {
   try {
     const { data: bills, error } = await supabase
         .from("bills")
@@ -355,9 +356,13 @@ if (typeKey === "due_reminder") {
   } catch { }
 
   // 🌟 SQA POPUP BLOCKER FIX: Directly open window at the end. For synchronous actions (like passbook), it executes immediately and bypasses blockers perfectly.
-  const opened = window.open(waUrl, "_blank", "noopener,noreferrer");
-  if (!opened) {
-    alert("⚠️ WhatsApp blocked! Please allow Pop-ups for this site in your browser settings to send messages.");
+  if (preOpenedWin && !preOpenedWin.closed) {
+    preOpenedWin.location.href = waUrl;
+  } else {
+    const opened = window.open(waUrl, "_blank", "noopener,noreferrer");
+    if (!opened) {
+      alert("⚠️ WhatsApp blocked! Please allow Pop-ups for this site in your browser settings to send messages.");
+    }
   }
 
   return true;
