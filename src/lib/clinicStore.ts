@@ -65,8 +65,11 @@ function installClinicStorageBridge(): void {
   };
 }
 
+
+
 export async function hydrateClinicStore(): Promise<void> {
   if (typeof window === "undefined") return;
+  installClinicStorageBridge();
   installClinicStorageBridge();
   try {
     const db = await initDB();
