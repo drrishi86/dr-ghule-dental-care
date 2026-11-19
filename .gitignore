@@ -33,3 +33,6 @@ dist-ssr
 
 .vercel
 .env*
+
+Clinic_Full_Audit_TXT/
+Audit_Fix_Backup_*/

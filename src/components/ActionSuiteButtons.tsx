@@ -112,7 +112,7 @@ export function ActionSuiteButtons({
     try {
       const cleanInput = adminPasswordInput.trim();
       const cachedPass = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
-      let isAuthorized = cleanInput === cachedPass || cleanInput === "ADMIN123";
+      let isAuthorized = cleanInput === cachedPass;
 
       if (!isAuthorized && supabase) {
         try {

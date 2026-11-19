@@ -587,7 +587,7 @@ export function AnalysisPage() {
       }
     });
 
-    const netCashDrawer = Math.max(0, cashTotal - cashExpensesToday);
+    const netCashDrawer = cashTotal - cashExpensesToday;
     return {
       matchedReceipts,
       matchedExpenses,
@@ -687,6 +687,7 @@ export function AnalysisPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleExportPatientsCSV = () => {

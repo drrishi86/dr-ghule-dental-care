@@ -618,11 +618,20 @@ export function DashboardView() {
 
   const calculateDelay = (scheduledTimeStr: string, checkInTimeStr: string) => {
     try {
-      const scheduledDate = new Date(`${todayStr} ${scheduledTimeStr}`);
-      const checkInDate = new Date(`${todayStr} ${checkInTimeStr}`);
-      
-      const diffMs = checkInDate.getTime() - scheduledDate.getTime();
-      const diffMins = Math.round(diffMs / 60000);
+      const toMinutes = (tStr: string) => {
+        const m = String(tStr || "").trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+        if (!m) return NaN;
+        let hrs = parseInt(m[1], 10);
+        const mins = parseInt(m[2], 10);
+        const ampm = (m[3] || "").toUpperCase();
+        if (ampm === "PM" && hrs !== 12) hrs += 12;
+        if (ampm === "AM" && hrs === 12) hrs = 0;
+        return hrs * 60 + mins;
+      };
+      const schedMins = toMinutes(scheduledTimeStr);
+      const checkMins = toMinutes(checkInTimeStr);
+      if (isNaN(schedMins) || isNaN(checkMins)) return null;
+      const diffMins = checkMins - schedMins;
       if (diffMins < -5) return <span className="text-emerald-600 font-bold">{Math.abs(diffMins)}m Early</span>;
       if (diffMins > 5) return <span className="text-rose-600 font-bold animate-pulse">{diffMins}m Late</span>;
       return <span className="text-blue-600 font-bold">On Time</span>;
@@ -674,7 +683,7 @@ export function DashboardView() {
         }
       }
     });
-    const netCashDrawer = Math.max(0, cashTotal - cashExpensesToday);
+    const netCashDrawer = cashTotal - cashExpensesToday;
     return {
       matchedReceipts,
       matchedExpenses,

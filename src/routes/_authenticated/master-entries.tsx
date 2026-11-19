@@ -962,6 +962,11 @@ export function MasterEntriesPage() {
   };
 
   const handleUpdatePassword = async () => {
+    const storedCurrent = (localStorage.getItem(ADMIN_PASSWORD_KEY) || actualAdminPassword || "ADMIN123").trim();
+    if (!currentPwdInput.trim() || currentPwdInput.trim() !== storedCurrent) {
+      alert("सध्याचा (Current) ॲडमिन पासवर्ड चुकीचा आहे.");
+      return;
+    }
     if (newPwdInput.length < 6) { alert("नवीन पासवर्ड किमान ६ अक्षरांचा असावा."); return; }
     if (newPwdInput !== confirmPwdInput) { alert("नवीन पासवर्ड एकमेकांशी जुळत नाहीत."); return; }
     

@@ -85,7 +85,10 @@ export function GlobalVoiceTyping() {
 
   useEffect(() => {
     isComponentMounted.current = true;
-    return () => { isComponentMounted.current = false; };
+    return () => {
+      isComponentMounted.current = false;
+      if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -476,7 +479,6 @@ export function GlobalVoiceTyping() {
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
-        onTouchStart={(e) => e.preventDefault()}
         onClick={() => setShowTemplateModal(true)}
         title="क्लिनिकल टेम्पलेट्स"
         className="size-8 rounded-full bg-slate-900/85 hover:bg-slate-900 text-white flex items-center justify-center shadow-lg border border-slate-700 cursor-pointer transition active:scale-95"
@@ -488,7 +490,6 @@ export function GlobalVoiceTyping() {
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
-        onTouchStart={(e) => e.preventDefault()}
         onClick={toggleLanguage}
         title={`Language: ${lang === "mr" ? "मराठी + Pharma" : "English"}. Switch`}
         className="px-2.5 py-1.5 rounded-full bg-slate-900/85 hover:bg-slate-900 text-white text-[11px] font-bold shadow-lg backdrop-blur-xs flex items-center gap-1 cursor-pointer border border-slate-700 transition active:scale-95"
@@ -525,9 +526,6 @@ export function GlobalVoiceTyping() {
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
-        onTouchStart={(e) => {
-          e.preventDefault();
-        }}
         onClick={isRecording ? stopRecording : startRecording}
         disabled={isProcessing}
         title={isRecording ? "थांबवा" : "व्हॉईस टाईपिंग सुरू करा"}

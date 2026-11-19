@@ -117,6 +117,33 @@ function ClientOnlySecurity() {
   return <LiveSessionSecurity />;
 }
 
+function ClinicLiveClockBadge() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const formatted =
+    now.toLocaleDateString("en-IN", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }) +
+    " · " +
+    now.toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+  return (
+    <div className="inline-flex items-center gap-1.5 font-mono font-bold text-[11px] text-slate-600 bg-slate-50 px-3 py-1 rounded-full border border-slate-200/80 shadow-2xs">
+      <Clock className="size-3 text-blue-600" />
+      <span>{formatted}</span>
+    </div>
+  );
+}
+
 export function AuthenticatedLayout() {
   const routerState = useRouterState();
   const currentPath = routerState.location.pathname;
@@ -155,25 +182,10 @@ export function AuthenticatedLayout() {
     }, 10000);
   };
 
-  const [liveClock, setLiveClock] = useState(new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setLiveClock(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const conciseClock =
-    liveClock.toLocaleDateString("en-IN", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    }) +
-    " · " +
-    liveClock.toLocaleTimeString("en-IN", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: true,
-    });
+  const todayBackupDateStr = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  })();
 
   const [showExitBackupModal, setShowExitBackupModal] = useState(false);
   const [showRolePasswordModal, setShowRolePasswordModal] = useState(false);
@@ -397,8 +409,23 @@ export function AuthenticatedLayout() {
     URL.revokeObjectURL(url);
   };
 
-  const executeLogout = () => {
+  const executeLogout = async () => {
     setCurrentUserSession(null);
+    try {
+      sessionStorage.clear();
+      const phiKeys = [
+        "clinic_active_patient_id",
+        "clinic_active_episode_id",
+        "clinic_patients_data",
+        "clinic_bills_data",
+        "clinic_receipts_data",
+        "clinic_clinical_records_data",
+        "clinic_prescriptions_data",
+        "clinic_workdone_data",
+      ];
+      phiKeys.forEach((k) => localStorage.removeItem(k));
+      await supabase.auth.signOut();
+    } catch {}
     navigate({ to: "/" });
   };
 
@@ -840,10 +867,7 @@ export function AuthenticatedLayout() {
           </p>
           
           <div className="flex items-center gap-2.5 mt-1">
-            <div className="inline-flex items-center gap-1.5 font-mono font-bold text-[11px] text-slate-600 bg-slate-50 px-3 py-1 rounded-full border border-slate-200/80 shadow-2xs">
-              <Clock className="size-3 text-blue-600" />
-              <span>{conciseClock}</span>
-            </div>
+            <ClinicLiveClockBadge />
             <button
               type="button"
               onClick={() => setIsUniversalWaOpen(true)}

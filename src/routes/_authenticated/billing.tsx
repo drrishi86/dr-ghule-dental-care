@@ -1161,6 +1161,18 @@ function BillingClientOnly() {
     }
     setIsSaving(true);
     try {
+      // 🛡️ SQA RACE CONDITION FIX: Verify live cloud balance BEFORE generating or saving any receipt
+      const { data: liveBill } = await supabase.from("bills").select("paid_amount, total_amount").eq("id", fastCollectBill.id).maybeSingle();
+      const actualPriorPaid = liveBill ? Number(liveBill.paid_amount || 0) : priorPaid;
+      const actualBillTot = liveBill ? Number(liveBill.total_amount || 0) : billTot;
+      const liveMaxDue = Math.max(0, safeRoundCurrency(actualBillTot - actualPriorPaid));
+      if (collectNum > liveMaxDue) {
+        alert(`दुसऱ्या डिव्हाइसवरून पेमेंट आधीच अपडेट झाले आहे! सध्याची शिल्लक बाकी फक्त ₹${liveMaxDue} आहे.`);
+        setFastCollectAmount(liveMaxDue);
+        setIsSaving(false);
+        return;
+      }
+
       const actualBillNo = fastCollectBill.billNo || (fastCollectBill as any).bill_no;
       const safeReceipts = Array.isArray(receipts) ? [...receipts.filter(Boolean)] : [];
       const newRecNo = generateReceiptNo();
@@ -1206,12 +1218,8 @@ function BillingClientOnly() {
         queue.push({ id: `q_${Date.now()}`, table: "receipts", payload: fastRecPayload, timestamp: Date.now() });
         localStorage.setItem("clinic_pending_sync_queue", JSON.stringify(queue));
       }
-      // 🛡️ SQA RACE CONDITION FIX: Fetch absolute latest bill state before updating ledger to prevent concurrent overwrite from Reception & Doctor
-      const { data: liveBill } = await supabase.from("bills").select("paid_amount, total_amount").eq("id", fastCollectBill.id).single();
-      const actualPriorPaid = liveBill ? Number(liveBill.paid_amount || 0) : priorPaid;
-      const actualBillTot = liveBill ? Number(liveBill.total_amount || 0) : billTot;
-      const newPaidTotal = actualPriorPaid + collectNum;
-      const newBalDue = Math.max(0, actualBillTot - newPaidTotal);
+      const newPaidTotal = safeRoundCurrency(actualPriorPaid + collectNum);
+      const newBalDue = Math.max(0, safeRoundCurrency(actualBillTot - newPaidTotal));
 
       let updatedInstallmentsForFastBill = Array.isArray(fastCollectBill.installments) ? [...fastCollectBill.installments] : [];
       if (updatedInstallmentsForFastBill.length > 0) {

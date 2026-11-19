@@ -61,7 +61,14 @@ export async function hydrateClinicStore(): Promise<void> {
         keys.forEach((key) => {
           const getReq = store.get(key);
           getReq.onsuccess = () => {
-            IN_MEMORY_CACHE[key as string] = getReq.result;
+            const kStr = key as string;
+            const val = getReq.result;
+            IN_MEMORY_CACHE[kStr] = val;
+            try {
+              if (typeof val === "string" && val.length < 400000 && !window.localStorage.getItem(kStr)) {
+                window.localStorage.setItem(kStr, val);
+              }
+            } catch {}
             loadedCount++;
             if (loadedCount === keys.length) resolve();
           };
@@ -86,11 +93,19 @@ export function safeSetItem(key: string, value: string): void {
     tx.objectStore(STORE_NAME).put(value, key);
   }).catch(err => console.error("IDB Save Error:", err));
   
-  // 3. LocalStorage रिकामा ठेवणे (फक्त ऑथेंटिकेशनचे पासवर्ड्स ठेवणे)
-  if (key === "clinic_admin_password" || key === "clinic_staff_pin" || key === "clinic_user_session" || key === "clinic_portal_unlocked") {
-    window.localStorage.setItem(key, value);
-  } else {
-    window.localStorage.removeItem(key);
+  // 3. हलका डेटा (<400KB) LocalStorage मध्येही सिंक ठेवणे जेणेकरून सर्व मॉड्यूल्स व CA Excel Export १००% अचूक राहतील
+  try {
+    if (
+      key === "clinic_admin_password" ||
+      key === "clinic_staff_pin" ||
+      key === "clinic_user_session" ||
+      key === "clinic_portal_unlocked" ||
+      value.length < 400000
+    ) {
+      window.localStorage.setItem(key, value);
+    }
+  } catch {
+    // 5MB quota पूर्ण भरल्यास डेटा IndexedDB + RAM मध्ये सुरक्षित राहील
   }
 }
 

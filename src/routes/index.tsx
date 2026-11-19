@@ -44,9 +44,18 @@ export function LoginPage() {
         return;
       }
 
-      const isDoctor = cleanEmail.includes("rishi") || cleanEmail.includes("hrishikesh");
+      const AUTHORIZED_DENTIST_EMAILS = [
+        "drrishi86@gmail.com",
+        "dr.hrishikeshghule@gmail.com",
+        "drashwinishep@gmail.com",
+      ];
+      const isDoctor = AUTHORIZED_DENTIST_EMAILS.includes(cleanEmail);
       const role = isDoctor ? ("dentist" as const) : ("receptionist" as const);
-      const name = isDoctor ? "Dr. Hrishikesh Ghule" : "Clinic Reception Desk";
+      const name = cleanEmail === "drashwinishep@gmail.com"
+        ? "Dr. Ashwini Shep Ghule"
+        : isDoctor
+          ? "Dr. Hrishikesh Ghule"
+          : "Clinic Reception Desk";
       
       const sessionUser = { name, role };
       

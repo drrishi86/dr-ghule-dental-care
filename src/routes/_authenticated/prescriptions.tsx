@@ -886,8 +886,37 @@ export function PrescriptionsPage() {
       }
     }
 
+    // 🚨 9. RENAL IMPAIRMENT + NSAIDs (NEPHROTOXICITY)
+    if (hasNSAID && (combinedPatientProfile.includes("kidney") || combinedPatientProfile.includes("renal") || combinedPatientProfile.includes("ckd") || combinedPatientProfile.includes("dialysis"))) {
+      alerts.push({
+        category: "🚨 RENAL / KIDNEY CONTRAINDICATION",
+        alert: "NSAIDs (Aceclofenac, Ibuprofen, Diclofenac, Mefenamic) are nephrotoxic in kidney patients. Strictly prefer plain Paracetamol.",
+        color: "bg-red-600 text-white border-red-800 font-black",
+      });
+    }
+
+    // 🚨 10. HEPATIC / LIVER DISEASE + PARACETAMOL / NSAIDs
+    if ((hasParacetamol || hasNSAID) && (combinedPatientProfile.includes("liver") || combinedPatientProfile.includes("hepatitis") || combinedPatientProfile.includes("cirrhosis") || combinedPatientProfile.includes("jaundice"))) {
+      alerts.push({
+        category: "⚠️ HEPATIC / LIVER CAUTION",
+        alert: "Liver disease detected: Limit Paracetamol to max 2g/day and avoid hepatotoxic NSAIDs. Monitor liver function.",
+        color: "bg-amber-100 text-amber-950 border-amber-500 font-bold",
+      });
+    }
+
+    // 🚨 11. PEDIATRIC SALICYLATE GEL (REYE'S SYNDROME RISK < 16 YRS)
+    const ptAgeVal = Number(activePatient?.age);
+    const hasSalicylate = prescribedNames.some(n => n.includes("anabel") || n.includes("choline salicylate") || n.includes("dologel-ct") || n.includes("aspirin"));
+    if (!isNaN(ptAgeVal) && ptAgeVal > 0 && ptAgeVal < 16 && hasSalicylate) {
+      alerts.push({
+        category: "🚨 PEDIATRIC REYE'S SYNDROME RISK",
+        alert: `Child age ${ptAgeVal} yrs: Choline Salicylate gels (Anabel / Dologel-CT) are contraindicated under 16 years due to Reye's Syndrome risk.`,
+        color: "bg-red-600 text-white border-red-800 animate-pulse font-black",
+      });
+    }
+
     return alerts;
-  }, [activePatientMedicalHistory, patientCurrentMedications, items, selectedMed, medSearch]);
+  }, [activePatientMedicalHistory, patientCurrentMedications, items, selectedMed, medSearch, activePatient]);
 
   const handleAutoCalculateDoseLegacy = (baseDoseString: string, weightKg: string | number) => {
     const wt = Number(weightKg);
@@ -1086,25 +1115,25 @@ export function PrescriptionsPage() {
       } 
       // २. क्लिनिकल ब्रँड-स्पेसिफिक फॉर्म्युलेशन नियम (Instagram / IAP Standards)
       else {
-        // Amoxicillin Plain (35 mg/kg/day TID)
+        // Amoxicillin Plain (35 mg/kg/day TID, capped at 500mg/dose)
         if (medNameLower.includes("novamox") || (medNameLower.includes("amoxicillin") && !medNameLower.includes("clav"))) {
           const strengthMg = medNameLower.includes("250") ? 250 : 125;
-          const singleDoseMg = (ptWeight * 35) / 3;
+          const singleDoseMg = Math.min(500, (ptWeight * 35) / 3);
           const exactMl = (singleDoseMg / strengthMg) * 5;
           finalAutoDosage = `${exactMl.toFixed(1)} ml`;
         }
-        // Amoxicillin + Clav (Clavam / Augmentin - 30 mg/kg/day BD)
+        // Amoxicillin + Clav (Clavam / Augmentin - 30 mg/kg/day, capped at 500mg/dose)
         else if (medNameLower.includes("clavam") || medNameLower.includes("augmentin") || medNameLower.includes("moxikind")) {
-          const strengthMg = medNameLower.includes("forte") ? 400 : 200; // Forte: 400mg, Regular BID: 200mg
-          const singleDoseMg = (ptWeight * 30) / dosesPerDay;
+          const strengthMg = medNameLower.includes("forte") ? 400 : 200;
+          const singleDoseMg = Math.min(500, (ptWeight * 30) / dosesPerDay);
           const exactMl = (singleDoseMg / strengthMg) * 5;
           finalAutoDosage = `${exactMl.toFixed(1)} ml`;
         }
-        // Paracetamol (15 mg/kg/dose QID/TDS)
+        // Paracetamol (15 mg/kg/dose, strictly capped at 500mg/dose)
         else if (medNameLower.includes("calpol") || medNameLower.includes("crocin") || medNameLower.includes("paracetamol") || medNameLower.includes("dolo")) {
-          const singleDoseMg = ptWeight * 15;
+          const singleDoseMg = Math.min(500, ptWeight * 15);
           if (assignedType === "Drops" || medNameLower.includes("drops")) {
-            const exactMl = singleDoseMg / 100; // 100 mg / 1 ml drops
+            const exactMl = singleDoseMg / 100;
             finalAutoDosage = `${exactMl.toFixed(1)} ml`;
           } else {
             const strengthMg = medNameLower.includes("250") ? 250 : 120;
@@ -1112,37 +1141,37 @@ export function PrescriptionsPage() {
             finalAutoDosage = `${exactMl.toFixed(1)} ml`;
           }
         }
-        // Mefenamic + PCM (Meftagesic-P: 50mg, Meftagesic DS: 100mg)
+        // Mefenamic + PCM (8 mg/kg/dose, capped at 250mg/dose)
         else if (medNameLower.includes("meftal") || medNameLower.includes("meftagesic")) {
-          const singleDoseMg = ptWeight * 8; // 8 mg/kg Mefenamic component
+          const singleDoseMg = Math.min(250, ptWeight * 8);
           const strengthMg = medNameLower.includes("ds") ? 100 : 50;
           const exactMl = (singleDoseMg / strengthMg) * 5;
           finalAutoDosage = `${exactMl.toFixed(1)} ml`;
         }
-        // Ibuprofen + PCM (Ibugesic Plus / Combiflam - 10 mg/kg/dose Ibuprofen)
+        // Ibuprofen + PCM (10 mg/kg/dose, capped at 400mg/dose)
         else if (medNameLower.includes("ibugesic") || medNameLower.includes("combiflam") || medNameLower.includes("ibuprofen")) {
-          const singleDoseMg = ptWeight * 10;
-          const exactMl = (singleDoseMg / 100) * 5; // 100 mg / 5 ml
+          const singleDoseMg = Math.min(400, ptWeight * 10);
+          const exactMl = (singleDoseMg / 100) * 5;
           finalAutoDosage = `${exactMl.toFixed(1)} ml`;
         }
-        // Cefixime (Zifi / Taxim-O - 8 mg/kg/day BD)
+        // Cefixime (8 mg/kg/day BD, capped at 200mg/dose)
         else if (medNameLower.includes("zifi") || medNameLower.includes("cefixime") || medNameLower.includes("taxim-o")) {
-          const singleDoseMg = (ptWeight * 8) / 2;
+          const singleDoseMg = Math.min(200, (ptWeight * 8) / 2);
           const strengthMg = medNameLower.includes("100") ? 100 : 50;
           const exactMl = (singleDoseMg / strengthMg) * 5;
           finalAutoDosage = `${exactMl.toFixed(1)} ml`;
         }
-        // Metronidazole (Flagyl - 25 mg/kg/day TID)
+        // Metronidazole (25 mg/kg/day TID, capped at 400mg/dose)
         else if (medNameLower.includes("flagyl") || medNameLower.includes("metrogyl") || medNameLower.includes("metronidazole")) {
-          const singleDoseMg = (ptWeight * 25) / 3;
+          const singleDoseMg = Math.min(400, (ptWeight * 25) / 3);
           const strengthMg = medNameLower.includes("100") ? 100 : 200;
           const exactMl = (singleDoseMg / strengthMg) * 5;
           finalAutoDosage = `${exactMl.toFixed(1)} ml`;
         }
-        // Cetirizine (Cetzine / Alerid - 0.25 mg/kg/dose OD)
+        // Cetirizine (0.25 mg/kg/dose OD, capped at 10mg/dose)
         else if (medNameLower.includes("cetzine") || medNameLower.includes("cetirizine") || medNameLower.includes("alerid")) {
-          const singleDoseMg = ptWeight * 0.25;
-          const exactMl = (singleDoseMg / 5) * 5; // 5 mg / 5 ml
+          const singleDoseMg = Math.min(10, ptWeight * 0.25);
+          const exactMl = (singleDoseMg / 5) * 5;
           finalAutoDosage = `${exactMl.toFixed(1)} ml`;
         }
         // Rantac (3 mg/kg/day BD)

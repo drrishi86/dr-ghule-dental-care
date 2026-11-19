@@ -373,7 +373,7 @@ export function ExpensesView() {
     })
     .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
-  const netCashInHandToday = Math.max(0, todayCashCollected - todayCashSpent);
+  const netCashInHandToday = todayCashCollected - todayCashSpent;
 
   const matchesExpenseYear = (expDate?: string, targetYear?: string) => {
     if (!targetYear || !expDate) return true;

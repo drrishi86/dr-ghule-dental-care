@@ -1053,7 +1053,7 @@ function ClinicalRecordsClientOnly() {
     const safetyZoneVal = extractTag(/Safety Zone:\s*([^|\n]+)/i);
     const sacVal = extractTag(/SAC:\s*([^|\n]+)/i);
     const protocolVal = extractTag(/Protocol:\s*([^|\n]+)/i);
-    const cbctCustomNotes = extractTag(/[CBCT]:.*?Notes:\s*([^|\n]+)/i);
+    const cbctCustomNotes = extractTag(/\[CBCT\]:.*?Notes:\s*([^|\n]+)/i);
     const opgMaxillaSinus = extractTag(/Maxilla\/Sinus:\s*([^|\n]+)/i);
     const opgMandibleIan = extractTag(/Mandible\/IAN:\s*([^|\n]+)/i);
     const opgImplantSite = extractTag(/Implant Site:\s*([^|\n]+)/i);
