@@ -36,3 +36,8 @@ dist-ssr
 
 Clinic_Full_Audit_TXT/
 Audit_Fix_Backup_*/
+# Audit & Security Hygiene
+.env.local
+Missing_Audit_Export/
+Gemini_Clean_Export/
+Code_Part_*.txt

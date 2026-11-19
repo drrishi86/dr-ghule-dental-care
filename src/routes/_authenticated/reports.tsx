@@ -304,6 +304,10 @@ export function ReportsPage() {
     if (!files) return;
 
     Array.from(files).forEach((file) => {
+      if (!file.type.startsWith("image/") && file.size > 5 * 1024 * 1024) {
+        alert(`File "${file.name}" exceeds 5MB limit. Please compress the PDF before uploading.`);
+        return;
+      }
       const reader = new FileReader();
       reader.onload = (event) => {
         const rawResult = event.target?.result as string;
@@ -359,6 +363,7 @@ export function ReportsPage() {
       };
       reader.readAsDataURL(file);
     });
+    if (e.target) e.target.value = "";
   };
 
   // Save report & proceed to prescriptions
@@ -1157,6 +1162,7 @@ export function ReportsPage() {
                     <>
                       <button
                         type="button"
+                        disabled={loading}
                         onClick={() => handleSaveReport(false)}
                         className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4.5 py-2 text-xs font-bold text-white hover:bg-black cursor-pointer shadow-sm transition"
                       >
@@ -1165,6 +1171,7 @@ export function ReportsPage() {
                       </button>
                       <button
                         type="button"
+                        disabled={loading}
                         onClick={() => handleSaveReport(true)}
                         className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer transition"
                       >

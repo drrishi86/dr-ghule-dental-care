@@ -19,7 +19,7 @@ export const Route = createFileRoute("/view-dossier/$patientId")({
 
 function PublicViewDossierPage() {
   const params = Route.useParams() as { patientId: string };
-  const patientId = String(params.patientId || "").replace(/[^a-zA-Z0-9_\-\/]/g, "").trim();
+  const patientId = String(params.patientId || "").replace(/[^a-zA-Z0-9_\-]/g, "").trim();
 
   const [patient, setPatient] = useState<any | null>(null);
   const [exam, setExam] = useState<any | null>(null);
@@ -39,6 +39,17 @@ function PublicViewDossierPage() {
           return;
         }
 
+        const { data: rpcPayload } = (await supabase.rpc("get_public_dossier", { p_ref: patientId })) as { data: any };
+        if (rpcPayload && rpcPayload.patient) {
+          setPatient(rpcPayload.patient);
+          if (rpcPayload.exam) setExam(rpcPayload.exam);
+          if (Array.isArray(rpcPayload.reports)) setReports(rpcPayload.reports);
+          if (Array.isArray(rpcPayload.prescriptions)) setPrescriptions(rpcPayload.prescriptions);
+          if (Array.isArray(rpcPayload.workdone)) setWorkdone(rpcPayload.workdone);
+          if (Array.isArray(rpcPayload.bills)) setBills(rpcPayload.bills);
+          setLoading(false);
+          return;
+        }
         // १. पेशंट प्रोफाईल सुप्राबेसवरून मिळवणे (PHI Data Minimization)
         const { data: patData, error: patErr } = await supabase
           .from("patients")
@@ -202,7 +213,7 @@ function PublicViewDossierPage() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
               <p><span className="text-slate-500">Reg ID:</span> <strong className="font-mono font-bold text-slate-900">{patient.registrationId || patient.registration_id}</strong></p>
               <p><span className="text-slate-500">Patient Name:</span> <strong className="font-bold text-slate-900">{patient.name}</strong></p>
-              <p><span className="text-slate-500">Mobile:</span> <span className="font-mono font-semibold">{patient.mobile || "—"}</span></p>
+              <p><span className="text-slate-500">Mobile:</span> <span className="font-mono font-semibold">{patient.mobile ? String(patient.mobile).replace(/\d(?=\d{4})/g, "X") : "—"}</span></p>
               <p><span className="text-slate-500">Age / Gender:</span> {patient.age} yrs · {patient.gender}</p>
             </div>
           </div>

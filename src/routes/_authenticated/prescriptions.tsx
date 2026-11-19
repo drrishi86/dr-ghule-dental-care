@@ -535,6 +535,14 @@ export function PrescriptionsPage() {
         prev.filter((it) => !kitMedNames.includes(it.medicineName.toLowerCase()))
       );
     } else {
+      // Kit Penicillin Allergy Check
+      const hasPenAllergy = activePatientMedicalHistory.some((m: string) => /allergy|penicillin|amoxicillin/i.test(m));
+      const kitHasPenicillin = kit.items.some((kItem: any) => /amoxicillin|augmentin|clavam|novamox|ampicillin/i.test(kItem.medicineName || ""));
+      if (hasPenAllergy && kitHasPenicillin) {
+        if (!confirm(`🚨 गंभीर ड्रग ॲलर्जी इशारा!\n\nरुग्णाला (${activePatient?.name}) Penicillin / Antibiotic Allergy आहे आणि '${kit.name}' किटमध्ये Amoxicillin/Augmentin आहे.\n\nतरीही जोडायचे असल्यास OK दाबा, अन्यथा Cancel करा.`)) {
+          return;
+        }
+      }
       // नवीन औषधे जोडणे (आधी नसलेलीच जोडली जातील, ड्युप्लिकेट होणार नाही)
       const newItemsToAdd = kit.items.filter(
         (kItem: any) => !items.some((it) => it.medicineName.toLowerCase() === kItem.medicineName.toLowerCase())
@@ -1176,13 +1184,13 @@ export function PrescriptionsPage() {
         }
         // Rantac (3 mg/kg/day BD)
         else if (medNameLower.includes("rantac") || medNameLower.includes("ranitidine")) {
-          const singleDoseMg = (ptWeight * 3) / 2;
+          const singleDoseMg = Math.min(150, (ptWeight * 3) / 2);
           const exactMl = (singleDoseMg / 75) * 5; // 75 mg / 5 ml
           finalAutoDosage = `${exactMl.toFixed(1)} ml`;
         }
         // डीफॉल्ट सिरप कॅल्क्युलेशन
         else {
-          const defaultVolume = ((ptWeight * 10) / 100) * 5;
+          const defaultVolume = Math.min(10, ((ptWeight * 10) / 100) * 5);
           finalAutoDosage = `${defaultVolume.toFixed(1)} ml`;
         }
       }
@@ -1276,7 +1284,15 @@ export function PrescriptionsPage() {
       alert("Please prescribe at least one medication.");
       return;
     }
+    const criticalRxAlerts = activeRxAlerts.filter((a) => a.color.includes("bg-red-600") || a.color.includes("bg-rose-600"));
+    if (criticalRxAlerts.length > 0) {
+      const warnSummary = criticalRxAlerts.map((a) => `• ${a.category}: ${a.alert}`).join("\n");
+      if (!confirm(`🚨 CRITICAL PHARMACOLOGY / ALLERGY WARNING:\n\n${warnSummary}\n\nClick Cancel to review medications, or OK to override and save.`)) {
+        return;
+      }
+    }
     setIsSavingRx(true);
+    try {
 
     const calculatedRecall = calculateTargetRecallDate();
     const rxId = editingPrescriptionId || `rx_${Date.now()}`;
@@ -1352,8 +1368,10 @@ export function PrescriptionsPage() {
     if (typeof window !== "undefined") {
       localStorage.setItem("clinic_active_patient_id", patId);
     }
-    setIsSavingRx(false);
     setIsModalOpen(false);
+    } finally {
+      setIsSavingRx(false);
+    }
     if (proceedToTreatmentPlan) {
       if (typeof window !== "undefined") {
         localStorage.setItem("clinic_active_patient_id", patId);

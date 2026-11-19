@@ -169,7 +169,10 @@ header a[class*="bg-blue-600"] {
     size: A4 portrait;
     margin: 14mm 16mm 14mm 16mm;
   }
-  body *:not(:has(#printable-slip-wrapper)):not(#printable-slip-wrapper):not(#printable-slip-wrapper *) {
+  body:has(#printable-slip-wrapper) *:not(:has(#printable-slip-wrapper)):not(#printable-slip-wrapper):not(#printable-slip-wrapper *) {
+    display: none !important;
+  }
+  body:has(#printable-labdocket) *:not(:has(#printable-labdocket)):not(#printable-labdocket):not(#printable-labdocket *) {
     display: none !important;
   }
   html, body, #root, body *:has(#printable-slip-wrapper) {

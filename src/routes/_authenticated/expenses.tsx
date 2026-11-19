@@ -158,10 +158,14 @@ export function ExpensesView() {
   useEffect(() => {
     async function loadCloudExpensesData() {
       try {
-        const [cloudExpensesRes, cloudPayouts] = await Promise.all([
+        const [cloudExpensesRes, cloudPayouts, cloudReceiptsRes] = await Promise.all([
           supabase.from("expenses").select("*").order("created_at", { ascending: false }),
           syncConsultantPayoutsFromCloud().catch(() => getLocalConsultantPayouts()),
+          supabase.from("receipts").select("*").order("created_at", { ascending: false }),
         ]);
+        if (!cloudReceiptsRes.error && Array.isArray(cloudReceiptsRes.data) && cloudReceiptsRes.data.length > 0) {
+          localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(cloudReceiptsRes.data));
+        }
 
         let combinedExpenses: ExpenseEntry[] = [];
 
@@ -443,6 +447,7 @@ export function ExpensesView() {
     const localTodayIso = `${dNow.getFullYear()}-${String(dNow.getMonth() + 1).padStart(2, "0")}-${String(dNow.getDate()).padStart(2, "0")}`;
     const recDate = date || localTodayIso;
     const numAmount = parseFloat(amount) || 0;
+    if (numAmount <= 0) { alert("कृपया ० पेक्षा जास्त वैध रक्कम प्रविष्ट करा."); return; }
     const expRecipient = recipient || "Vendor / Staff";
     const recordId = editingExpenseId || `exp-${Date.now()}`;
     const matchedStaff = staffList.find((s) => s.name === expRecipient);

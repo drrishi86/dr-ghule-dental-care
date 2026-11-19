@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+﻿import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import {
   Users,
@@ -321,7 +321,8 @@ export function RegistrationPage() {
       setAge("");
       return;
     }
-    const birthDate = new Date(val);
+    const dobParts = val.split("-").map(Number);
+    const birthDate = dobParts.length === 3 ? new Date(dobParts[0], dobParts[1] - 1, dobParts[2]) : new Date(val);
     const today = new Date();
     let calculatedAge = today.getFullYear() - birthDate.getFullYear();
     const m = today.getMonth() - birthDate.getMonth();
@@ -466,7 +467,7 @@ export function RegistrationPage() {
       id: epId,
       patient_id: newEpisodePatient.id,
       chief_complaint: finalComplaint,
-      status: "active",
+      status: "Active",
       start_date: new Date().toISOString(),
       notes: "Returning Case Episode"
     });
@@ -741,6 +742,7 @@ export function RegistrationPage() {
 
     // 🌟 SQA FIX: Disable button instantly to prevent multi-click duplicate entries
     setIsSaving(true); 
+    try {
 
     // 🌟 SQA REG-ID FIX: Persistent Counter to prevent deleted IDs from being reused
     const generateAndCommitRegId = (patientsList: any[]) => {
@@ -783,6 +785,9 @@ export function RegistrationPage() {
     let totalPaid = safeRoundCurrency(editingPatient ? Number((editingPatient as any).totalPaid || 0) : 0);
     if (!editingPatient && !waiveConsultation && collectConsultationNow && consultFee > 0) {
       totalPaid = safeRoundCurrency(totalPaid + consultFee);
+    }
+    if (!editingPatient && !waiveIopa && collectIopaNow && iopaTotal > 0) {
+      totalPaid = safeRoundCurrency(totalPaid + iopaTotal);
     }
 
     const patId = editingPatient ? editingPatient.id : (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `pat_${Date.now()}`);
@@ -906,8 +911,16 @@ export function RegistrationPage() {
         billsList = [initialMasterBill, ...billsList.filter((b: any) => String(b.patientId) !== String(patId))];
         localStorage.setItem("clinic_bills_data", JSON.stringify(billsList));
 
-        // २. लोकल सेव्ह यशस्वी झाल्यावरच क्लाउड सिंक रांगेत टाका
-        supabase.from("bills").upsert({
+        // २. लोकल सेव्ह यशस्वी झाल्यावरच क्लाउड सिंक (ऑफलाइन फेलसेफसह)
+        const queueRegSync = (tbl: string, pl: any) => {
+          try {
+            const qRaw = localStorage.getItem("clinic_pending_sync_queue");
+            const queue = qRaw ? JSON.parse(qRaw) : [];
+            queue.push({ id: `q_${Date.now()}_${Math.random().toString(36).slice(2,6)}`, table: tbl, payload: pl, timestamp: Date.now() });
+            localStorage.setItem("clinic_pending_sync_queue", JSON.stringify(queue));
+          } catch {}
+        };
+        const billCloudPl = {
           id: initialMasterBill.id,
           bill_no: initialMasterBill.billNo,
           patient_id: patId,
@@ -923,10 +936,11 @@ export function RegistrationPage() {
           outstanding_balance: initialDueAmt,
           status: initialMasterBill.status,
           receipts: initialMasterBill.receipts,
-        }).then();
+        };
+        supabase.from("bills").upsert(billCloudPl).then(({ error }) => { if (error) queueRegSync("bills", billCloudPl); });
 
         if (initialReceiptObj) {
-          supabase.from("receipts").upsert({
+          const recCloudPl = {
             id: initialReceiptObj.id,
             receipt_no: initialReceiptObj.receiptNo,
             bill_no: initialMasterBill.billNo,
@@ -936,7 +950,8 @@ export function RegistrationPage() {
             date: initialReceiptObj.date,
             amount: initialReceiptObj.amount,
             mode_of_payment: initialReceiptObj.modeOfPayment,
-          }).then();
+          };
+          supabase.from("receipts").upsert(recCloudPl).then(({ error }) => { if (error) queueRegSync("receipts", recCloudPl); });
         }
 
         // ३. सर्वात शेवटी UI अपडेट इव्हेंट्स फायर करा
@@ -1025,8 +1040,9 @@ export function RegistrationPage() {
       }, 100);
     }
     
-    // 🌟 Release lock
-    setIsSaving(false);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleDeletePatient = async (patientId: string) => {

@@ -36,7 +36,7 @@ export const Route = createFileRoute("/view-passbook/$patientId")({
 
 function PublicViewPassbookPage() {
   const params = Route.useParams() as { patientId: string };
-  const patientId = String(params.patientId || "").replace(/[^a-zA-Z0-9_\-\/]/g, "").trim();
+  const patientId = String(params.patientId || "").replace(/[^a-zA-Z0-9_\-]/g, "").trim();
 
   const [patient, setPatient] = useState<any | null>(null);
   const [activeRx, setActiveRx] = useState<any | null>(null);
@@ -57,6 +57,19 @@ function PublicViewPassbookPage() {
           return;
         }
 
+        const { data: rpcPayload } = (await supabase.rpc("get_public_passbook", { p_ref: patientId })) as { data: any };
+        if (rpcPayload && rpcPayload.patient) {
+          setPatient(rpcPayload.patient);
+          if (rpcPayload.activeRx) setActiveRx(rpcPayload.activeRx);
+          const rpcBills = Array.isArray(rpcPayload.bills) ? rpcPayload.bills : [];
+          setPatientBills(rpcBills);
+          if (rpcBills.length > 0) setBill(rpcBills[0]);
+          if (Array.isArray(rpcPayload.receipts)) setReceipts(rpcPayload.receipts);
+          if (Array.isArray(rpcPayload.appointments)) setAppointments(rpcPayload.appointments);
+          if (Array.isArray(rpcPayload.reports)) setReports(rpcPayload.reports);
+          setLoading(false);
+          return;
+        }
         // १. रुग्ण तपशील मिळवणे (PHI Data Minimization)
         const { data: patData } = await supabase
           .from("patients")

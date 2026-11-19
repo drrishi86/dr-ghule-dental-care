@@ -720,6 +720,8 @@ function WorkdoneClientOnly() {
         }
 
         // 🌟 SQA FIX: Also sync Lab Orders from cloud when loading the workspace
+        const freshAppts = await syncAppointmentsFromCloud().catch(() => []);
+        if (Array.isArray(freshAppts)) setGlobalAppointments(freshAppts);
         const freshLabOrders = await syncLabOrdersFromCloud();
         if (Array.isArray(freshLabOrders) && freshLabOrders.length > 0) {
            setLabOrders(freshLabOrders);
@@ -1481,6 +1483,7 @@ function WorkdoneClientOnly() {
     if (isSavingWorkdone) return;
     const patId = selectedPatientId || (safePts.length > 0 ? safePts[0].id : "");
     const pat = safePts.find((p) => String(p.id) === String(patId));
+    try {
     if (patId && pat) {
       for (const row of workLogRows) {
         if (row.nextAppointmentDate && row.nextAppointmentSlot) {
@@ -1748,7 +1751,9 @@ function WorkdoneClientOnly() {
         localStorage.setItem("clinic_active_episode_id", safeEpId);
       }
     }
-    setIsSavingWorkdone(false);
+    } finally {
+      setIsSavingWorkdone(false);
+    }
     setIsModalOpen(false);
     if (proceedToBilling) {
       if (patId) { 
@@ -1952,6 +1957,8 @@ function WorkdoneClientOnly() {
         handleCanvasClear();
         setUndoStack([]);
       }, 50);
+    } else {
+      setUndoStack([]);
     }
   }, [isShadeMapModalOpen]);
 
@@ -2025,7 +2032,7 @@ function WorkdoneClientOnly() {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    pushToUndoStack();
+    if (activeTool !== "select") pushToUndoStack();
     const pt = getCanvasPoint(e);
     isInteractingRef.current = true;
     startPointRef.current = pt;
@@ -2121,13 +2128,7 @@ function WorkdoneClientOnly() {
   };
   return (
     <div className="space-y-6 font-sans text-xs">
-      <style>{`
-        @media print {
-          body * { visibility: hidden; }
-          #printable-postop, #printable-postop *, #printable-labdocket, #printable-labdocket *, #printable-workdone-log, #printable-workdone-log * { visibility: visible; }
-          #printable-postop, #printable-labdocket, #printable-workdone-log { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 16px 20px; box-shadow: none !important; border: none !important; }
-        }
-      `}</style>
+      {/* Print isolation handled cleanly by global src/styles.css */}
       
       {/* TOP HEADER WITH UNIFIED MODULE SWITCHER */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-slate-200">

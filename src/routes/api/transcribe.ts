@@ -16,6 +16,15 @@ export const Route = createFileRoute("/api/transcribe")({
           const audioFile = formData.get("file") as Blob | null;
           const lang = (formData.get("language") as string) || "mr";
 
+          const reqOrigin = request.headers.get("origin") || request.headers.get("referer") || "";
+          const allowedOrigin = !reqOrigin || reqOrigin.includes("localhost") || reqOrigin.includes("127.0.0.1") || reqOrigin.includes("vercel.app");
+          if (!allowedOrigin) {
+            return new Response(JSON.stringify({ error: "Unauthorized origin" }), { status: 403, headers: { "Content-Type": "application/json" } });
+          }
+          const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
+          if (audioFile && audioFile.size > MAX_AUDIO_BYTES) {
+            return new Response(JSON.stringify({ error: "Audio file exceeds 10MB limit" }), { status: 413, headers: { "Content-Type": "application/json" } });
+          }
           if (!audioFile) {
             return new Response(
               JSON.stringify({ error: "No audio file provided" }),
@@ -76,18 +85,15 @@ export const Route = createFileRoute("/api/transcribe")({
           let rawText = data.text || "";
 
           // 🌟 SQA FIX 3: Hard-Filter to instantly destroy known Whisper V3 AI Hallucinations
-          const lowerCheck = rawText.toLowerCase();
+          const lowerCheck = rawText.trim().toLowerCase().replace(/[.!,?]+$/g, "");
+          const exactHallucinations = ["thank you", "thanks for watching", "subscribe", "subtitles by the amara.org community"];
           if (
-            lowerCheck.includes("new york") ||
-            lowerCheck.includes("los angeles") ||
-            lowerCheck.includes("subscribe") ||
-            lowerCheck.includes("thank you") ||
-            lowerCheck.includes("thanks for") ||
+            exactHallucinations.includes(lowerCheck) ||
             lowerCheck.includes("amara.org") ||
-            lowerCheck.includes("subtitles") ||
+            lowerCheck.includes("thanks for watching") ||
             rawText.trim().length < 2
           ) {
-            rawText = ""; // 🚫 Erase hallucinated garbage silently
+            rawText = "";
           }
 
           return new Response(JSON.stringify({ text: rawText.trim() }), {

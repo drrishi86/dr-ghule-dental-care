@@ -17,6 +17,7 @@ export default defineConfig({
     plugins: [
       VitePWA({
         registerType: "autoUpdate",
+        workbox: { cleanupOutdatedCaches: true, clientsClaim: true, skipWaiting: true },
         includeAssets: ["favicon.ico", "robots.txt", "ClinicLogo/ClinicLogo.png"],
         manifest: {
           short_name: "ClinicDesk",

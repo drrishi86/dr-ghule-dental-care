@@ -20,7 +20,7 @@ const CLINIC_NAME_UPI = "Dr Ghule Dental Care";
 
 function PublicViewBillPage() {
   const params = Route.useParams() as { billId: string };
-  const billId = String(params.billId || "").replace(/[^a-zA-Z0-9_\-\/]/g, "").trim();
+  const billId = String(params.billId || "").replace(/[^a-zA-Z0-9_\-]/g, "").trim();
   const [bill, setBill] = useState<any | null>(null);
   const [receiptsList, setReceiptsList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -35,6 +35,30 @@ function PublicViewBillPage() {
           return;
         }
 
+        const { data: rpcPayload } = (await supabase.rpc("get_public_bill", { p_ref: billId })) as { data: any };
+        if (rpcPayload && rpcPayload.bill) {
+          const cb = rpcPayload.bill;
+          setBill({
+            id: cb.id,
+            billNo: cb.bill_no || cb.billNo,
+            patientName: cb.patient_name || cb.patientName,
+            registrationId: cb.registration_id || cb.registrationId,
+            age: rpcPayload.patient?.age || cb.age || "",
+            gender: rpcPayload.patient?.gender || cb.gender || "",
+            date: cb.date,
+            consultationFee: cb.consultation_fee ?? cb.consultationFee,
+            iopaFee: cb.iopa_fee ?? cb.iopaFee,
+            totalAmount: cb.total_amount ?? cb.totalAmount,
+            paidAmount: cb.paid_amount ?? cb.paidAmount,
+            balanceDue: cb.balance_due ?? cb.balanceDue,
+            discount: cb.discount || 0,
+            status: cb.status,
+            items: cb.items || [],
+          });
+          setReceiptsList(Array.isArray(rpcPayload.receipts) ? rpcPayload.receipts : []);
+          setLoading(false);
+          return;
+        }
         // १. बिलाची माहिती मिळवणे (UUID + Bill No सुरक्षित फॉलबॅक)
         let { data: billData, error: billError } = await supabase
           .from("bills")

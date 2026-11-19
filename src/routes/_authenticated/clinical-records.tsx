@@ -861,7 +861,6 @@ function ClinicalRecordsClientOnly() {
   const handleToggleSurface = (t: number, surface: string) => {
     const tStr = String(t);
     setActiveTooth(t);
-    setActiveTooth(t);
     // 🛡️ SQA RACE CONDITION FIX: Strict functional state update to prevent stale closures when rapidly tapping surfaces
     setOdontogramData((prev) => {
       const existingEntry = prev[tStr] || {};
@@ -1563,7 +1562,13 @@ function ClinicalRecordsClientOnly() {
         setRecords(freshCloudRecs);
       }
     } catch (e) {
-      console.error("Cloud clinical record sync failed", e);
+      console.error("Cloud clinical record sync failed, queuing offline:", e);
+      try {
+        const qRaw = localStorage.getItem("clinic_pending_sync_queue");
+        const queue = qRaw ? JSON.parse(qRaw) : [];
+        queue.push({ id: `q_${Date.now()}`, table: "clinical_records", payload: newRecord, timestamp: Date.now() });
+        localStorage.setItem("clinic_pending_sync_queue", JSON.stringify(queue));
+      } catch {}
     } finally {
       setIsSavingExam(false);
     }

@@ -977,8 +977,9 @@ export function MasterEntriesPage() {
         alert("पासवर्ड बदलताना त्रुटी आली: " + error.message);
         return;
       }
-      setActualAdminPassword(newPwdInput); 
+      setActualAdminPassword(newPwdInput);
       localStorage.setItem(ADMIN_PASSWORD_KEY, newPwdInput);
+      await syncSettingToCloud("admin_password", newPwdInput);
       setPwdSuccess(true); setCurrentPwdInput(""); setNewPwdInput(""); setConfirmPwdInput(""); setTimeout(() => setPwdSuccess(false), 3000);
     } catch (e) {
       alert("पासवर्ड बदलताना नेटवर्क त्रुटी आली.");

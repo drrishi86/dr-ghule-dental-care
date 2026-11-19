@@ -12,7 +12,7 @@ export const Route = createFileRoute("/view-rx/$rxId")({
 
 function PublicViewRxPage() {
   const params = Route.useParams() as { rxId: string };
-  const rxId = String(params.rxId || "").replace(/[^a-zA-Z0-9_\-\/]/g, "").trim();
+  const rxId = String(params.rxId || "").replace(/[^a-zA-Z0-9_\-]/g, "").trim();
   const [rx, setRx] = useState<any | null>(null);
   const [patient, setPatient] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
@@ -27,6 +27,13 @@ function PublicViewRxPage() {
           return;
         }
 
+        const { data: rpcPayload } = (await supabase.rpc("get_public_rx", { p_rx_id: rxId })) as { data: any };
+        if (rpcPayload && rpcPayload.rx) {
+          setRx(rpcPayload.rx);
+          if (rpcPayload.patient) setPatient(rpcPayload.patient);
+          setLoading(false);
+          return;
+        }
         const { data: rxData, error: rxErr } = await supabase
           .from("prescriptions")
           .select("*")

@@ -331,6 +331,7 @@ function TreatmentPlanClientOnly() {
   });
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isSavingPlan, setIsSavingPlan] = useState(false);
 
   // मास्टर एन्ट्रीजमधून रिअल-टाइम प्रोसिजर्स आणि दर वाचणे
   const [proceduresMaster, setProceduresMaster] = useState<{ name: string; cost: number }[]>(() => {
@@ -798,8 +799,8 @@ function TreatmentPlanClientOnly() {
           });
 
           const planMap = new Map<string, LocalTreatmentPlanRecord>();
-          cloudList.forEach((cp) => planMap.set(cp.id, cp));
           localList.forEach((lp) => planMap.set(lp.id, lp));
+          cloudList.forEach((cp) => planMap.set(cp.id, cp));
 
           const combined = Array.from(planMap.values()).sort(
             (a, b) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime()
@@ -1066,10 +1067,13 @@ function TreatmentPlanClientOnly() {
   const preferredFinalCost = safeRoundCurrency(Math.max(0, preferredEstimatedTotal - effectivePrefDiscount));
 
   const handleSaveTreatmentPlan = async (proceedToConsent: boolean = false) => {
+    if (isSavingPlan) return;
+    setIsSavingPlan(true);
     const patId = selectedPatientId || (typeof getActivePatientId === "function" ? getActivePatientId() : "") || (patients.length > 0 ? patients[0].id : "");
     const pat = patients.find((p) => String(p.id) === String(patId));
     if (!patId || !pat) {
       alert("Please select a valid patient first.");
+      setIsSavingPlan(false);
       return;
     }
 
@@ -1111,7 +1115,7 @@ function TreatmentPlanClientOnly() {
         date: todayIso,
         procedures: rowsToSave,
         estimatedTotal: estimatedTotalCost,
-        discount: discountAmount,
+        discount: safeDiscount,
         finalTreatmentCost,
         patientPreferredProcedures: prefRowsToSave,
         patientPreferredEstimatedTotal: preferredEstimatedTotal,
@@ -1241,6 +1245,38 @@ function TreatmentPlanClientOnly() {
         localStorage.setItem("clinic_last_workdone_transfer", JSON.stringify(transferPayload));
       } catch (e) {}
 
+      // Sync active bill ledger from Treatment Plan
+      try {
+        const rawBills = localStorage.getItem("clinic_bills_data");
+        if (rawBills) {
+          const allBills = JSON.parse(rawBills);
+          if (Array.isArray(allBills)) {
+            const targetBillIdx = allBills.findIndex((b: any) =>
+              String(b.patientId || b.patient_id) === String(patId) &&
+              (!currentEpisodeId || !b.episodeId || String(b.episodeId) === String(currentEpisodeId))
+            );
+            if (targetBillIdx >= 0) {
+              const tb = { ...allBills[targetBillIdx] };
+              const cFee = Number(tb.consultationFee ?? tb.consultation_fee ?? 0);
+              const iFee = Number(tb.iopaFee ?? tb.iopa_fee ?? 0);
+              const effDisc = Number(hasValidPref ? effectivePrefDiscount : safeDiscount) || 0;
+              const grossTx = Number(hasValidPref ? preferredEstimatedTotal : estimatedTotalCost) || 0;
+              const newTotal = safeRoundCurrency(Math.max(0, cFee + iFee + grossTx - effDisc));
+              const paidAmt = Number(tb.paidAmount ?? tb.paid_amount ?? 0);
+              const newDue = safeRoundCurrency(Math.max(0, newTotal - paidAmt));
+              const newStatus = newDue === 0 && newTotal > 0 ? "Paid" : paidAmt > 0 ? "Partial" : newTotal === 0 ? "Paid" : "Unpaid";
+              allBills[targetBillIdx] = { ...tb, treatmentsTotal: grossTx, discount: effDisc, totalAmount: newTotal, balanceDue: newDue, status: newStatus };
+              localStorage.setItem("clinic_bills_data", JSON.stringify(allBills));
+              supabase.from("bills").update({
+                treatments_total: grossTx, discount: effDisc, total_amount: newTotal, balance_due: newDue, outstanding_balance: newDue, status: newStatus,
+              }).eq("id", tb.id).then();
+            }
+          }
+        }
+      } catch (billSyncErr) {
+        console.warn("Treatment Plan -> Bill sync warning:", billSyncErr);
+      }
+
       setPatients(updatedPatients);
       localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients));
       window.dispatchEvent(new Event("clinic_active_patient_changed"));
@@ -1262,6 +1298,8 @@ function TreatmentPlanClientOnly() {
     } catch (e) {
       console.error("Save treatment plan error:", e);
       alert("Failed to save treatment plan.");
+    } finally {
+      setIsSavingPlan(false);
     }
   };
 
