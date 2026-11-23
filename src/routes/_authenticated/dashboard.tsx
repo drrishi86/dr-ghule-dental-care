@@ -719,7 +719,7 @@ export function DashboardView() {
             Dr. Ghule Dental Care & Root Canal Centre
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <span>Welcome back, {user?.name}</span>
+            <span>Welcome back, {isReceptionist ? (user?.name || "Clinic Reception Desk") : "Dr. Hrishikesh Ghule"}</span>
             <Sparkles className="size-4 text-amber-500 animate-pulse" />
           </h1>
         </div>
