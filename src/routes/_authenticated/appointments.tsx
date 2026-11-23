@@ -233,6 +233,127 @@ export function AppointmentsPage() {
   const [searchFilter, setSearchFilter] = useState("");
   const [recallFilter, setRecallFilter] = useState<"all" | "dueToday" | "upcoming" | "overdue">("all");
 
+  // Website WhatsApp Booking Requests Queue (Option 1: Pending Approval)
+  const [websiteRequests, setWebsiteRequests] = useState<any[]>([]);
+  const [loadingWebsiteRequests, setLoadingWebsiteRequests] = useState(false);
+  const [activeWebsiteRequestId, setActiveWebsiteRequestId] = useState<string | null>(null);
+
+  const fetchWebsiteRequests = async () => {
+    try {
+      setLoadingWebsiteRequests(true);
+      const { data, error } = await supabase
+        .from("website_booking_requests")
+        .select("*")
+        .eq("status", "pending")
+        .order("created_at", { ascending: false });
+      if (!error && Array.isArray(data)) {
+        setWebsiteRequests(data);
+      }
+    } catch (err) {
+      console.error("Failed to fetch website booking requests:", err);
+    } finally {
+      setLoadingWebsiteRequests(false);
+    }
+  };
+
+  const handleDismissWebsiteRequest = async (req: any) => {
+    if (!confirm(`"${req.patient_name}" यांची वेबसाईट बुकिंग विनंती रद्द (Dismiss) करायची आहे का?`)) return;
+    await supabase.from("website_booking_requests").update({ status: "dismissed" }).eq("id", req.id);
+    setWebsiteRequests((prev) => prev.filter((r) => r.id !== req.id));
+  };
+
+  const handleApproveWebsiteRequest = async (req: any) => {
+    const cleanMob = String(req.mobile || "").replace(/\D/g, "").slice(-10);
+    let pat = patients.find((p) => String(p.mobile || "").replace(/\D/g, "").slice(-10) === cleanMob);
+
+    if (!pat) {
+      const ok = confirm(
+        `"${req.patient_name}" (${cleanMob}) हे नवीन रुग्ण आहेत.\n\nत्यांची प्राथमिक नोंदणी तयार करून अपॉइंटमेंट स्लॉट बुक करायचा आहे का?`
+      );
+      if (!ok) return;
+
+      const _d = new Date();
+      const ym = `${_d.getFullYear()}-${String(_d.getMonth() + 1).padStart(2, "0")}`;
+      let maxSeq = 0;
+      patients.forEach((p) => {
+        const rid = p.registrationId || (p as any).reg_number || "";
+        if (rid.startsWith(ym)) {
+          const parts = rid.split("-");
+          if (parts.length === 3) {
+            const seq = parseInt(parts[2], 10);
+            if (!isNaN(seq) && seq > maxSeq) maxSeq = seq;
+          }
+        }
+      });
+      const storedMax = parseInt(localStorage.getItem(`clinic_reg_counter_${ym}`) || "0", 10);
+      const nextSeq = Math.max(maxSeq, storedMax) + 1;
+      localStorage.setItem(`clinic_reg_counter_${ym}`, nextSeq.toString());
+      supabase.from("clinic_settings").upsert({ key: `reg_counter_${ym}`, value: nextSeq.toString() }).then();
+
+      const nextRegId = `${ym}-${String(nextSeq).padStart(4, "0")}`;
+      const newPatId =
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `pat_${Date.now()}`;
+
+      const newPat: any = {
+        id: newPatId,
+        registrationId: nextRegId,
+        reg_number: nextRegId,
+        patient_id: nextRegId,
+        billNo: `BILL-${nextRegId}`,
+        name: String(req.patient_name || "Website Patient").trim(),
+        mobile: cleanMob,
+        age: "0",
+        gender: "Other",
+        referredBy: "Website",
+        address: "",
+        createdAt: new Date().toISOString(),
+        consultationFee: 200,
+        iopaCount: 0,
+        iopaCharges: 0,
+        treatmentCharges: 0,
+        totalCharges: 200,
+        totalPaid: 0,
+        outstandingBalance: 200,
+      };
+
+      await upsertPatientToCloud(newPat);
+      const updatedPts = [newPat, ...patients];
+      setPatients(updatedPts);
+      try {
+        localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPts));
+      } catch {}
+      pat = newPat;
+    }
+
+    if (!pat) return;
+    setSelectedPatientId(pat.id);
+    setActivePatientId(pat.id);
+    try {
+      localStorage.setItem("clinic_active_patient_id", pat.id);
+    } catch {}
+
+    const todayStr = getClinicLocalDate();
+    const targetDate = req.preferred_date && req.preferred_date >= todayStr ? req.preferred_date : todayStr;
+    const prefDocLower = String(req.preferred_doctor || "").toLowerCase();
+    const mappedDoc = prefDocLower.includes("ashwini") ? "Dr. Ashwini Ghule" : "Dr. Hrishikesh Ghule";
+    const rawConcern = String(req.treatment_concern || "");
+    const matchedVisit =
+      VISIT_TYPES.find((v) => rawConcern.toLowerCase().includes(v.toLowerCase())) ||
+      "Consultation / Check-up";
+
+    setBookDate(targetDate);
+    setBookTimeSlots([]);
+    setBookVisitType(matchedVisit);
+    setBookDoctor(mappedDoc);
+    setBookNotes(
+      `[Website · ${req.preferred_slot || "Any Slot"}] ${rawConcern}${req.notes ? ` — ${req.notes}` : ""}`.trim()
+    );
+    setActiveWebsiteRequestId(req.id);
+    setIsBookModalOpen(true);
+  };
+
   const openBookModal = (prefillDate?: string, prefillSlot?: string) => {
     const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId;
     if (lockedId) setSelectedPatientId(lockedId);
@@ -244,6 +365,7 @@ export function AppointmentsPage() {
     setBookVisitType("Consultation / Check-up");
     setBookDoctor(DOCTOR_OPTIONS[0]);
     setBookNotes("");
+    setActiveWebsiteRequestId(null);
     setIsBookModalOpen(true);
   };
 
@@ -347,6 +469,9 @@ export function AppointmentsPage() {
 
   useEffect(() => {
     reloadData();
+    fetchWebsiteRequests();
+    const timer = setInterval(fetchWebsiteRequests, 30000);
+    return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -537,6 +662,16 @@ export function AppointmentsPage() {
       localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatientsList));
     } catch (e) {}
 
+    if (activeWebsiteRequestId) {
+      const doneId = activeWebsiteRequestId;
+      setActiveWebsiteRequestId(null);
+      setWebsiteRequests((prev) => prev.filter((r) => r.id !== doneId));
+      supabase
+        .from("website_booking_requests")
+        .update({ status: "confirmed" })
+        .eq("id", doneId)
+        .then(() => fetchWebsiteRequests());
+    }
     setActivePatientId(pat.id);
     setIsBookModalOpen(false);
     if (typeof window !== "undefined") {
@@ -999,6 +1134,94 @@ export function AppointmentsPage() {
             <span>Block Dates</span>
           </button>
         </div>
+      </div>
+
+      {/* WEBSITE WHATSAPP BOOKING REQUESTS QUEUE */}
+      <div className="rounded-xl border border-emerald-300 bg-gradient-to-r from-emerald-50/90 via-teal-50/40 to-white px-3.5 py-2.5 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className={`size-2 rounded-full ${websiteRequests.length > 0 ? "bg-emerald-600 animate-ping" : "bg-slate-300"}`} />
+            <h2 className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
+              <span>Website WhatsApp Booking Requests</span>
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono text-white font-bold ${websiteRequests.length > 0 ? "bg-emerald-600" : "bg-slate-400"}`}>
+                {websiteRequests.length}
+              </span>
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={fetchWebsiteRequests}
+            disabled={loadingWebsiteRequests}
+            className="text-[10px] font-bold text-emerald-800 bg-white border border-emerald-200 hover:bg-emerald-50 px-2.5 py-1 rounded-lg transition cursor-pointer shadow-2xs inline-flex items-center gap-1"
+            title="Check for new website bookings"
+          >
+            <RefreshCw className={`size-3 ${loadingWebsiteRequests ? "animate-spin" : ""}`} />
+            <span>Refresh</span>
+          </button>
+        </div>
+
+        {websiteRequests.length > 0 && (
+          <div className="mt-2.5 pt-2.5 border-t border-emerald-200/70 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {websiteRequests.map((req) => {
+              const cleanMob = String(req.mobile || "").replace(/\D/g, "").slice(-10);
+              const matchedPat = patients.find(
+                (p) => String(p.mobile || "").replace(/\D/g, "").slice(-10) === cleanMob
+              );
+              return (
+                <div
+                  key={req.id}
+                  className="bg-white rounded-xl border border-emerald-200 p-3 shadow-2xs flex flex-col justify-between gap-2"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold text-xs text-slate-900 truncate">
+                        {req.patient_name}
+                      </span>
+                      <span
+                        className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded border shrink-0 ${
+                          matchedPat
+                            ? "bg-blue-50 text-blue-700 border-blue-200"
+                            : "bg-amber-50 text-amber-800 border-amber-200"
+                        }`}
+                      >
+                        {matchedPat ? `Existing (${matchedPat.registrationId})` : "New Patient"}
+                      </span>
+                    </div>
+                    <div className="text-[10.5px] font-mono font-bold text-emerald-700">
+                      📞 {cleanMob} · 📅 {req.preferred_date || "Any Date"}
+                    </div>
+                    <div className="text-[10px] text-slate-600 font-semibold">
+                      ⏰ {req.preferred_slot || "Flexible"} · 👨‍⚕️ {req.preferred_doctor || "Either Doctor"}
+                    </div>
+                    <div className="text-[10px] text-indigo-800 font-bold truncate" title={req.treatment_concern}>
+                      🦷 {req.treatment_concern || "General Check-up"}
+                    </div>
+                    {req.notes && (
+                      <p className="text-[10px] text-slate-500 italic line-clamp-2">"{req.notes}"</p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-end gap-1.5 pt-1.5 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => handleDismissWebsiteRequest(req)}
+                      className="px-2 py-1 text-[10px] font-bold text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-slate-200 transition cursor-pointer"
+                    >
+                      Dismiss
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleApproveWebsiteRequest(req)}
+                      className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[10px] shadow-2xs transition cursor-pointer"
+                    >
+                      Confirm &amp; Book →
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200 shadow-xs">
