@@ -357,10 +357,13 @@ export const directLaunchClinicWhatsApp = async (
 
   // 🌟 SQA POPUP BLOCKER FIX: Directly open window at the end. For synchronous actions (like passbook), it executes immediately and bypasses blockers perfectly.
   if (preOpenedWin && !preOpenedWin.closed) {
+    try { preOpenedWin.opener = null; } catch {}
     preOpenedWin.location.href = waUrl;
   } else {
-    const opened = window.open(waUrl, "_blank", "noopener,noreferrer");
-    if (!opened) {
+    const opened = window.open(waUrl, "_blank");
+    if (opened) {
+      try { opened.opener = null; } catch {}
+    } else {
       alert("⚠️ WhatsApp blocked! Please allow Pop-ups for this site in your browser settings to send messages.");
     }
   }

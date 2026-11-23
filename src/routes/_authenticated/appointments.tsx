@@ -680,17 +680,17 @@ export function AppointmentsPage() {
       window.dispatchEvent(new Event("storage"));
     }
 
-    // ३. क्लाउडवर बॅकएंडला सुरक्षित पाठवणे
-    const promises = newApps.map((app) => upsertAppointmentToCloud(app));
-    promises.push(upsertPatientToCloud(updatedPatient));
-    await Promise.all(promises);
-
-    // ४. थेट Appointment Booked मेसेज व्हॉट्सॲपवर पाठवणे
+    // ३. थेट Appointment Booked मेसेज व्हॉट्सॲपवर पाठवणे (Sync inside click to avoid browser popup blocker)
     directLaunchClinicWhatsApp(pat, "appt_booked", {
       appointmentDate: bookDate,
       appointmentTime: bookTimeSlots.join(", "),
       doctorName: bookDoctor,
     });
+
+    // ४. क्लाउडवर बॅकएंडला सुरक्षित पाठवणे
+    const promises = newApps.map((app) => upsertAppointmentToCloud(app));
+    promises.push(upsertPatientToCloud(updatedPatient));
+    await Promise.all(promises);
   };
 
   const handleConfirmReschedule = async () => {
@@ -742,11 +742,7 @@ export function AppointmentsPage() {
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
-    await upsertAppointmentToCloud(updatedApp);
-    const promises = extraApps.map((app) => upsertAppointmentToCloud(app));
-    await Promise.all(promises);
-
-    // पद्धत २: हब बायपास करून थेट सुधारित वेळेसह Rescheduled मेसेज पाठवणे
+    // पद्धत २: हब बायपास करून थेट सुधारित वेळेसह Rescheduled मेसेज पाठवणे (Sync inside click)
     const pat = patients.find((p) => String(p.id) === String(patId));
     if (pat) {
       directLaunchClinicWhatsApp(pat, "appt_rescheduled", {
@@ -755,6 +751,10 @@ export function AppointmentsPage() {
         doctorName: bookDoctor,
       });
     }
+
+    await upsertAppointmentToCloud(updatedApp);
+    const promises = extraApps.map((app) => upsertAppointmentToCloud(app));
+    await Promise.all(promises);
   };
 
   const handleBlockDates = () => {
