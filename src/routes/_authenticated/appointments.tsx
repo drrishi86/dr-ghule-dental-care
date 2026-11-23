@@ -470,8 +470,62 @@ export function AppointmentsPage() {
   useEffect(() => {
     reloadData();
     fetchWebsiteRequests();
-    const timer = setInterval(fetchWebsiteRequests, 30000);
-    return () => clearInterval(timer);
+
+    // Soft notification chime when a live website booking arrives
+    const playBookingChime = () => {
+      try {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.14);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.35);
+      } catch {}
+    };
+
+    // 1. Instant Supabase Realtime push (zero manual refresh needed)
+    const channel = supabase
+      .channel("live-website-booking-requests")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "website_booking_requests" },
+        (payload: any) => {
+          if (payload?.eventType === "INSERT") {
+            playBookingChime();
+          }
+          fetchWebsiteRequests();
+        }
+      )
+      .subscribe();
+
+    // 2. Instant refresh when switching back from WhatsApp / another tab
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === "visible") {
+        fetchWebsiteRequests();
+      }
+    };
+    window.addEventListener("focus", fetchWebsiteRequests);
+    document.addEventListener("visibilitychange", onFocusOrVisible);
+
+    // 3. Lightweight 10s fallback poll in case Wi-Fi drops WebSocket
+    const timer = setInterval(fetchWebsiteRequests, 10000);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", fetchWebsiteRequests);
+      document.removeEventListener("visibilitychange", onFocusOrVisible);
+      try {
+        supabase.removeChannel(channel);
+      } catch {}
+    };
   }, []);
 
   useEffect(() => {
