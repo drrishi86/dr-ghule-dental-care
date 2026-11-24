@@ -3338,13 +3338,11 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
       "clinic_auto_open_report",
       "clinic_auto_open_exam",
       
-      // कन्सल्टंट आणि खर्च
+      // कन्सल्टंट आणि खर्च (स्टाफ डिरेक्टरी प्रोफाईल्स सुरक्षित ठेवून फक्त व्यवहार पुसणे)
       "clinic_consultant_payouts_data",
       "clinic_consultant_overrides",
       "clinic_expenses_data",
       "clinic_expenses",
-      "clinic_staff_directory_data",
-      "clinic_staff_directory",
       "clinic_staff_salaries_data",
       "clinic_staff_salaries",
       "clinic_staff_advances_data",
@@ -3352,15 +3350,18 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
       "clinic_payroll_records",
       "clinic_payroll_data",
       
-      // नंबर सिक्वेन्स आणि हिस्ट्री काउंटर्स
+      // नंबर सिक्वेन्स, चेक-इन मॅप्स आणि तात्पुरते फ्लॅग्स (Most-Used Preset Rankings सुरक्षित ठेवणे)
       "clinic_last_reg_seq",
       "clinic_last_bill_seq",
       "clinic_last_receipt_seq",
       "clinic_last_voucher_seq",
-      "clinic_preset_usage_counts",
-      "clinic_medicine_usage_counts",
       "clinic_wa_dispatch_records",
-      "clinic_pending_sync_queue"
+      "clinic_pending_sync_queue",
+      "clinic_checkins_map",
+      "clinic_completed_recalls",
+      "clinic_auto_open_dossier",
+      "clinic_direct_edit_consent_id",
+      "clinic_direct_edit_clinical_id"
     ];
     
     keysToWipe.forEach((key) => {
@@ -3368,9 +3369,14 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
       sessionStorage.removeItem(key);
     });
 
-    // सर्व महिन्यांचे डायनॅमिक रजिस्ट्रेशन काउंटर्स (clinic_reg_counter_YYYY-MM) शून्यावर रीसेट करणे
-    Object.keys(localStorage).forEach((k) => {
-      if (k.startsWith("clinic_reg_counter_")) {
+    // सर्व महिन्यांचे डायनॅमिक रजिस्ट्रेशन काउंटर्स व रेस्क्यू बॅकअप्स शून्यावर रीसेट करणे
+    const allDynamicKeys = new Set([...Object.keys(localStorage), ...Object.keys(IN_MEMORY_CACHE)]);
+    allDynamicKeys.forEach((k) => {
+      if (
+        k.startsWith("clinic_reg_counter_") ||
+        k.startsWith("clinic_bills_rescue_") ||
+        k.startsWith("clinic_receipts_rescue_")
+      ) {
         safeRemoveItem(k);
       }
     });
@@ -3392,11 +3398,12 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
         supabase.from("appointments").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
         supabase.from("consultant_payouts").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
         supabase.from("patient_self_checkins").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
-        supabase.from("staff").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
-        // तात्पुरता डेटा नष्ट करणे, पण लेटरहेड आणि पासवर्डला स्पर्शही न करणे
+        supabase.from("website_booking_requests").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
+        // तात्पुरता डेटा आणि जुने रजिस्ट्रेशन काउंटर्स नष्ट करणे (स्टाफ, लेटरहेड, प्रिसेट्स व पासवर्ड सुरक्षित)
         supabase.from("clinic_settings").delete().eq("key", "lab_orders"),
         supabase.from("clinic_settings").delete().eq("key", "patient_weights"),
         supabase.from("clinic_settings").delete().eq("key", "consultant_overrides"),
+        supabase.from("clinic_settings").delete().like("key", "reg_counter_%"),
       ]);
     }
 
@@ -3413,11 +3420,33 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
     }
 
     if (supabase) {
-      await supabase.from("clinic_settings").upsert({
-        key: "letterhead",
-        value: preservedLetterhead,
-        updated_at: new Date().toISOString(),
-      });
+      const customPresetsSnapshot: Record<string, string | null> = {
+        clinic_custom_prescription_kits: safeGetItem("clinic_custom_prescription_kits"),
+        clinic_quick_advice_presets: safeGetItem("clinic_quick_advice_presets"),
+        clinic_preset_usage_counts: safeGetItem("clinic_preset_usage_counts"),
+        clinic_medicine_usage_counts: safeGetItem("clinic_medicine_usage_counts"),
+        clinic_clinical_pill_usage_counts: safeGetItem("clinic_clinical_pill_usage_counts"),
+        clinic_cc_pills_master: safeGetItem("clinic_cc_pills_master"),
+        clinic_hopi_pills_master: safeGetItem("clinic_hopi_pills_master"),
+        clinic_past_dental_pills_master: safeGetItem("clinic_past_dental_pills_master"),
+        clinic_extraoral_pills_master: safeGetItem("clinic_extraoral_pills_master"),
+        clinic_soft_tissue_pills_master: safeGetItem("clinic_soft_tissue_pills_master"),
+        clinic_habits_pills_master: safeGetItem("clinic_habits_pills_master"),
+        clinic_perio_pills_master: safeGetItem("clinic_perio_pills_master"),
+        clinic_occlusion_pills_master: safeGetItem("clinic_occlusion_pills_master"),
+      };
+      await Promise.allSettled([
+        supabase.from("clinic_settings").upsert({
+          key: "letterhead",
+          value: preservedLetterhead,
+          updated_at: new Date().toISOString(),
+        }),
+        supabase.from("clinic_settings").upsert({
+          key: "custom_presets_backup",
+          value: customPresetsSnapshot,
+          updated_at: new Date().toISOString(),
+        }),
+      ]);
     }
 
     return { 

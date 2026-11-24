@@ -3813,6 +3813,7 @@ export function MasterEntriesPage() {
                     <li>• <strong>Drug Formulary:</strong> औषधांचा मास्टर कॅटलॉग जसाच्या तसा सुरक्षित राहील.</li>
                     <li>• <strong>Letterhead Settings:</strong> डॉक्टरांची नावे, पदव्या व क्लिनिकचा पत्ता कायम राहील.</li>
                     <li>• <strong>Admin & Staff PIN:</strong> तुमचे पासवर्ड्स आणि सिक्युरिटी सेटिंग्स बदलणार नाहीत.</li>
+                    <li>• <strong>Staff Directory & Presets:</strong> स्टाफ प्रोफाईल्स, 1-Click पिल्स/किट्स आणि सर्वाधिक वापरलेल्या प्रिसेट्सचा क्रम सुरक्षित राहील.</li>
                   </ul>
                 </div>
               </div>
