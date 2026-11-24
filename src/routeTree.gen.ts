@@ -27,6 +27,7 @@ import { Route as AuthenticatedRegistrationRouteImport } from './routes/_authent
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
 import { Route as AuthenticatedTreatmentPlanRouteImport } from './routes/_authenticated/treatment-plan'
 import { Route as AuthenticatedWorkdoneRouteImport } from './routes/_authenticated/workdone'
+import { Route as ApiKeepaliveRouteImport } from './routes/api/keepalive'
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as ViewBillBillIdRouteImport } from './routes/view-bill.$billId'
 import { Route as ViewDossierPatientIdRouteImport } from './routes/view-dossier.$patientId'
@@ -130,6 +131,11 @@ const AuthenticatedWorkdoneRoute = AuthenticatedWorkdoneRouteImport.update({
   path: '/workdone',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiKeepaliveRoute = ApiKeepaliveRouteImport.update({
+  id: '/api/keepalive',
+  path: '/api/keepalive',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTranscribeRoute = ApiTranscribeRouteImport.update({
   id: '/api/transcribe',
   path: '/api/transcribe',
@@ -174,6 +180,7 @@ export interface FileRoutesByFullPath {
   '/reports': typeof AuthenticatedReportsRoute
   '/treatment-plan': typeof AuthenticatedTreatmentPlanRoute
   '/workdone': typeof AuthenticatedWorkdoneRoute
+  '/api/keepalive': typeof ApiKeepaliveRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/view-bill/$billId': typeof ViewBillBillIdRoute
   '/view-dossier/$patientId': typeof ViewDossierPatientIdRoute
@@ -198,6 +205,7 @@ export interface FileRoutesByTo {
   '/reports': typeof AuthenticatedReportsRoute
   '/treatment-plan': typeof AuthenticatedTreatmentPlanRoute
   '/workdone': typeof AuthenticatedWorkdoneRoute
+  '/api/keepalive': typeof ApiKeepaliveRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/view-bill/$billId': typeof ViewBillBillIdRoute
   '/view-dossier/$patientId': typeof ViewDossierPatientIdRoute
@@ -224,6 +232,7 @@ export interface FileRoutesById {
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
   '/_authenticated/treatment-plan': typeof AuthenticatedTreatmentPlanRoute
   '/_authenticated/workdone': typeof AuthenticatedWorkdoneRoute
+  '/api/keepalive': typeof ApiKeepaliveRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/view-bill/$billId': typeof ViewBillBillIdRoute
   '/view-dossier/$patientId': typeof ViewDossierPatientIdRoute
@@ -250,6 +259,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/treatment-plan'
     | '/workdone'
+    | '/api/keepalive'
     | '/api/transcribe'
     | '/view-bill/$billId'
     | '/view-dossier/$patientId'
@@ -274,6 +284,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/treatment-plan'
     | '/workdone'
+    | '/api/keepalive'
     | '/api/transcribe'
     | '/view-bill/$billId'
     | '/view-dossier/$patientId'
@@ -299,6 +310,7 @@ export interface FileRouteTypes {
     | '/_authenticated/reports'
     | '/_authenticated/treatment-plan'
     | '/_authenticated/workdone'
+    | '/api/keepalive'
     | '/api/transcribe'
     | '/view-bill/$billId'
     | '/view-dossier/$patientId'
@@ -310,6 +322,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   SelfRegistrationRoute: typeof SelfRegistrationRoute
+  ApiKeepaliveRoute: typeof ApiKeepaliveRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
   ViewBillBillIdRoute: typeof ViewBillBillIdRoute
   ViewDossierPatientIdRoute: typeof ViewDossierPatientIdRoute
@@ -445,6 +458,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkdoneRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/keepalive': {
+      id: '/api/keepalive'
+      path: '/api/keepalive'
+      fullPath: '/api/keepalive'
+      preLoaderRoute: typeof ApiKeepaliveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/transcribe': {
       id: '/api/transcribe'
       path: '/api/transcribe'
@@ -526,6 +546,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   SelfRegistrationRoute: SelfRegistrationRoute,
+  ApiKeepaliveRoute: ApiKeepaliveRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
   ViewBillBillIdRoute: ViewBillBillIdRoute,
   ViewDossierPatientIdRoute: ViewDossierPatientIdRoute,
