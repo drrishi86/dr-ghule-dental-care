@@ -64,6 +64,7 @@ import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 import { ModblOdontogramView } from "@/components/ModblOdontogramView";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { PeriodontalChartWidget } from "@/components/PeriodontalChartWidget";
+import { HopiSubjectiveObjectivePanel } from "@/components/HopiSubjectiveObjectivePanel";
 import { synthesizeHolisticClinicalDiagnosis, evaluateBloodReportSafety, extractImplantPrereqsFromReportsAndExam } from "@/lib/clinicalDecisionRules";
 
 export const Route = createFileRoute("/_authenticated/clinical-records")({
@@ -2498,6 +2499,14 @@ function ClinicalRecordsClientOnly() {
 
                   
 
+                  {/* Structured S. (Subjective) & O. (Objective) HoPI Sheet */}
+                  <HopiSubjectiveObjectivePanel
+                    value={historyOfPresentIllness}
+                    onChange={setHistoryOfPresentIllness}
+                    chartedTeeth={selectedTeethList}
+                    resetKey={`${editingRecordId || "new"}_${isFormOpen}`}
+                  />
+
                   {/* Past Medical History & Systemic Conditions */}
                   <div className="rounded-2xl border border-border bg-white p-4 space-y-3 shadow-xs">
                     <div className="flex items-center justify-between">
@@ -4769,7 +4778,7 @@ function ClinicalRecordsClientOnly() {
                         {viewRecord.historyOfPresentIllness && (
                           <p>
                             <strong className="text-slate-900 font-bold">History of Present Illness (HoPI):</strong>{" "}
-                            <span className="text-slate-700">{viewRecord.historyOfPresentIllness}</span>
+                            <span className="text-slate-700 whitespace-pre-line">{viewRecord.historyOfPresentIllness}</span>
                           </p>
                         )}
                         {Array.isArray(viewRecord.pastMedicalHistory) && viewRecord.pastMedicalHistory.length > 0 && (
